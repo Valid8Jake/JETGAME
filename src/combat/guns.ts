@@ -1,7 +1,7 @@
 import type { Game, JetState, Team } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { forwardOf, Vector3 } from '@/core/math';
-import { closest, enemies, GUN, gunTarget, lead, offAngle, TICK, turnTo } from './aim';
+import { closest, enemies, GUN, gunHelp, gunTarget, lead, offAngle, TICK, turnTo } from './aim';
 
 export interface Round { id: string; by: string; team: Team; pos: Vector3; prev: Vector3; vel: Vector3; age: number; life: number; dmg: number; mine: boolean; dead: boolean }
 /** Rounds are real things that fly, so near misses go on to hit the hill behind. */
@@ -44,10 +44,10 @@ export function createGuns(g: Game) {
         forwardOf(s.quat, f);
         const m = gunTarget(g, s), from = aim.copy(s.pos).addScaledVector(f, 8).clone(), d = f.clone();
         if (m) {
-          // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then closes some of what is left.
-          const want = lead(from, m, GUN.speed, new Vector3()), straight = m.pos.clone().sub(from).normalize(), help = s.bot ? 0.5 : [0, 0.5, 0.85][g.settings.aimHelp];
+          // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then turns the rounds a few degrees at most.
+          const want = lead(from, m, GUN.speed, new Vector3()), straight = m.pos.clone().sub(from).normalize();
           d.add(want).sub(straight).normalize();
-          turnTo(d, want, offAngle(d, ZERO, want) * help);
+          turnTo(d, want, s.bot ? offAngle(d, ZERO, want) * 0.5 : gunHelp(g));
         }
         shoot(s.id, s.team, from, d, GUN.speed, GUN.range, GUN.damage, GUN.spread);
       }
