@@ -8,7 +8,7 @@ import { type PerspectiveCamera, Vector3 } from 'three';
 import type { FootInput, Soldier } from '@/contracts';
 import { clamp, damp, smoothstep } from '@/core/math';
 import { hash2 } from '@/core/noise';
-import { host } from '@/input/host';
+import { host, setFootHelp } from '@/input';
 import type { CreateFoot, Foot, Usable } from '@/raid/types';
 import { newSoldier } from '@/raid/soldier';
 import { ammoOf, type Arms, CHARGE, type Did, EYE, GRENADE, gunOf, HEIGHT, hitPerson, newArms, spread, stepArms, take } from './arms';
@@ -44,7 +44,7 @@ const aimDir = (yaw: number, pitch: number, out: Vector3) => out.set(-Math.sin(y
 export const createFoot: CreateFoot = (g, o) => {
   const fx = createEffects(g), thrown = createThrown(g, fx), hands = createHands(g), hud = createFootHud();
   const eye = new Vector3(), dir = new Vector3(), far = new Vector3(), v = new Vector3(), chips = new Map<string, number>(), seen = new Map<string, boolean>(), marks: Mark[] = [];
-  let me: Me | null = null, since = 0, clock = 0, prompt: Prompt | null = null;
+  let me: Me | null = null, since = 0, clock = 0, prompt: Prompt | null = null, onto = false;
   const tallOf = (s: Soldier) => (s.crouch ? HEIGHT.crouch : HEIGHT.stand);
   const eyeOf = (u: Me, out: Vector3) => out.copy(u.body.pos).setY(u.body.pos.y + u.eye);
   const foes = (s: Soldier) => [...g.soldiers.values()].filter((t) => t.team !== s.team && t.alive && !t.riding);
@@ -199,11 +199,10 @@ export const createFoot: CreateFoot = (g, o) => {
     if (b.landed > 3) { fx.step(b.pos, 1); hands.dip(b.landed); }
 
     aimDir(l.yaw, l.pitch, dir); eyeOf(u, eye);
-    // On a phone the gun fires by itself once it is on someone.
-    const onto = host()?.input.active === 'touch' && !!gunOf(a) && foes(s).some((t) => seen.get(t.id) && hitPerson(eye, dir, t.pos, tallOf(t), 90, 0.06 + 0.05 * g.settings.aimHelp));
-    // A pistol needs a fresh pull for each round.
-    const auto = onto && (a.weapon === 'rifle' || !a.trigger);
-    stepArms(a, u.lifting ? { ...i, shoot: false, grenade: false } : auto ? { ...i, shoot: true } : i, !u.raise && !u.lifting, u.zoom, dt, (d) => act(u, d));
+    const thumbs = host()?.input.active === 'touch';
+    onto = thumbs && !!gunOf(a) && !u.sprint && foes(s).some((t) => seen.get(t.id) && hitPerson(eye, dir, t.pos, tallOf(t), 90, 0.06 + 0.05 * g.settings.aimHelp));
+    // On a phone the gun fires by itself, so the pistol pulls its own trigger again too.
+    stepArms(a, u.lifting ? { ...i, shoot: false, grenade: false } : onto && a.weapon === 'pistol' ? { ...i, shoot: i.shoot && !a.trigger } : i, !u.raise && !u.lifting, u.zoom, dt, (d) => act(u, d));
     share(u);
   };
   /** What the others may read. */
@@ -226,11 +225,9 @@ export const createFoot: CreateFoot = (g, o) => {
       return s;
     },
     tick(dt, input) {
-      clock++; since -= dt; prompt = null;
+      clock++; since -= dt; prompt = null; onto = false;
       if (me && !me.s.riding) tick(me, foot.active ? input : IDLE, dt);
       thrown.tick(dt, me?.s ?? null);
-      const root = globalThis.document?.documentElement;
-      if (root) { if (prompt) root.dataset.footUse = (prompt as Prompt).text; else delete root.dataset.footUse; }
     },
     frame(dt, camera) {
       since = clamp(since + dt, 0, TICK);
@@ -248,8 +245,9 @@ export const createFoot: CreateFoot = (g, o) => {
     },
     eye() { const u = me; if (!u) return { pos: [0, 0, 0], yaw: 0, pitch: 0 }; eyeOf(u, eye); return { pos: [eye.x, eye.y, eye.z], yaw: u.look.yaw, pitch: u.look.pitch }; },
     prompt: () => (prompt ? `${key()} ${prompt.text}`.trim() : ''),
-    dispose() { off(); fx.dispose(); thrown.dispose(); hands.dispose(); hud.root.remove(); if (globalThis.document) delete document.documentElement.dataset.footUse; if (me) g.soldiers.delete(me.s.id); },
+    dispose() { off(); fx.dispose(); thrown.dispose(); hands.dispose(); hud.root.remove(); setFootHelp(null); if (me) g.soldiers.delete(me.s.id); },
   };
+  setFootHelp({ onTarget: () => onto && foot.active, canUse: () => (foot.active && prompt ? prompt.text.toUpperCase() : false), weapon: () => (me ? `${me.s.weapon.toUpperCase()} ${me.s.ammo}` : '') });
   return foot;
 };
-const IDLE: FootInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, stickX: 0, stickY: 0, sprint: false, crouch: false, aim: false, shoot: false, jump: false, reload: false, swap: false, use: false, pick: 0, grenade: false };
+const IDLE: FootInput = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, turnX: 0, turnY: 0, sprint: false, crouch: false, aim: false, shoot: false, jump: false, reload: false, swap: false, use: false, pick: 0, grenade: false };

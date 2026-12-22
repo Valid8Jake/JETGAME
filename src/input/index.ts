@@ -1,4 +1,4 @@
-import type { Action, Binding, Device, DeviceId, FootInput, Input, InputHub, Settings, ViewInput } from '@/contracts';
+import type { Action, Binding, Device, DeviceId, Input, InputHub, Settings, ViewInput, FootInput } from '@/contracts';
 import { clamp, damp } from '@/core/math';
 import { codeName, printed } from './codes';
 import { blankFoot, blankInput, blankView } from './defaults';
@@ -10,7 +10,7 @@ import { host } from './host';
 import { listenFor } from './listen';
 import { createNav } from './nav';
 import { allPads, type PadState, readPad } from './pads';
-import { Reader } from './reader';
+import { Reader, restAtCruise } from './reader';
 import { createTouch } from './touch';
 
 export * from './codes';
@@ -20,14 +20,22 @@ export { allPads, cleanName, kindOf, readPad } from './pads';
 export { FULL_KEY, fullscreen } from './fullscreen';
 export { defaultBindings } from './defaults';
 export { host } from './host';
+export { type FootHelp, setFootHelp } from './foot';
+export { blankFoot } from './defaults';
 
 /** The player gave the full screen key another job. */
 export const fullKeyTaken = (s: Settings) => [s.bindings.mouse.air, s.bindings.mouse.foot].some((r) => Object.values(r).some((b) => b?.some((x) => x?.code === FULL_KEY)));
 type Kind = PadState['kind'];
 const TICK = 1 / 60, HAND = /^Arrow|^Mouse/;
+/** Turned per mouse count on foot, at normal speed. */
+const RADIANS = 0.0022;
 /** Mouse and keys are always on. Controllers and touch add to them; whichever steered last is in charge of the sticks and the prompts. */
 export function createInput(el: HTMLElement, settings: Settings): InputHub {
   let s = settings, on = false, locked = false, ax = 0, ay = 0, nudge = 0;
+  /** On foot, and whether the mode asked for foot input since the last read(). */
+  let foot = false, asked = false, turnX = 0, turnY = 0;
+  const MOVES: Action[] = ['go', 'brake', 'rollLeft', 'rollRight'];
+  const rowOf = (d: DeviceId) => s.bindings[d === 'pad' ? 'ps5' : d][foot ? 'foot' : 'air'];
   const down = new Set<string>(), fresh = new Set<string>();
   const readers: Record<'mouse' | Kind, Reader> = { mouse: new Reader(), ps5: new Reader(), pad: new Reader(), dji: new Reader() };
   const make = (id: DeviceId, name: string, connected = false): Device => ({
@@ -39,7 +47,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
   const use = (id: DeviceId) => { hub.active = id; devices[id].lastUsed = performance.now(); document.documentElement.dataset.input = id; };
 
   /* ---- mouse and keys */
-  const steers = (code: string) => HAND.test(code) || (['go', 'brake', 'rollLeft', 'rollRight'] as Action[]).some((a) => s.bindings.mouse.air[a]?.some((b) => b?.code === code));
+  const steers = (code: string) => HAND.test(code) || MOVES.some((a) => rowOf('mouse')[a]?.some((b) => b?.code === code));
   // The keyboard still works for the odd job while a controller steers, without taking the sticks away.
   const press = (c: string) => { if (!down.has(c)) fresh.add(c); down.add(c); if (steers(c) || hub.active === 'mouse') use('mouse'); };
   const kd = (e: KeyboardEvent) => { if (!on || (e.target as HTMLElement)?.tagName === 'INPUT') return; if (!e.metaKey && !e.ctrlKey) e.preventDefault(); if (!e.repeat) press(e.code); };
@@ -50,6 +58,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
     if (!on || e.pointerType === 'touch') return;
     // A bump of the desk must not take over from a controller.
     if (hub.active !== 'mouse') { nudge += Math.abs(e.movementX) + Math.abs(e.movementY); if (nudge < 40) return; use('mouse'); }
+    if (foot) { const r = (extras.mouseSpeed / 5) * RADIANS; turnX += e.movementX * r; turnY -= e.movementY * r; return; }
     const k = (extras.mouseSpeed / 5) / 260;
     ax = clamp(ax + e.movementX * k, -1, 1); ay = clamp(ay + e.movementY * k * (s.invertY ? -1 : 1), -1, 1);
   };
@@ -87,10 +96,19 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
     }
   };
   const step = () => {
-    readers.mouse.row = s.bindings.mouse.air; readers.ps5.row = readers.pad.row = s.bindings.ps5.air; readers.dji.row = s.bindings.dji.air;
+    for (const k of ['mouse', 'ps5', 'pad', 'dji'] as const) readers[k].row = rowOf(k);
     readers.mouse.step({ down, tapped: fresh, axes: [] });
-    for (const k of ['ps5', 'pad', 'dji'] as const) { const p = pads.find((x) => x.kind === k); readers[k].step(p ?? { down: new Set(), axes: [] }); }
+    for (const k of ['ps5', 'pad', 'dji'] as const) { const p = pads.find((x) => x.kind === k); readers[k].step(p ? { down: p.down, axes: foot ? p.flat : p.axes } : { down: new Set(), axes: [] }); }
   };
+  /** Whatever is held must be let go before it counts again, except walking and steering, which carry on. */
+  const settle = () => {
+    const still = (d: DeviceId, codes: Iterable<string>) => { const go = MOVES.flatMap((a) => rowOf(d)[a] ?? []).map((b) => b?.code); return [...codes].filter((c) => !go.includes(c)); };
+    readers.mouse.settle(still('mouse', down));
+    for (const p of pads) readers[p.kind].settle(still(p.kind, p.down));
+    fresh.clear(); ax = ay = turnX = turnY = 0;
+  };
+  /** Out of the aircraft or back in. */
+  const change = (v: boolean) => { foot = v; settle(); touch.foot(v); if (v) hints.show(false); };
   const flip = () => (s.invertY ? -1 : 1);
 
   /** The sticks of one device. */
@@ -115,6 +133,15 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       }
     }
     out.roll = clamp(r.amount('rollRight') - r.amount('rollLeft'), -1, 1);
+    if (id === 'ps5' || id === 'pad') padFeel(r, out);
+  };
+  /** By stick, the steering stick rolls and what used to roll is the rudder. Letting go of the speed stick holds a cruise, as the keys do. */
+  const padFeel = (r: Reader, out: Input) => {
+    if (!extras.coast) out.throttle = restAtCruise(out.throttle);
+    if (extras.padStyle !== 'stick') return;
+    if (Math.abs(out.aimX) > 0.05) r.stopLevel();
+    out.stick = true;
+    [out.aimX, out.roll] = [out.roll, out.aimX];
   };
   const one = (id: DeviceId, out: Input, view: ViewInput) => { sticks(id, out); if (id === 'touch') touch.buttons(out, view); else readers[id].buttons(out, view); };
 
@@ -127,6 +154,9 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
     devices: Object.values(devices), active: 'mouse',
     read(out, view) {
       Object.assign(out, blankInput()); Object.assign(view, blankView());
+      // On foot nobody flies from here: readFoot has the keys.
+      if (asked) { asked = false; return; }
+      if (foot) change(false);
       if (!on) { fresh.clear(); return; }
       poll(); watch(); step();
       const kx = (down.has('ArrowRight') ? 1 : 0) - (down.has('ArrowLeft') ? 1 : 0), ky = (down.has('ArrowDown') ? 1 : 0) - (down.has('ArrowUp') ? 1 : 0);
@@ -141,23 +171,38 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       feel.tick(out); hints.tick(out, s.hints);
       touch.gauge(hub.active === 'dji' ? out.throttle : null);
     },
-    // Plain version so everyone can start. The on-foot thread finishes it: stick feel, touch, prompts.
-    readFoot(out: FootInput, view) {
-      const m = s.bindings, air = [m.mouse.air, m.ps5.air, m.dji.air] as const, was = { x: ax, y: ay };
-      const swap = (f: boolean) => { m.mouse.air = f ? m.mouse.foot : air[0]; m.ps5.air = f ? m.ps5.foot : air[1]; m.dji.air = f ? m.dji.foot : air[2]; };
-      const spare = blankInput();
-      swap(true);
-      try { hub.read(spare, view); } finally { swap(false); }
-      Object.assign(out, blankFoot());
-      for (const r of Object.values(readers)) r.foot(out);
-      out.pick = spare.pick;
-      if (hub.active === 'mouse') { out.lookX = was.x * 0.52; out.lookY = -was.y * 0.52; ax = ay = 0; }
-      else { out.lookX = spare.aimX * 0.05; out.lookY = -spare.aimY * 0.04; }
+    readFoot(out: FootInput, view: ViewInput) {
+      Object.assign(out, blankFoot()); Object.assign(view, blankView());
+      asked = true;
+      poll();
+      if (!foot) change(true);
+      if (!on) { fresh.clear(); turnX = turnY = 0; return; }
+      watch(); step();
+      for (const r of Object.values(readers)) { r.foot(out); view.pause ||= r.hit('pause'); }
+      const id = hub.active;
+      // Walking comes from whoever is in charge. Leftover pushes on another device do not add up.
+      out.moveX = out.moveY = 0;
+      if (id === 'mouse') {
+        const r = readers.mouse, x = r.amount('rollRight') - r.amount('rollLeft'), y = r.amount('go') - r.amount('brake'), k = x && y ? Math.SQRT1_2 : 1;
+        out.moveX = x * k; out.moveY = y * k;
+        out.lookX = (down.has('ArrowRight') ? 1 : 0) - (down.has('ArrowLeft') ? 1 : 0); out.lookY = (down.has('ArrowUp') ? 1 : 0) - (down.has('ArrowDown') ? 1 : 0);
+      } else if (id !== 'touch') {
+        const r = readers[id], k = 0.5 + extras.padSpeed / 10;
+        out.moveX = r.amount('rollRight') - r.amount('rollLeft'); out.moveY = r.amount('go') - r.amount('brake');
+        // The binding says "back is plus", which is a climb in the air. On foot, back looks down.
+        out.lookX = clamp(r.axis('aimX') * k, -1, 1); out.lookY = clamp(-r.axis('aimY') * k, -1, 1);
+        if (id === 'dji') { armed ||= out.moveY === 0; if (!armed) out.moveY = 0; }
+      }
+      out.turnX = turnX; out.turnY = turnY;
+      if (touch.live) touch.walk(out, view);
+      if (lost && !active()) { out.moveX = out.moveY = out.lookX = out.lookY = 0; if (fresh.size || nudge > 40) lost = false; }
+      fresh.clear(); turnX = turnY = 0;
+      feel.tick(blankInput()); touch.gauge(null);
     },
     capture(v) {
-      on = v; down.clear(); fresh.clear(); ax = ay = nudge = 0;
+      on = v; down.clear(); nudge = 0;
       poll();
-      if (v) for (const p of pads) readers[p.kind].settle(p.down);
+      settle();
       if (v) lost = false;
       touch.show(v); hints.show(v); nav.enable(!v);
       // The news that the mouse is free can come after the next level has started. That is not the Esc key.
@@ -174,10 +219,10 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
     listen(device, signal) { return listenFor(device, signal, (v) => nav.hush(v)); },
     prompt(a) {
       if (hub.active === 'touch') return touch.name(a);
-      const rowOf = (d: DeviceId) => s.bindings[d === 'pad' ? 'ps5' : d].air[a]?.find((b): b is Binding => !!b);
-      const mine = rowOf(hub.active);
+      const first = (d: DeviceId) => rowOf(d)[a]?.find((b): b is Binding => !!b);
+      const mine = first(hub.active);
       // A job with no button on this controller still works from the keyboard.
-      return mine ? codeName(mine, hub.active) : codeName(rowOf('mouse'), 'mouse');
+      return mine ? codeName(mine, hub.active) : codeName(first('mouse'), 'mouse');
     },
     dispose() {
       for (const [t, k, f] of wires) t.removeEventListener(k, f as EventListener);

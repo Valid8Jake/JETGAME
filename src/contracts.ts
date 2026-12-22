@@ -37,6 +37,8 @@ export interface Input {
   fireHeld: boolean;
   /** Choose a station directly, 0 = no change. */
   pick: 0 | 1 | 2 | 3 | 4;
+  /** Flying by stick, like a real jet: `roll` is how fast to roll and the bank stays where it is left, `aimY` pulls along the jet's own up, `aimX` is the rudder. Off = the jet banks and levels itself. */
+  stick?: boolean;
 }
 /** Stays on this machine, never sent online. */
 export interface ViewInput {
@@ -456,7 +458,7 @@ export interface InputHub {
   devices: Device[]; active: DeviceId;
   /** Read this machine's player once per sim tick. One-tick flags are consumed. */
   read(out: Input, view: ViewInput): void;
-  /** [raid] The same on foot, with the foot bindings. Called instead of read(). lookX and lookY are radians to turn this tick, + is right and up. */
+  /** [raid] The same on foot, with the foot bindings. Called instead of read(); the next read() hands back to flying. */
   readFoot(out: FootInput, view: ViewInput): void;
   /** Capture the mouse while flying, free it on pause. */
   capture(on: boolean): void;
@@ -520,21 +522,21 @@ export interface App {
 /* --------------------------------------------------------------- on foot */
 export type FootWeapon = 'rifle' | 'pistol' | 'grenade' | 'charge';
 export interface FootInput {
-  /** -1..1, + is right and forward. */
+  /** Sticks and keys, -1..1, + is right and forward. Round dead zone, no curve. */
   moveX: number; moveY: number;
-  /** Radians to turn this tick, from a mouse or a dragging thumb. + is right and up. */
+  /** [foot] The look stick, -1..1, + is right and up. src/foot turns it into movement, so aiming feels the same on every controller. */
   lookX: number; lookY: number;
+  /** [foot] Radians to turn this tick, from a mouse or a dragging thumb. + is right and up. */
+  turnX: number; turnY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
   /** True for one tick when pressed. */
   jump: boolean; reload: boolean; swap: boolean;
+  /** [foot] One tick: throw one without putting the gun away. */
+  grenade: boolean;
   /** Held. */
   use: boolean;
-  /** [raid] 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */
+  /** [raid] One tick: 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */
   pick: 0 | 1 | 2 | 3 | 4;
-  /** [foot] The look stick, -1..1 after the dead zone, + is right and up. src/foot turns it into movement, so aiming feels the same on every controller. lookX and lookY are for mouse and thumb drags. */
-  stickX: number; stickY: number;
-  /** [foot] Throw one without putting the gun away. True for one tick. */
-  grenade: boolean;
 }
 /** Everyone on foot, players, partner, guards and the target, lives in game.soldiers. */
 export interface Soldier {

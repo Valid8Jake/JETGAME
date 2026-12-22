@@ -12,13 +12,13 @@ export interface Look { yaw: number; pitch: number; rx: number; ry: number; held
 export const newLook = (yaw = 0): Look => ({ yaw, pitch: 0, rx: 0, ry: 0, held: 0, mark: null, pull: 0, aimed: false });
 export const wrap = (a: number) => a - Math.round(a / (2 * Math.PI)) * 2 * Math.PI;
 const bearing = (eye: Vector3, p: Vector3) => { const x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z, d = Math.hypot(x, z); return { yaw: Math.atan2(-x, -z), pitch: Math.atan2(y, d), dist: Math.hypot(d, y) }; };
-export type LookIn = Pick<FootInput, 'lookX' | 'lookY' | 'stickX' | 'stickY' | 'moveX' | 'moveY'>;
+export type LookIn = Pick<FootInput, 'lookX' | 'lookY' | 'turnX' | 'turnY' | 'moveX' | 'moveY'>;
 /**
  * `zoom` 0..1 is how far the sights are up, `help` the aim help setting. Help only ever works with a stick or thumb:
  * the view slows over a guard, keeps up a little as either of you moves, and closes a small gap as the sights come up.
  */
 export function stepLook(l: Look, i: LookIn, eye: Vector3, zoom: number, help: 0 | 1 | 2, marks: Mark[], dt: number) {
-  const push = Math.min(1, Math.hypot(i.stickX, i.stickY)), stick = push > 0 || Math.hypot(l.rx, l.ry) > 0.01;
+  const push = Math.min(1, Math.hypot(i.lookX, i.lookY)), stick = push > 0 || Math.hypot(l.rx, l.ry) > 0.01;
   let best: Mark | null = null, off = Infinity, at = { yaw: 0, pitch: 0, dist: 1 };
   if (help) for (const m of marks) {
     const b = bearing(eye, m.pos);
@@ -32,14 +32,14 @@ export function stepLook(l: Look, i: LookIn, eye: Vector3, zoom: number, help: 0
   // The stick: a round curve, so slanted pushes are not faster or stickier than straight ones.
   l.held = push > 0.96 ? Math.min(1, l.held + dt / STICK.build) : Math.max(0, l.held - dt / 0.12);
   const fine = (1 - 0.45 * zoom) * (1 - 0.5 * k * close), g = push > 0 ? (push ** STICK.curve / push) * fine : 0;
-  const wx = i.stickX * g * STICK.yaw * (1 + STICK.extra * l.held * (1 - zoom)), wy = i.stickY * g * STICK.pitch;
+  const wx = i.lookX * g * STICK.yaw * (1 + STICK.extra * l.held * (1 - zoom)), wy = i.lookY * g * STICK.pitch;
   const rate = (now: number, want: number) => (Math.abs(want) < Math.abs(now) ? STICK.stop : STICK.start);
   l.rx = damp(l.rx, wx, rate(l.rx, wx), dt); l.ry = damp(l.ry, wy, rate(l.ry, wy), dt);
   if (!push && Math.hypot(l.rx, l.ry) < 0.004) l.rx = l.ry = 0;
   const still = 1 - 0.35 * zoom;
-  l.yaw -= l.rx * dt + i.lookX * still; l.pitch += l.ry * dt + i.lookY * still;
+  l.yaw -= l.rx * dt + i.turnX * still; l.pitch += l.ry * dt + i.turnY * still;
 
-  const busy = stick || Math.hypot(i.moveX, i.moveY) > 0.15, hands = !i.lookX && !i.lookY && busy;
+  const busy = stick || Math.hypot(i.moveX, i.moveY) > 0.15, hands = !i.turnX && !i.turnY && busy;
   if (best && l.mark?.id === best.id && hands && off < 2.6) {
     l.yaw += clamp(wrap(at.yaw - l.mark.yaw), -0.05, 0.05) * 0.45 * k; l.pitch += clamp(at.pitch - l.mark.pitch, -0.05, 0.05) * 0.45 * k;
   }

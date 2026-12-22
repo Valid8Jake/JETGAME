@@ -24,7 +24,7 @@ export function resetJet(s: JetState, pos: Vector3, quat: Quaternion, speed: num
 }
 
 /** Per-jet memory the rest of the game does not need. */
-interface Extra { px: number; py: number; roll: number; idle: number; cobraWait: number; /** Seconds before a tree can hurt again. */ graze: number; /** 1 while the pilot has rolled by hand, 0 when the bank is only for looks. */ hand: number }
+interface Extra { px: number; py: number; roll: number; idle: number; /** The stick itself, eased before the jet answers it. */ sx: number; sy: number; sr: number; cobraWait: number; /** Seconds before a tree can hurt again. */ graze: number; /** 1 while the pilot has rolled by hand, 0 when the bank is only for looks. */ hand: number }
 const extra = new WeakMap<JetState, Extra>();
 const f = new Vector3(), r = new Vector3(), u = new Vector3(), v = new Vector3(), next = new Vector3(), n = new Vector3(), dq = new Quaternion();
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -32,7 +32,7 @@ const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 
 export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
   const spec = SPECS[s.loadout.jet], tr = spec.traits ?? {};
   let e = extra.get(s);
-  if (!e) extra.set(s, (e = { px: 0, py: 0, roll: 0, idle: 0, cobraWait: 0, graze: 0, hand: 0 }));
+  if (!e) extra.set(s, (e = { px: 0, py: 0, roll: 0, idle: 0, sx: 0, sy: 0, sr: 0, cobraWait: 0, graze: 0, hand: 0 }));
   forwardOf(s.quat, f); rightOf(s.quat, r); upOf(s.quat, u);
   const agl = s.pos.y - g.world.height(s.pos.x, s.pos.z);
 
@@ -64,7 +64,9 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
     if (t < 1.1) { s.speed *= Math.exp((Math.log(0.35) / 1.1) * dt); grip = 0; }
     s.cobra = t + dt > 1.9 ? 0 : t + dt;
     s.g = 7;
-  } else {
+  } else if (i.stick) byStick(g, s, i, e, turn, dt);
+  else {
+    e.sx = e.px; e.sy = e.py; e.sr = 0;
     // Nose chases the aim point, eased over about 0.12 s.
     e.px = damp(e.px, clamp(i.aimX, -1, 1), 8.3, dt);
     e.py = damp(e.py, clamp(i.aimY, -1, 1), 8.3, dt);
@@ -124,6 +126,54 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
     if (hit && !free) { if (hit.what === 'tree') e.graze = 0.4; return void strike(g, s, hit.what, hit.normal, hit.pos); }
   }
   s.pos.copy(next);
+}
+
+/** Rates in the same units as the automatic steering, so switching devices or layouts in the air is smooth. */
+const STICK = {
+  /** Fastest roll, radians a second, and how quickly hand and jet answer. Two steps in a row give a soft start and a soft stop. */
+  roll: 185 * DEG, hand: 16, rollIn: 7.5, pitchIn: 7,
+  /** Letting go stops the roll sooner than it began, so the bank ends up where you meant it. */
+  handOff: 26, rollOut: 14,
+  /** Rudder, and the turn a banked wing gives with no pull at all, as parts of the jet's full turn rate. */
+  rudder: 0.35, lift: 0.34,
+  /** How fast the nose sinks when the wings hold nothing up, radians a second at upside down. */
+  sink: 7 * DEG,
+};
+/**
+ * Flying by stick: the jet stays at the bank and climb you leave it in. A banked wing turns the jet by itself, pulling tightens
+ * the turn up to the same limit as automatic steering, and steep banks let the nose sink a little.
+ * The approach (rates that build up under a limit, lift that follows the bank) is learned from vazgriz/FlightSim, MIT; the code is our own.
+ */
+function byStick(g: Game, s: JetState, i: Input, e: Extra, turn: number, dt: number) {
+  const spec = SPECS[s.loadout.jet], slow = clamp(s.speed / (spec.cruise * 0.5), spec.heli ? 1 : 0.35, 1), flat = Math.hypot(f.x, f.z);
+  e.sx = damp(e.sx, clamp(i.aimX, -1, 1), STICK.hand, dt); e.sy = damp(e.sy, clamp(i.aimY, -1, 1), STICK.hand, dt); const easing = Math.abs(i.roll) < Math.abs(e.sr) || i.roll * e.sr < 0;
+  e.sr = damp(e.sr, clamp(i.roll, -1, 1), easing ? STICK.handOff : STICK.hand, dt);
+  e.px = damp(e.px, e.sx, STICK.pitchIn, dt); e.py = damp(e.py, e.sy, STICK.pitchIn, dt);
+  const free = 1 - Math.abs(e.py), pitch = e.py * turn * slow, yaw = -e.px * STICK.rudder * turn * slow;
+  // The wing's sideways lift. Fades as the pull takes over, so the two together never beat the jet's turn rate.
+  const carve = r.y * STICK.lift * turn * slow * free;
+  let nose = s.onDeck || g.rules.holdInverted ? 0 : -STICK.sink * 0.5 * (1 - u.y) * flat * free;
+  if (g.rules.groundAssist && s.speed > 40 && !s.onDeck) {
+    const clear = s.pos.y + s.vel.y * 0.7 - g.world.height(s.pos.x + s.vel.x * 0.7, s.pos.z + s.vel.z * 0.7);
+    if (clear < 12) nose += turn * 0.35 * smoothstep(12, -s.speed * 0.105, clear);
+  }
+  // Level out: once the wings are nearly there, the nose comes to the horizon too.
+  if (i.level && u.y > 0.7) nose += clamp(-Math.asin(clamp(f.y, -1, 1)) * 2, -0.5 * turn, 0.5 * turn) * free;
+  s.quat.multiply(dq.setFromAxisAngle(X, pitch * dt)).multiply(dq.setFromAxisAngle(Y, yaw * dt));
+  if (flat > 0.05) s.quat.premultiply(dq.setFromAxisAngle(n.set(-f.z / flat, 0, f.x / flat), nose * flat * dt));
+  s.quat.premultiply(dq.setFromAxisAngle(Y, carve * dt));
+  let roll = e.sr * STICK.roll;
+  if (Math.abs(i.roll) < 0.02 && flat > 0.35) {
+    const bank = Math.atan2(-r.y, u.y);
+    if (i.level) roll = clamp(-bank * 2.6, -1.9, 1.9);
+    // Nearly level counts as level: a small bank is trimmed out slowly, never pulled out of your hand.
+    else if (g.settings.autoLevel && !g.rules.holdInverted) roll += -bank * 0.8 * smoothstep(9 * DEG, 4 * DEG, Math.abs(bank)) * free;
+  }
+  e.roll = damp(e.roll, roll, easing ? STICK.rollOut : STICK.rollIn, dt);
+  // From here the automatic steering would take over as from a hand roll.
+  e.hand = 1;
+  s.quat.multiply(dq.setFromAxisAngle(Z, -e.roll * dt)).normalize();
+  s.g = damp(s.g, 1 + (Math.hypot(pitch, yaw, carve) * s.speed) / 9.81 / 5.5, 6, dt);
 }
 
 function strike(g: Game, s: JetState, what: string, normal: Vector3, at: Vector3) {
