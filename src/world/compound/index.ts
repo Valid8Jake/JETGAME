@@ -136,6 +136,21 @@ const def: MapDef = {
             }
           }
           return c;`,
+        blockGLSL: /* glsl */ `
+          // Weathered plaster on the house, floorboards inside it, damp stone on the outer walls. Crates and trucks in the yard stay plain.
+          bool home = abs(wp.x) < 17.6 && abs(wp.z + 30.) < 11.6;
+          float u_ = abs(n.x) > .5 ? wp.z : wp.x;
+          if (home && n.y > .5 && wp.y < ${(YARD + 0.17).toFixed(2)}) {
+            float row = floor(wp.z / .34), cut_ = fract(wp.x / 2.6 + hash(vec2(row, 5.)));
+            col *= .84 + .2 * hash(vec2(row, floor(wp.x / 2.6 + hash(vec2(row, 5.)))));
+            if (distance(wp, cameraPosition) < 14. && (fract(wp.z / .34) < .07 || cut_ < .012)) col *= .62;
+          } else if (abs(n.y) < .5 && col.r > col.g * 1.12 && (home ? col.r > .4 : wp.x < -38. || wp.x > 46. || abs(wp.z) > 46.)) {
+            float m_ = fbm(vec2(u_ * .34 + 7., wp.y * .42)), f_ = vnoise(vec2(u_ * 1.9, wp.y * 2.3));
+            col = mix(col, col * vec3(.78, .74, .82), step(.53, m_ * .85 + f_ * .15));
+            col = mix(col, min(col * vec3(1.16, 1.14, 1.08), vec3(1.)), step(m_ * .85 + f_ * .15, .4));
+            // Grime creeping up from the ground.
+            col *= 1. - .3 * step(wp.y - ${YARD.toFixed(1)} + f_ * .5, .75 + .5 * m_) * step(${(YARD - 1).toFixed(1)}, wp.y);
+          }`,
         water: { deep: '#3a5a7a', mid: '#4f7f94', glint: '#ffe0b0' },
         sky: ['#f0a07a', '#b0709a', '#5a4a94', '#33357a'], cloudLight: '#f7b48c', cloudDark: '#6b5290', wisps: 0.62, bank: 0.4, puffs: 0,
         sunDir: [0.42, 0.25, -0.87], sun: '#ffc48a', sunSize: 0.075, sunPower: 1.05, shade: '#8a5f86', fog: '#d08a86', fogNear: 1500, fogFar: 11000,
