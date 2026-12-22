@@ -35,14 +35,17 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
   };
 
   /** Screens, the shared menu keys and the page listener may all report one press. One press makes one sound, and the most particular wins. */
-  let press: { id: string; at: number; voice: Voice | null } | null = null, walk = 0;
+  let press: { id: string; at: number; turn: number; voice: Voice | null } | null = null, walk = 0, turn = 0;
+  /** Still the same press: a slow screen can take longer than 50 ms to open, but it all happens in one go. */
+  const again = (now: number) => !!press && (press.turn === turn || now - press.at < 0.05);
   const plain = (id: string) => /^menu\.(pick|back|move)$/.test(id);
   const menu = (mixer: Mixer, id: string, o?: Parameters<Sound['play']>[1]) => {
-    const now = mixer.now, same = press && now - press.at < 0.05 ? press : null;
+    const now = mixer.now, same = again(now) ? press : null;
     if (same && (same.id === id || (plain(id) && !(same.id === 'menu.move')))) return;
     if (same && plain(same.id) && same.voice) mixer.stop(same.voice);
     if (/^(win|lose)$/.test(id) && now - ended < 12) return;
-    press = { id, at: now, voice: mixer.play(id, id === 'menu.move' ? { pitch: step(walk++ % 5), ...o } : o) };
+    if (press?.turn !== turn) setTimeout(() => turn++);
+    press = { id, at: now, turn, voice: mixer.play(id, id === 'menu.move' ? { pitch: step(walk++ % 5), ...o } : o) };
     menuAt = now;
   };
 
@@ -107,7 +110,7 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
     // The first press of anything turns sound on, and any press brings it back after a call or a lock screen.
     for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(t, () => void unlock(), { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (ctx instanceof AudioContext) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
-    listenToMenus((id, o) => { if (desk) menu(desk.mixer, id, o); }, () => menuAt, () => desk?.mixer.now ?? 0, () => !!game && stillFor < 0.25);
+    listenToMenus((id, o) => { if (desk) menu(desk.mixer, id, o); }, () => !!desk && again(desk.mixer.now), () => desk?.mixer.now ?? 0, () => !!game && stillFor < 0.25);
   }
   return sound;
 }

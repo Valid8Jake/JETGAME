@@ -13,15 +13,17 @@ export function pressSound(el: Element): KnownSound | 'none' {
   if (/^\W*(back|cancel|close|leave|quit|exit|main menu)\b/i.test(el.textContent ?? '')) return 'menu.back';
   return 'menu.pick';
 }
-export function listenToMenus(play: Play, menuSoundAt: () => number, now: () => number, flying: () => boolean): () => void {
-  let moved = 0, spot: Element | null = null, pressed = -1;
+export function listenToMenus(play: Play, heard: () => boolean, now: () => number, flying: () => boolean): () => void {
+  let moved = 0, typed = -1, spot: Element | null = null, pressed = -1;
   const find = (e: Event) => (e.target instanceof Element ? e.target.closest(PRESS) : null);
   // A screen that plays its own sound wins: ours waits for its handlers and then stays quiet.
-  const press = (id: KnownSound | 'none') => { if (id !== 'none' && now() - menuSoundAt() > 0.05) play(id); pressed = now(); };
+  const press = (id: KnownSound | 'none') => { if (id !== 'none' && !heard()) play(id); pressed = now(); };
   const over = (e: Event) => {
     const el = find(e);
     if (!el || el === spot) { if (!el) spot = null; return; }
     spot = el;
+    // A new screen puts the highlight somewhere by itself. Only a key press counts as moving it.
+    if (e.type === 'focusin' && now() - typed > 0.1) return;
     if (now() - pressed < 0.15 || now() - moved < 0.03) return;
     moved = now();
     if (el.closest('[data-sound=none]')) return;
@@ -29,10 +31,12 @@ export function listenToMenus(play: Play, menuSoundAt: () => number, now: () => 
   };
   const click = (e: Event) => { const el = find(e); if (el && !el.matches('input[type=range], input[type=text], select')) press(pressSound(el)); };
   const input = (e: Event) => { const el = e.target; if (el instanceof HTMLInputElement && el.type === 'range' && !el.closest('[data-sound=none]')) { const a = Number(el.min || 0), b = Number(el.max || 100); play('menu.slide', { pitch: 0.75 + 0.75 * ((Number(el.value) - a) / (b - a || 1)) }); } };
-  const key = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.repeat && !flying()) press('menu.back'); };
+  const key = (e: KeyboardEvent) => { typed = now(); if (e.code === 'Escape' && !e.repeat) press(flying() ? 'menu.pause' : 'menu.back'); };
   // A disabled button swallows its click, so its knock comes from the pointer.
   const down = (e: Event) => { const el = find(e); if (el?.matches(':disabled')) press('menu.denied'); };
-  const all: [string, (e: never) => void][] = [['pointerover', over], ['focusin', over], ['click', click], ['input', input], ['keydown', key], ['pointerdown', down]];
+  const all: [string, (e: never) => void][] = [['pointerover', over], ['focusin', over], ['click', click], ['input', input], ['pointerdown', down]];
   for (const [t, f] of all) addEventListener(t, f as EventListener);
-  return () => { for (const [t, f] of all) removeEventListener(t, f as EventListener); };
+  // Early, so the time is known before a screen moves the highlight.
+  addEventListener('keydown', key, true);
+  return () => { for (const [t, f] of all) removeEventListener(t, f as EventListener); removeEventListener('keydown', key, true); };
 }
