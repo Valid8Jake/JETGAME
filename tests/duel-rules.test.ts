@@ -4,7 +4,7 @@ import type { DuelRule, Game, GameEvent, JetState, Loadout, MapId, MatchSetup, W
 import { combatRules } from '@/combat';
 import { createBus } from '@/engine/bus';
 import { newJet, resetJet } from '@/flight';
-import { createDuel, type DuelResults } from '@/modes/duel';
+import { createDuel, type DuelResults, link as line } from '@/modes/duel';
 import { LADDER, ringAt } from '@/modes/duel/rules';
 import { duelState } from '@/modes/duel/state';
 import { createWorld } from '@/world';
@@ -20,7 +20,7 @@ function pair(rule: DuelRule, map: MapId = 'islands') {
     const bus = createBus(), jets = new Map<string, JetState>(), log: GameEvent[] = [];
     let done: DuelResults | null = null;
     const g = {
-      world: worldOf(map), bus, jets, shots: new Map(), time: 0, isHost: host, setup: s, rule, me: undefined as unknown as JetState,
+      world: worldOf(map), bus, jets, shots: new Map(), time: 0, isHost: host, setup: s, rule, online: true, me: undefined as unknown as JetState,
       addJet(o: { id: string; team: 'blue' | 'red'; loadout: Loadout }) { const j = newJet(o.id, o.team, o.loadout, o.id === me, false); jets.set(o.id, j); if (o.id === me) g.me = j; return j; },
       respawn(id: string, pos: Vector3, quat: Quaternion, speed: number) { resetJet(jets.get(id)!, pos, quat, speed); bus.emit({ t: 'spawn', id, pos: pos.toArray(), quat: quat.toArray() }); },
       finish(_: string, p: unknown) { done = p as DuelResults; },
@@ -37,13 +37,15 @@ function pair(rule: DuelRule, map: MapId = 'islands') {
     y.bus.emit(e, true);
   });
   link(a, b); link(b, a);
-  const step = () => {
+  const step = (news: boolean) => {
+    // Real jets never hold exactly the same course for long.
+    if (news) { a.g.jets.get('p2')!.vel.x += 0.01; b.g.jets.get('p1')!.vel.x += 0.01; }
     for (const m of [a, b]) { m.mode.tick(1 / 60); m.g.time += 1 / 60; }
     a.g.jets.get('p2')!.pos.copy(b.jet().pos); b.g.jets.get('p1')!.pos.copy(a.jet().pos);
   };
   return {
     a, b,
-    run(sec: number) { for (let i = 0; i < Math.round(sec * 60); i++) step(); },
+    run(sec: number, news = true) { for (let i = 0; i < Math.round(sec * 60); i++) step(news); },
     /** Each machine reports the end of the jet it flies. */
     down(m: typeof a, weapon = 'heat') { const j = m.jet(), by = j.id === 'p1' ? 'p2' : 'p1'; j.alive = false; j.hull = 0; m.bus.emit({ t: 'down', target: j.id, by, weapon, dist: 500, pos: [0, 0, 0], streak: 1 }); },
     stages: () => [a, b].map((m) => m.log.filter((e) => e.t === 'stage').map((e) => e.t === 'stage' && e.name)),
@@ -164,6 +166,24 @@ describe('Cat and mouse', () => {
     expect(r.a.done).toBeNull(); r.run(4);
     expect(r.b.done).toMatchObject({ won: true }); expect(r.a.done).toMatchObject({ won: false });
     expect(r.a.done!.sub.split(' : ').reverse().join(' : ')).toBe(r.b.done!.sub);
+  });
+  it('stops the clock while a line is down, and gives back the seconds nobody noticed', () => {
+    const r = pair('catmouse', 'canyon'), was = line.together, fly = r.run;
+    const clock = (m: typeof r.a) => duelState(m.g as unknown as Game)!.time;
+    try {
+      fly(3); r.down(r.a); fly(3.1); fly(2);
+      const before = clock(r.a);
+      // Dead for 2 s before anyone knows, longer than the time to beat. Then 6 s of waiting.
+      fly(2, false); expect(r.a.done).toBeNull(); expect(r.a.mode.hud().title).not.toMatch(/^3\.0 : 3\.0$/);
+      line.together = () => false; fly(6, false);
+      for (const m of [r.a, r.b]) expect(Math.abs(clock(m) - before)).toBeLessThan(0.1);
+      line.together = () => true; fly(0.2);
+      expect(clock(r.a)).toBeCloseTo(clock(r.b), 5); expect(clock(r.a) - before).toBeLessThan(0.3);
+      expect(r.a.log.filter((e) => e.t === 'end')).toHaveLength(0);
+      r.down(r.b); fly(5);
+      expect(r.a.done).toMatchObject({ won: true }); expect(r.b.done).toMatchObject({ won: false });
+      expect(subs(r)[1]).toBe(subs(r)[0]!.split(' : ').reverse().join(' : '));
+    } finally { line.together = was; }
   });
   it('catches a mouse who climbs out', () => {
     const r = pair('catmouse', 'canyon');
