@@ -1,6 +1,6 @@
 /** Turns game events into sound. The game never has to ask. */
 import { Vector3 } from 'three';
-import type { Broken, Boom, Game, GameEvent, Soldier } from '@/contracts';
+import type { Broken, Boom, Game, GameEvent, JetState, Soldier } from '@/contracts';
 import { step, metaOf } from './ids';
 import type { Mixer } from './mixer';
 import type { Music } from './music/player';
@@ -17,6 +17,8 @@ const LAUNCH: Record<string, [delay: number, pitch: number, gain: number]> = {
 const FLYING: Record<string, 'missile.motor' | 'cruise.motor' | 'bomb.fall'> = { cruise: 'cruise.motor', laser: 'bomb.fall', bunker: 'bomb.fall' };
 /** This machine's player on foot, or null when flying or riding. */
 export const walker = (g: Game): Soldier | null => { const s = g.soldiers.get(`${g.me?.id ?? g.setup.me}-foot`); return s && !s.riding ? s : null; };
+/** Which of the three guns a jet carries. The heavy one is slow enough to hear each round. */
+const gunOf = (j?: JetState) => (j?.loadout as { gun?: string } | undefined)?.gun ?? 'vulcan';
 const u = new Vector3(), w = new Vector3();
 /** Reads a colour well enough to tell wood, brick, ice and grey steel apart. */
 export function stuff(b: Broken['blocks'][number]): 'wood' | 'brick' | 'concrete' | 'metal' | 'ice' | 'glass' {
@@ -46,17 +48,17 @@ export class Ears {
   }
   /** One gun for each jet, held for as long as rounds keep coming. */
   frame(g: Game, dt: number, still: boolean) {
-    const { m } = this, now = m.now, onFoot = !!walker(g), heavy = g.me.loadout.jet === 'a10', trigger = g.me.alive && g.me.input.gun && !still && !onFoot;
+    const { m } = this, now = m.now, onFoot = !!walker(g), carried = gunOf(g.me), slow = carried === 'heavy', heavy = g.me.loadout.jet === 'a10' && !slow, trigger = g.me.alive && g.me.input.gun && !still && !onFoot;
     this.inFlight(g, dt, still);
     this.others(g, still);
     if (g.me.alive && !onFoot) { if (this.station >= 0 && this.station !== g.me.station) m.play('weapon.swap'); this.station = g.me.station; }
     for (const [id, gun] of this.guns) {
       const j = g.jets.get(id), mine = id === g.me.id, on = !still && now < gun.until && (!j || j.alive);
-      if (mine) { m.hold(heavy ? 'gun.heavy' : 'gun.fire', on, { tau: on ? 0.006 : 0.012 }); m.hold('gun.low', on && !heavy, { tau: on ? 0.006 : 0.02 }); if (on) this.burst += dt; if (on) m.duckBelow(['kill', 'warn', 'radio', 'guns', 'menu', 'engine'], 3, 0.15, 0.03); }
-      else if (j) { const d = m.ear.distanceTo(j.viewPos); m.hold('gun.far', on, { key: id, gain: m.fade(d, 220), pan: m.side(j.viewPos), tone: 12000 / (1 + d / 250), pitch: j.loadout.jet === 'a10' ? 0.68 : 0.94, tau: 0.01 }); }
+      if (mine) { m.hold(heavy ? 'gun.heavy' : 'gun.fire', on && !slow, { tau: on ? 0.006 : 0.012, pitch: carried === 'twin' ? 1.22 : 1 }); m.hold('gun.low', on && !heavy && !slow, { tau: on ? 0.006 : 0.02, pitch: carried === 'twin' ? 1.22 : 1 }); if (on) this.burst += dt; if (on) m.duckBelow(['kill', 'warn', 'radio', 'guns', 'menu', 'engine'], 3, 0.15, 0.03); }
+      else if (j) { const d = m.ear.distanceTo(j.viewPos); m.hold('gun.far', on && gunOf(j) !== 'heavy', { key: id, gain: m.fade(d, 220), pan: m.side(j.viewPos), tone: 12000 / (1 + d / 250), pitch: j.loadout.jet === 'a10' ? 0.68 : 0.94, tau: 0.01 }); }
       if (on !== gun.on) {
         gun.on = on;
-        if (mine) { const pitch = heavy ? 0.7 : 1; m.play(on ? 'gun.start' : 'gun.stop', { pitch }); if (!on) { m.play('gun.cases', { after: 0.12, pitch }); m.play('gun.tail', { pitch, gain: Math.min(1, 0.45 + this.burst * 0.6) }); this.burst = 0; } }
+        if (mine) { const pitch = heavy || slow ? 0.7 : 1; if (!slow) m.play(on ? 'gun.start' : 'gun.stop', { pitch }); if (!on) { m.play('gun.cases', { after: 0.12, pitch }); m.play('gun.tail', { pitch, gain: Math.min(1, 0.45 + this.burst * 0.6) }); this.burst = 0; } }
       }
     }
     // Trigger pulled and nothing came out.
@@ -145,7 +147,9 @@ export class Ears {
         }
         if (e.weapon === 'gun') {
           const gun = this.guns.get(e.by) ?? { until: 0, on: false, asked: 0 };
-          gun.until = now + 0.14; this.guns.set(e.by, gun);
+          const slow = gunOf(g.jets.get(e.by)) === 'heavy';
+          gun.until = now + (slow ? 0.25 : 0.14); this.guns.set(e.by, gun);
+          if (slow) m.play('gun.cannon', mine ? {} : { pos: at(e.pos) });
           if (mine || g.jets.has(e.by)) this.heat = Math.max(this.heat, now - 4);
           // Guns on the ground have no jet to hold a loop on.
           if (!g.jets.has(e.by) && now - this.lastHit > 0.12) { m.play('boom.small', { pos: at(e.pos), gain: 0.5, pitch: 1.5 }); }
@@ -202,6 +206,8 @@ export class Ears {
     if (b.kind === 'blast') {
       // Grenades and charges bring their own bang; only what they break is heard here.
       if (b.by.endsWith('-foot') && b.radius < 5) { /* foot.bang */ }
+      // Lightning: the storm plays the crack, this is the roll of it.
+      else if (b.by === 'sky') m.play('boom.tail', { pos, after: after + 0.2, pitch: 0.8 });
       else if (b.radius >= 8 || b.dig >= 1.8) this.bang(b.dig >= 1.8 ? 'boom.deep' : b.radius >= 20 ? 'boom.big' : 'boom.mid', pos, after, 1, !k.water);
       else if (b.radius >= 5) m.play('boom.small', { pos, after });
       else if (now - this.lastBreak > 0.07) { m.play(k.water ? 'splash.small' : k.blocks.length || !k.ground ? 'gun.ricochet' : 'break.dirt', { pos, gain: 0.8, after }); this.lastBreak = now; }

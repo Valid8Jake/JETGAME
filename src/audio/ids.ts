@@ -71,7 +71,7 @@ export const SOUNDS = {
   /* Weapons. */
   'launch.hit': s('guns', 0.7, 3, { reach: 260, echo: 0.3 }), 'launch.tail': s('guns', 0.6, 3, { reach: 420, echo: 0.6 }),
   'missile.motor': loop('guns', 0.5), 'cruise.motor': loop('guns', 0.45), 'bomb.fall': loop('guns', 0.5),
-  'gun.low': loop('guns', 0.34), 'gun.heavy': loop('guns', 0.6), 'gun.tail': s('guns', 0.34, 3, { echo: 0.7 }),
+  'gun.low': loop('guns', 0.34), 'gun.heavy': loop('guns', 0.6), 'gun.cannon': s('guns', 0.6, 5, { reach: 240, echo: 0.25 }), 'gun.tail': s('guns', 0.34, 3, { echo: 0.7 }),
   'gun.fire': loop('guns', 0.44), 'gun.burst': s('guns', 0.44), 'gun.start': s('guns', 0.4, 4), 'gun.stop': s('guns', 0.5, 4, { echo: 0.35 }), 'gun.far': loop('guns', 0.7, { reach: 220 }), 'gun.empty': s('guns', 0.4, 4), 'gun.cases': s('guns', 0.14, 4),
   'hit.tick': s('guns', 0.42, 4, { rank: 8, jitter: 0 }), 'hit.me': s('guns', 0.75, 5, { rank: 8 }), 'gun.ricochet': s('guns', 0.3, 5, { reach: 60, jitter: 0.1 }),
   'fire.heat': s('guns', 0.75, 4, { reach: 200, echo: 0.25 }), 'fire.radar': s('guns', 0.8, 4, { reach: 220, echo: 0.3 }), 'fire.long': s('guns', 0.85, 2, { reach: 260, echo: 0.35 }),

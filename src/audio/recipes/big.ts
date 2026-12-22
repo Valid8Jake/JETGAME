@@ -7,7 +7,7 @@ import type { Rng } from '@/core/noise';
 import { crack, roar, rubble, tear, thump, water, whistle } from './bangs';
 import { crackle } from './jet';
 import type { Recipes } from './types';
-import { burr } from './weapons';
+import { burr, clunk } from './weapons';
 
 /** Air pulled in towards a bang: swells, then stops dead on its last sample but one. */
 const suck = (r: Rng, sec: number, top: number): [Buf, Buf] => wide(() => shape(add(filt(noise(sec, r), 'bp', sweep(260, top, sec), 0.9), filt(noise(sec, r), 'lp', 300), 0.5), (t) => (t / sec) ** 2.4));
@@ -48,6 +48,8 @@ export const big: Recipes = {
   /* The gun: weight under the tearing, and the report coming back off the country. */
   'gun.low': (r) => { const sec = 2.5, b = make(sec), hits = Array.from({ length: 4 }, () => add(env(tone(0.06, fall(210, 70, 60)), 0.0006, 0.016), env(filt(noise(0.06, r), 'bp', 420, 1.2), 0.0006, 0.01), 0.8)); for (let t = 0, i = 0; t < sec; t = ++i / 48) add(b, hits[r.int(4)], r.range(0.8, 1), t); return drive(b, 1.8); },
   'gun.heavy': (r) => { const a = burr(r, 2.5, 65), low = make(2.5); for (let t = 0, i = 0; t < 2.5; t = ++i / 65) add(low, env(tone(0.05, fall(150, 58, 45)), 0.0008, 0.02), r.range(0.8, 1), t); filt(a, 'lp', 2300); add(a, low, 1.3); drive(a, 1.6); return [a, add(gain(a.slice(), 0.85), filt(burr(r, 2.5, 65), 'lp', 1700), 0.4)]; },
+  // Seven a second, so each one is its own punch, with the breech slamming after it.
+  'gun.cannon': (r) => { const sec = 0.6, b = thump(sec, r, 128, 52, 0.075, 0.9); add(b, crack(r), 0.7); add(b, clunk(r, 340, 0.03), 0.22, 0.045); return finish(lean(spread(drive(b, 1.5), wide(() => env(filt(noise(sec, r), 'lp', fall(3200, 400, 9)), 0.002, 0.1)), 0.7), 0.5)); },
   'gun.tail': (r) => finish(wide(() => shape(filt(add(rolls(r, 2.4, 1500, 4)[0], filt(burr(r, 2.4, 98), 'lp', 1100), 0.3), 'hp', 80), (t) => Math.exp(-t * 1.7)))),
   /* Boost. */
   'boost.rise': (r) => finish(spread(shape(tone(0.4, sweep(300, 1500, 0.3), 'tri'), (t) => 0.22 * Math.min(1, t / 0.2) * Math.exp(-Math.max(0, t - 0.22) * 16)), suck(r, 0.4, 3600).map((b) => shape(b, (t) => (t < 0.2 ? 6 : 6 * Math.exp(-(t - 0.2) * 22)))) as [Buf, Buf], 1)),
