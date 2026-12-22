@@ -115,6 +115,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   rig.cut();
 
   const scratch: Input = blankInput();
+  let handsOff = 0;
   const tick = () => {
     for (const [id, d] of drawn) { const s = game.jets.get(id)!; d.prevPos.copy(s.pos); d.prevQuat.copy(s.quat); }
     for (const s of game.jets.values()) {
@@ -128,6 +129,12 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
         for (const k of Object.keys(view) as (keyof ViewInput)[]) view[k] = k === 'lookBehind' || k === 'lookTarget' ? scratchView[k] : view[k] || scratchView[k];
         // With a stick controller left and right is on `roll`, see Input.stick.
         game.ride = rig.missile?.full && !match.paused && !mode.onFoot ? { x: s.input.stick ? s.input.roll : s.input.aimX, y: s.input.aimY } : null;
+        // The hand that steered the missile is still pushing when it hits. The jet flies itself until the stick has been near the middle, or two seconds.
+        if (game.ride) handsOff = 2;
+        else if (handsOff > 0) {
+          handsOff = Math.max(s.input.stick ? Math.abs(s.input.roll) : Math.abs(s.input.aimX), Math.abs(s.input.aimY)) < 0.15 || mode.onFoot ? 0 : handsOff - TICK;
+          if (handsOff > 0 && s.alive) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); const { aimX, aimY, roll, throttle, stick } = scratch; Object.assign(s.input, { aimX, aimY, roll, throttle, stick }); }
+        }
         if (!mode.onFoot && (match.paused || rig.missile?.full)) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); scratch.fireHeld = s.input.fireHeld; Object.assign(s.input, scratch); }
       }
       if (s.alive && !mode.fly?.(s, TICK)) stepJet(game, s, s.input, TICK);
