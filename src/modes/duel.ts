@@ -7,7 +7,7 @@
  */
 import type { Game, GameEvent, HudMarker, HudModel, JetState, MatchSetup, Mode, ModeDef, ResultsParams } from '@/contracts';
 import { giveOrder } from '@/ai';
-import { roundsFor, WEAPONS } from '@/combat';
+import { combatRules, roundsFor, WEAPONS } from '@/combat';
 import { clamp, lerp, Vector3 } from '@/core/math';
 import { SPECS } from '@/flight';
 import { AMBER, CREAM, MINT, RED } from '@/ui/kit';
@@ -42,13 +42,6 @@ interface Tally { longest: number; shots: number; hits: number; cobras: number; 
 interface Moment { score: number; text: string }
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 const weaponName = (w: string) => (w === 'gun' ? 'gun' : (WEAPONS[w as keyof typeof WEAPONS]?.name ?? 'missile').toLowerCase());
-
-/** Combat has no switch for one jet's gun yet (asked of the weapons chunk as `noGun`). Until then its trigger reads as not pulled. */
-function safety(s: JetState, on: boolean) {
-  const fixed = !!Object.getOwnPropertyDescriptor(s.input, 'gun')?.get;
-  if (on && !fixed) Object.defineProperty(s.input, 'gun', { get: () => false, set() {}, configurable: true, enumerable: true });
-  else if (!on && fixed) Object.defineProperty(s.input, 'gun', { value: false, writable: true, configurable: true, enumerable: true });
-}
 
 export function createDuel(setup: MatchSetup): Mode {
   const rule = RULES.find((x) => x.id === (setup.rule ?? 'classic')) ?? RULES[0], { id: kind } = rule;
@@ -111,14 +104,17 @@ export function createDuel(setup: MatchSetup): Mode {
   }
   /** Take away what a rule does not allow. Every tick, because stations reload. */
   function disarm() {
-    const none = (s: JetState) => { for (let k = 0; k < 4; k++) s.ammo[k] = 0; };
+    const { noGun } = combatRules(g), none = (s: JetState) => { for (let k = 0; k < 4; k++) s.ammo[k] = 0; };
     for (const p of setup.players) {
       const s = jet(p.id);
       if (!s) continue;
-      if (s.local) safety(s, kind === 'joust' || (cat && p.id === mouse()));
+      // On the ladder the gun is the last step, or nobody would need the others.
+      if (kind === 'joust' || (cat && p.id === mouse()) || (kind === 'ladder' && rung(p.id))) noGun.add(p.id); else noGun.delete(p.id);
       if (!s.local) continue;
       // Same jet on both sides, so the hunter needs something to catch up with.
       if (cat && p.id !== mouse()) s.boost = 100;
+      // With flares a match took a quarter of an hour: every step has to land a missile.
+      if (kind === 'ladder') s.flares = 0;
       if (kind === 'ladder' && !rung(p.id)) none(s);
       else if (cat && p.id === mouse()) none(s);
       else if (kind === 'guns') { none(s); s.flares = 0; }
@@ -222,9 +218,9 @@ export function createDuel(setup: MatchSetup): Mode {
     else if (e.t === 'hit') {
       if (e.by === e.target) return;
       if (e.weapon === 'gun' && tally[e.by]) tally[e.by].hits++;
-      // One clean hit wins a joust. The damage itself is taken off right after this.
+      // One clean hit wins a joust, and a step of the ladder. The damage itself is taken off right after this.
       const s = jet(e.target);
-      if (kind === 'joust' && live && s?.local && s.alive) s.hull = Math.min(s.hull, 0.01);
+      if ((kind === 'joust' || (kind === 'ladder' && e.weapon !== 'gun' && e.weapon !== 'crash')) && live && s?.local && s.alive && s.safe <= 0) s.hull = Math.min(s.hull, 0.01);
     }
     else if (e.t === 'cobra') { const t = tally[e.by]; if (t) { t.cobras++; cobraAt.set(e.by, g.time); } }
     else if (e.t === 'gone') {
