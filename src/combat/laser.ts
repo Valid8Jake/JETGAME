@@ -8,11 +8,11 @@ export function createLaser(g: Game) {
   /** Who is painting what. Filled from events, so a friend's laser counts on every machine. */
   const on = new Map<string, string>(), spots = new Map<string, Vector3>(), seen = new Map<string, number>(), f = new Vector3();
   const off = g.bus.on((e) => { if (e.t === 'lase') { if (e.on) on.set(e.by, e.target); else if (on.get(e.by) === e.target) on.delete(e.by); } });
-  /** The ground target nearest the nose. */
+  /** The ground target nearest the nose. A bunker is what bombs are for, so it wins over a truck that is a little closer to the middle. */
   const inView = (s: JetState): Mark | null => {
     forwardOf(s.quat, f);
     let best: Mark | null = null, o = 20 * DEG;
-    for (const m of enemies(g, s.team, false, true)) { if (m.pos.distanceTo(s.pos) > LASER_RANGE) continue; const a = offAngle(f, s.pos, m.pos); if (a < o && clearLine(g, s.pos, m.pos)) { o = a; best = m; } }
+    for (const m of enemies(g, s.team, false, true)) { if (m.pos.distanceTo(s.pos) > LASER_RANGE) continue; const a = offAngle(f, s.pos, m.pos), rank = m.target?.kind === 'bunker' ? a / 3 : a; if (a < 20 * DEG && rank < o && clearLine(g, s.pos, m.pos)) { o = rank; best = m; } }
     return best;
   };
   const stop = (by: string) => { const t = on.get(by); if (t) g.bus.emit({ t: 'lase', by, target: t, on: false }); spots.delete(by); };
