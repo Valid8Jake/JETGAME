@@ -25,7 +25,7 @@ const ROTOR: Loadout['stations'] = ['rocket', 'rocket', 'rocket', 'rocket'];
 export const heliLoadout = (l: Loadout, second = false): Loadout => ({ jet: 'uh60', callsign: l.callsign, stations: [...ROTOR], skin: second ? { pattern: 'plain', main: '#7b83b8', second: '#565d94', tips: '#e0563a' } : { pattern: 'plain', main: '#2a2f5c', second: '#20244a', tips: '#2fb6c4' } });
 export const WREN: Loadout = { ...heliLoadout({ jet: 'uh60', callsign: 'Wren', stations: ROTOR, skin: { pattern: 'plain', main: '', second: '', tips: '' } }, true) };
 const FINCH: Loadout = { jet: 'f18', callsign: 'Finch', skin: { pattern: 'splinter', main: '#c3cbdc', second: '#5b6690', tips: '#ffb23e' }, stations: ['heat', 'heat', 'bunker', 'bunker'] };
-const ENDINGS = { won: 'Harrow is out of business', down: 'Both of you are down', late: 'Still in the yard when the jets came back' };
+const ENDINGS = { won: 'Harrow is finished', down: 'Both down', late: 'Too late' };
 type Ending = keyof typeof ENDINGS;
 export const footOf = (id: string) => `${id}-foot`;
 
@@ -70,6 +70,8 @@ const def: ModeDef = {
     let let_go = true;
     /** At the front door before the other one is. */
     let waiting = false;
+    /** Doors with a charge ticking on them, and until when. */
+    const charged = new Map<string, number>();
 
     const once = (key: string, f: () => void) => { if (!said.has(key)) { said.add(key); f(); } };
     const seatOf = (id: string) => seats.find((s) => s.id === id || footOf(s.id) === id);
@@ -155,7 +157,7 @@ const def: ModeDef = {
       waiting = false;
       const near = (p: Spot, r: number) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < r;
       for (const d of SITE.doors) {
-        if (!near(d, 5) || open(d.structure)) continue;
+        if (!near(d, 5) || open(d.structure) || (charged.get(d.id) ?? 0) > g.time) continue;
         const kick = (r: number) => () => { const b = { x: d.x, y: d.y + d.height / 2, z: d.z }; g.boom({ kind: 'blast', ...b, radius: r, dig: 0, power: 2, by: s.id }); g.sound.play('break.wood', { pos: v.set(b.x, b.y, b.z).clone() }); };
         // The front door takes both of you, one each side, unless your partner cannot come.
         const o = mate.s, ready = d.id !== 'front' || !o.alive || !!o.riding || Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 5.5 || (stage === 'breach' && g.time - since > 18);
@@ -163,8 +165,10 @@ const def: ModeDef = {
         if (ready) list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id === 'front' ? 'Breach' : 'Kick', hold: 0, done: kick(d.width * 0.55) });
       }
       if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.9, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.sound.play('ground.switch'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id }); } });
-      const p = me.j.pos;
-      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: [p.x, p.y - standHeight('uh60') + 1.2, p.z], reach: 5.2, label: 'Get in', hold: 0, done: () => getIn(me) });
+      // The nearest bit of cabin, whichever side you come from.
+      const p = me.j.pos, a = yawOf(me.j), dx = s.pos.x - p.x, dz = s.pos.z - p.z, ahead = clamp(-dx * Math.sin(a) - dz * Math.cos(a), -2, 4.5), over = dx * Math.cos(a) - dz * Math.sin(a) < 0 ? -1 : 1;
+      const seat: [number, number, number] = [p.x + over * Math.cos(a) - ahead * Math.sin(a), p.y - standHeight('uh60') + 1.2, p.z - over * Math.sin(a) - ahead * Math.cos(a)];
+      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: seat, reach: 3.2, label: 'Get in', hold: 0, done: () => getIn(me) });
       return list;
     }
 
@@ -186,6 +190,7 @@ const def: ModeDef = {
         if (hurt) { hurt.downs++; if (!over) { if (hurt === me && !mate.s.riding) radio.cut(SAY.meDown); else if (hurt === mate) radio.cut(SAY.wrenDown); } }
         if (e.target === 'target') go('papers');
       } else if (e.t === 'fire') {
+        if (e.weapon === 'charge') for (const d of SITE.doors) if (Math.hypot(e.pos[0] - d.x, e.pos[2] - d.z) < d.width) charged.set(d.id, g.time + 4);
         // A shot anywhere in the yard wakes everyone.
         if (g.isHost && !alarmed && seatOf(e.by) && fromMid(v.fromArray(e.pos)) < 160) g.bus.emit({ t: 'raid', do: 'alarm', id: e.by, by: e.by });
       } else if (e.t === 'down') {
@@ -232,7 +237,7 @@ const def: ModeDef = {
       lensOn = true;
       if (watch) aim.set(MID.x, SITE.ground + 30, MID.z); else aim.set(p.x - Math.sin(e) * 34, p.y + lerp(1.5, -4, slow), p.z - Math.cos(e) * 34);
       cam.position.copy(lens); cam.quaternion.copy(lookQuat(aim.sub(lens)));
-      cam.fov = watch ? 48 : lerp(66, 62, slow); cam.updateProjectionMatrix();
+      cam.fov = watch ? 32 : lerp(66, 62, slow); cam.updateProjectionMatrix();
       return true;
     }
 
@@ -304,7 +309,7 @@ const def: ModeDef = {
       if (stage === 'jets') {
         const at = doorstep(s);
         order('board', () => guards.order(id, { do: 'board', at }));
-        if (Math.hypot(s.s.pos.x - s.j.pos.x, s.s.pos.z - s.j.pos.z) < 5 && s.j.alive) getIn(s);
+        if (Math.hypot(s.s.pos.x - s.j.pos.x, s.s.pos.z - s.j.pos.z) < 6.5 && s.j.alive) getIn(s);
       } else if (stage === 'breach') {
         // Whichever side the player is not on.
         const [a, b] = front.stacks, left = Math.hypot(o.s.pos.x - a.x, o.s.pos.z - a.z) > Math.hypot(o.s.pos.x - b.x, o.s.pos.z - b.z);
@@ -346,7 +351,7 @@ const def: ModeDef = {
       const cols = [me, mate], row = (label: string, f: (s: Seat) => string | number) => ({ label, values: cols.map((s) => String(f(s))) });
       const won = over!.how === 'won', clean = me.downs + mate.downs === 0;
       return {
-        won, title: ENDINGS[over!.how], sub: won ? `Out in ${fmtClock(over!.at)}, with the book` : over!.how === 'late' ? 'The helicopter was right there' : 'The book is still on the desk',
+        won, title: ENDINGS[over!.how], sub: won ? `Out in ${fmtClock(over!.at)}, with the book` : over!.how === 'late' ? 'Still in the yard' : 'The book is still there',
         heads: [callOf(me), callOf(mate)], rows: [row('Guards down', (s) => s.guards), row('Times hit the floor', (s) => s.downs), row('Helicopters lost', (s) => s.lost)],
         // Only the host can start a raid for two.
         ...(host()?.session.role === 'guest' && g.online ? { again: { label: 'Fly again', screen: 'net', params: { mode: 'raid', back: 'raid' } } } : {}),
@@ -461,7 +466,7 @@ const def: ModeDef = {
         const left = strikeAt - t;
         if (left > 0) { m.clock = `0:${String(Math.ceil(left)).padStart(2, '0')}`.replace('0:60', '1:00'); m.late = left < 11; }
         else if (left > -SECOND && !clear(me)) { m.clock = `0:${String(Math.ceil(left + SECOND)).padStart(2, '0')}`; m.late = true; m.clockSub = 'JETS COMING BACK FOR THE YARD'; }
-        if (on) tag(v.copy(me.j.pos).setY(me.j.pos.y + 2.4), `Helicopter ${Math.round(dist(me.j.pos))} M`);
+        if (on) { if (dist(me.j.pos) > 8) tag(v.copy(me.j.pos).setY(me.j.pos.y + 2.4), `Helicopter ${Math.round(dist(me.j.pos))} M`); }
         else { m.steps = clear(me) ? (bombed ? '' : 'Clear. Watch the roof') : 'Take off and get clear'; if (me.j.onDeck) m.prompt = 'Climb to take off'; }
       }
       if (!on && stage !== 'jets') {
