@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Vector3 } from 'three';
-import { DARK, HOT, type Cuts, type Shape, type V3 } from './kit';
+import { DARK, HOT, Mould, type Cuts, type Shape, type V3 } from './kit';
 /** Tears an airframe into closed lumps with flat cuts, for the kill. */
 type Corner = [...V3, ...V3, ...V3]; // place, normal, colour
 interface Lump { paint: Corner[]; detail: Corner[] }
@@ -57,10 +57,13 @@ export function breakUp(shape: Shape, paint: BufferGeometry, detail: BufferGeome
   let rest: Lump = { paint: read(paint), detail: read(detail) }, nose: Lump, fins: Lump, top: Lump, side: Lump;
   [nose, rest] = cut(rest, 2, c.nose); keep('nose', nose);
   // Fins: everything high up behind the cockpit.
-  let back: Lump; [rest, back] = cut(rest, 2, c.finZ); [back, top] = cut(back, 1, c.fin); fins = top;
+  let back: Lump, after: Lump = { paint: [], detail: [] }; [rest, back] = cut(rest, 2, c.finZ);
+  if (c.finEnd !== undefined) [back, after] = cut(back, 2, c.finEnd);
+  [back, top] = cut(back, 1, c.fin); fins = top;
+  const what = c.finEnd === undefined ? 'fin' : 'engine';
   // Two fins if most of the skin up there is away from the middle.
-  if (area(fins.paint, 0.6) > area(fins.paint) * 0.6) { const [l, r] = cut(fins, 0, 0); keep('fin-left', l); keep('fin-right', r); } else keep('fin', fins);
-  rest = { paint: [...rest.paint, ...back.paint], detail: [...rest.detail, ...back.detail] };
+  if (area(fins.paint, 0.6) > area(fins.paint) * 0.6) { const [l, r] = cut(fins, 0, 0); keep(`${what}-left`, l); keep(`${what}-right`, r); } else keep(what, fins);
+  rest = { paint: [...rest.paint, ...back.paint, ...after.paint], detail: [...rest.detail, ...back.detail, ...after.detail] };
   // Each side: wing, then tailplane if there is one worth throwing on its own.
   for (const s of [1, -1] as const) {
     if (s > 0) [rest, side] = cut(rest, 0, c.root); else [side, rest] = cut(rest, 0, -c.root);
@@ -68,6 +71,7 @@ export function breakUp(shape: Shape, paint: BufferGeometry, detail: BufferGeome
     if (area(stab.paint) > 3) { keep(`wing-${hand}`, wing); keep(`tail-${hand}`, stab); } else keep(`wing-${hand}`, side);
   }
   const [mid, tail] = cut(rest, 2, c.tail); keep('middle', mid); keep('engines', tail);
+  for (const r of shape.rotors ?? []) if (r.axis === 'y') out.push({ name: 'rotor', centre: new Vector3(...r.at), paint: new Mould().build(), detail: r.blades.build() });
   return out;
 }
 /** Square metres of skin, counting only triangles further than `off` from the centre line. */

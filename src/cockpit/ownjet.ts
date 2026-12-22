@@ -27,6 +27,8 @@ export function createOwnJet(id: JetId, skin: Skin, to: Group, pin: (m: ShaderMa
     if (!(o instanceof Mesh) || hooked.has(o)) return;
     hooked.add(o); o.frustumCulled = false;
     const m = o.material;
+    // A helicopter's blades would sweep across the whole view.
+    if (o.parent === model.root && o.position.y > eye.y + 0.2) { o.visible = false; return; }
     if (m instanceof MeshBasicMaterial) { o.visible = false; return; }
     if (m instanceof ShaderMaterial && !seen.has(m)) {
       seen.add(m); m.userData.shadow = false; pin(m);

@@ -10,7 +10,7 @@
  *
  * CALL THESE YOURSELF (nothing else knows they happened):
  *  - time trials: trial.beep x5, trial.go, trial.gate with a pitch from step(n) so clean runs climb the scale, the rest of trial.*, medal.*
- *  - hangar and walk-out: hangar.* and ground.*      - lobby: lobby.join, lobby.ready, lobby.start      - key binding: bind.*
+ *  - hangar: hangar.*, on foot: ground.*      - lobby: lobby.join, lobby.ready, lobby.start      - key binding: bind.*
  *  - mission radio: radio.line, once for each line of text; { gain: 0 } still ducks the music
  *  - volume sliders: test.kills, test.guns, test.engines, test.warnings, test.radio, test.menus, test.music
  */
@@ -91,8 +91,7 @@ export const SOUNDS = {
   'warn.lock': loop('warn', 0.3), 'warn.locked': loop('warn', 0.22), 'warn.sample': s('warn', 0.3), 'warn.missile': s('warn', 0.36), 'warn.low': s('warn', 0.32), 'warn.boost': s('warn', 0.3), 'warn.hull': s('warn', 0.36), 'warn.seen': s('warn', 0.34),
 
   /* On the ground and on deck. */
-  'ground.boot.concrete': s('menu', 0.5, 5), 'ground.boot.snow': s('menu', 0.5, 5), 'ground.boot.steel': s('menu', 0.5, 5), 'ground.ladder': s('menu', 0.5, 4), 'ground.harness': s('menu', 0.55, 3),
-  'ground.canopy': s('menu', 0.7), 'ground.switch': s('menu', 0.45, 5), 'ground.spool': s('engine', 0.7), 'ground.engine': loop('engine', 0.7), 'ground.light': s('engine', 0.75, 2), 'ground.crew': loop('menu', 0.25), 'ground.trolley': s('menu', 0.4, 2), 'ground.arm': s('menu', 0.55, 4),
+  'ground.boot.concrete': s('menu', 0.5, 5), 'ground.boot.snow': s('menu', 0.5, 5), 'ground.boot.steel': s('menu', 0.5, 5), 'ground.switch': s('menu', 0.45, 5), 'ground.arm': s('menu', 0.55, 4),
   'deck.wind': loop('wind', 0.5), 'deck.catapult': s('world', 1, 2, { reach: 300, rank: 8 }), 'deck.hook': s('world', 0.95, 2, { reach: 300, rank: 8 }), 'deck.bolter': s('world', 0.6, 2, { rank: 7 }), 'deck.net': s('world', 0.9, 1, { rank: 8 }),
 
   /* Radio. No voices: a squelch and a hiss under the words on screen. */
@@ -117,10 +116,10 @@ export const metaOf = (id: string): SoundMeta | undefined => (SOUNDS as Record<s
 /** Short names other modules may reach for. */
 export const ALIAS: Record<string, KnownSound> = {
   'ui-move': 'menu.move', 'ui-pick': 'menu.pick', 'ui-no': 'menu.denied', 'ui-back': 'menu.back', 'ui-tab': 'menu.tab', 'ui-tick': 'menu.slide', 'ui-on': 'menu.on', 'ui-off': 'menu.off', 'ui-bound': 'bind.done', 'ui-clash': 'bind.clash', 'ui-swapped': 'bind.swapped', 'ui-win': 'win', 'ui-lose': 'lose',
-  explosion: 'boom.mid', gun: 'gun.burst', boost: 'jet.boost', lock: 'warn.sample', music: 'win', 'weapon-hang': 'hangar.weapon', 'jet-land': 'hangar.jet', switch: 'ground.switch', 'engine-light': 'ground.light', 'engine-start': 'ground.engine',
+  explosion: 'boom.mid', gun: 'gun.burst', boost: 'jet.boost', lock: 'warn.sample', music: 'win', 'weapon-hang': 'hangar.weapon', 'jet-land': 'hangar.jet',
   move: 'menu.move', hover: 'menu.move', pick: 'menu.pick', click: 'menu.pick', select: 'menu.pick', back: 'menu.back', denied: 'menu.denied', tab: 'menu.tab', slider: 'menu.slide', on: 'menu.on', off: 'menu.off',
   beep: 'trial.beep', go: 'trial.go', gate: 'trial.gate', miss: 'trial.miss', lap: 'trial.lap', ahead: 'trial.ahead', behind: 'trial.behind', catapult: 'deck.catapult', hook: 'deck.hook', net: 'deck.net', radio: 'radio.line',
-  ladder: 'ground.ladder', harness: 'ground.harness', canopy: 'ground.canopy', boot: 'ground.boot.concrete', step: 'ground.boot.concrete', spool: 'ground.spool', skin: 'hangar.skin', weapon: 'hangar.weapon', join: 'lobby.join', ready: 'lobby.ready', start: 'lobby.start',
+  boot: 'ground.boot.concrete', step: 'ground.boot.concrete', skin: 'hangar.skin', weapon: 'hangar.weapon', join: 'lobby.join', ready: 'lobby.ready', start: 'lobby.start',
 };
 /** Every loose sound in tune with the music: D minor pentatonic, in semitones above D. */
 export const SCALE = [0, 3, 5, 7, 10];

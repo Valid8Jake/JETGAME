@@ -10,6 +10,7 @@ import { AMBER, at, button, CREAM, h, INK, MINT, MONO, PANEL, picture, RED, titl
  */
 const MODES: Partial<Record<ModeId, { name: string; line: string; setup: Pick<MatchSetup, 'map' | 'seed'> }>> = {
   strike: { name: 'Carrier strike', line: 'Two jets, one dam. Send your friend the code.', setup: { map: 'snow', seed: 7 } },
+  halla: { name: 'Light for Halla', line: 'Two jets, one ship. Send your friend the code.', setup: { map: 'strait', seed: 23 } },
   duel: { name: '1v1', line: 'Head-on start. First to 5.', setup: { map: 'islands', seed: 7 } },
   bots: { name: 'Bot fights', line: 'You two against five waves. Send your friend the code.', setup: { map: 'islands', seed: 7 } },
   free: { name: 'Free flight', line: 'No score. Just fly together.', setup: { map: 'islands', seed: 7 } },
