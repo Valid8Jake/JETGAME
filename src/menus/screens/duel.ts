@@ -35,7 +35,7 @@ const walks = (app: App) => screens.has('walkout') && app.profile.settings.walk 
 export function createLobby(app: App, onChange: () => void) {
   const s = app.session;
   link.together = (g) => bothHere(g, s);
-  let phase: 'lobby' | 'walk' = 'lobby', ready = false, quick = false, setup: MatchSetup | null = null;
+  let phase: 'lobby' | 'walk' = 'lobby', over = false, ready = false, quick = false, setup: MatchSetup | null = null;
   /** The mate's last "ready" was for the round before, so wait to see it drop first. */
   let fresh = true, seated: Loadout | null = null, timer: ReturnType<typeof setTimeout> | undefined;
   const mine = () => ({ ...app.profile.loadout, callsign: app.profile.callsign });
@@ -47,6 +47,7 @@ export function createLobby(app: App, onChange: () => void) {
   let told = false;
   const tell = () => { if (!told && s.state === 'connected') { told = true; s.setReady(mine(), false); } };
   const check = () => {
+    if (over) return;
     if (s.state !== 'connected') {
       if (phase === 'lobby') ready = told = false;
       // A lost line gets its 10 seconds. After that, or after a goodbye, it is over.
@@ -63,7 +64,7 @@ export function createLobby(app: App, onChange: () => void) {
     }
     onChange();
   };
-  const sit = (l: Loadout) => { if (phase !== 'walk' || seated) return; seated = l; s.setReady(l, true); check(); };
+  const sit = (l: Loadout) => { if (over || phase !== 'walk' || seated) return; seated = l; s.setReady(l, true); check(); };
   tell();
   const offStart = s.onStart((given) => {
     const all: MatchSetup = { ...given, me: s.me }, own = all.players.find((p) => p.id === s.me)!.loadout;
@@ -76,14 +77,21 @@ export function createLobby(app: App, onChange: () => void) {
     else sit(own);
   });
   const offChange = s.onChange(check);
-  function stop() { offStart(); offChange(); clearTimeout(timer); }
+  // Starting the match stops the lobby, even in the middle of its own check: a second start would cut the link between the two games.
+  function stop() { over = true; offStart(); offChange(); clearTimeout(timer); }
   return {
-    get ready() { return ready; }, get phase() { return phase; }, stop,
-    press(rematch = false) { ready = rematch || !ready; quick = rematch; s.setReady(mine(), ready); check(); },
+    /** Another duel screen took over the drawing. */
+    watch(f: () => void) { onChange = f; },
+    /** Back from the walk-out: that counts as seated, with what is on the jet now. */
+    resume() { if (phase === 'walk') sit(mine()); },
+    get over() { return over; }, get ready() { return ready; }, get phase() { return phase; }, stop,
+    press(rematch = false) { if (phase === 'walk') return; ready = rematch || !ready; quick = rematch; s.setReady(mine(), ready); check(); },
     /** The screen closed. Off to the walk-out is fine; anywhere else means not ready. */
     left() { if (phase === 'walk') return; stop(); if (ready) s.setReady(mine(), false); },
   };
 }
+
+let walking: ReturnType<typeof createLobby> | null = null;
 
 const def: ScreenDef = {
   id: 'duel',
@@ -97,7 +105,11 @@ const def: ScreenDef = {
     let note = String(params.message ?? ''), busy = false, gone = false;
     if (s.role !== 'solo') pick.against = 'mate';
     pick.bot ??= nextBot();
-    const lobby = createLobby(app, () => { if (!gone) draw(); });
+    // One lobby at a time: an old one still walking would answer the host's start as well as the new one, and open the walk-out again.
+    const kept = walking && !walking.over && walking.phase === 'walk' && s.role !== 'solo' ? walking : null;
+    if (!kept) walking?.stop();
+    const lobby = (walking = kept ?? createLobby(app, () => { if (!gone) draw(); }));
+    kept?.watch(() => { if (!gone) draw(); });
 
     const plate = (x: number, y: number, colour: string) => at({ left: x, top: y, padding: '8px 16px', background: INK, border: `3px solid ${colour}`, whiteSpace: 'nowrap' });
     const mePlate = plate(250, 170, MINT), youPlate = plate(1080, 90, RED);
@@ -123,7 +135,7 @@ const def: ScreenDef = {
       try { await s.join(c); note = ''; } catch (e) { note = plain(e); }
       busy = false; if (!gone) draw();
     }
-    function leave() { s.leave(); note = ''; draw(); }
+    function leave() { if (lobby.phase === 'walk') { lobby.stop(); s.leave(); app.go('duel'); return; } s.leave(); note = ''; draw(); }
     async function copy() {
       const url = inviteLink(s.code!, 'duel');
       try { await navigator.clipboard.writeText(url); say('Link copied. Send it to your mate.'); } catch { say(url); }
@@ -189,7 +201,7 @@ const def: ScreenDef = {
     const status = mono('', 26, { minHeight: 26, color: CREAM }), rule = mono(RULES[0].blurb, 32);
     for (const el of [status, rule]) el.setAttribute('aria-live', 'polite');
 
-    const menu = () => { s.leave(); app.go('main'); };
+    const menu = () => { lobby.stop(); s.leave(); app.go('main'); };
     root.append(
       picture('duel'), h('h1', { position: 'absolute', left: 48, top: 30, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 96, lineHeight: 1, color: CREAM, textShadow: `6px 6px 0 ${INK}` }, '1v1'),
       mePlate, youPlate, side, bottom, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),
@@ -205,6 +217,7 @@ const def: ScreenDef = {
     else if (params.rematch) {
       if (s.state === 'connected') lobby.press(true); else say('Your mate left. Get a new code, or fight a bot.');
     }
+    kept?.resume();
     return () => { gone = true; removeEventListener('keydown', keys); lobby.left(); };
   },
 };

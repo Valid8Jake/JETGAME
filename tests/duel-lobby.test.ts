@@ -57,6 +57,29 @@ describe('1v1 lobby', () => {
     expect(b.played[0].players.map((p) => p.loadout.jet)).toEqual(['f15', 'f16']);
     expect(a.played[0].players).toEqual(b.played[0].players);
   });
+  it('starts once, whoever sits last, and ignores a lobby that was left', () => {
+    for (const last of ['a', 'b'] as const) {
+      const two = pair(), { a, b, flush } = two, first = last === 'a' ? 'b' : 'a';
+      vi.spyOn(screens, 'has').mockReturnValue(true);
+      for (const x of [a, b]) (x.app.profile.settings as { walk: string }).walk = 'always';
+      const la = createLobby(a.app, () => {}), lb = createLobby(b.app, () => {}), start = vi.spyOn(a.s as unknown as Session, 'start');
+      la.press(); lb.press(); flush(); start.mockClear();
+      two[first].walk[0](two[first].l); flush(); two[last].walk[0](two[last].l); flush();
+      expect(start).toHaveBeenCalledTimes(1);
+      expect([a.played.length, b.played.length, a.went.length, b.went.length]).toEqual([1, 1, 1, 1]);
+      expect(la.over && lb.over).toBe(true);
+      vi.restoreAllMocks();
+    }
+  });
+  it('counts someone who stepped back to the lobby as seated', () => {
+    const { a, b, flush } = pair();
+    vi.spyOn(screens, 'has').mockReturnValue(true);
+    for (const x of [a, b]) (x.app.profile.settings as { walk: string }).walk = 'always';
+    const la = createLobby(a.app, () => {}), lb = createLobby(b.app, () => {});
+    la.press(); lb.press(); flush(); la.resume(); flush();
+    b.walk[0](b.l); flush();
+    expect([a.played.length, b.played.length]).toEqual([1, 1]);
+  });
   it('starts 20 s after the first is seated', () => {
     const { a, b, flush } = pair();
     vi.spyOn(screens, 'has').mockReturnValue(true);

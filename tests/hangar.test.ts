@@ -1,7 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defaultBindings } from '../src/input/defaults';
 import type { App, Loadout, MatchSetup } from '../src/contracts';
 import { fits, WEAPONS } from '../src/combat/weapons';
-import { type Boarding, seated, watch } from '../src/menus/hangar/flow';
+import { type Boarding, holder, onEscape, seated, watch } from '../src/menus/hangar/flow';
 import { choices, nextFor, READY_SETS, refusal, setIndex, tidy, withLoadouts } from '../src/menus/hangar/sets';
 const load = (o: Partial<Loadout> = {}): Loadout => ({ jet: 'f15', skin: { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' }, callsign: 'A', stations: ['heat', 'radar', 'laser', 'bunker'], ...o });
 describe('loadouts', () => {
@@ -35,4 +36,28 @@ describe('starting the match', () => {
     const s = vi.mocked(app.play).mock.calls[0][0]; expect(s.players.map((x) => x.loadout.jet)).toEqual(['f16', 'su35']);
   });
   it('starts 20 s after the first one is ready', () => { const { app } = fake({ ready: true }), p: Boarding = { setup }; expect(watch(app, p, 0)).toBe(20); watch(app, p, 19000); expect(app.play).not.toHaveBeenCalled(); watch(app, p, 20100); expect(app.play).toHaveBeenCalledTimes(1); });
+});
+describe('controllers at the ladder and in the seat', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const setUp = (active: string, id: string, mapping: string, n: number) => {
+    const heard: Record<string, (e: unknown) => void> = {};
+    vi.stubGlobal('addEventListener', (k: string, f: (e: unknown) => void) => { heard[k] = f; }); vi.stubGlobal('removeEventListener', () => {});
+    const pad = { id, mapping, index: 0, connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: n }, () => ({ pressed: false, value: 0 })) };
+    vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+    return { heard, pad, app: { profile: { settings: { bindings: defaultBindings() } }, input: { active } } as unknown as App };
+  };
+  const el = { addEventListener() {} } as unknown as HTMLElement;
+  it('boost starts the engines and climbs in on a DJI', () => {
+    const { app, pad } = setUp('dji', 'DJI FPV Remote', '', 4), boost = holder(app, 'boost', el), use = holder(app, 'use', el);
+    expect(boost.held() || use.held()).toBe(false);
+    pad.buttons[2] = { pressed: true, value: 1 };
+    expect(boost.held() && use.held()).toBe(true);
+  });
+  it('a controller cannot go back from there, the keyboard can', () => {
+    const { app, heard } = setUp('dji', 'DJI FPV Remote', '', 4), back = vi.fn(), esc = (nav: boolean) => { const e = { code: 'Escape', nav, defaultPrevented: false, preventDefault: vi.fn() }; heard.keydown(e); return e.preventDefault; };
+    onEscape(app, back, true);
+    // Taken, so the menus do not go back by themselves either.
+    expect(esc(true)).toHaveBeenCalled(); expect(back).not.toHaveBeenCalled();
+    esc(false); expect(back).toHaveBeenCalledTimes(1);
+  });
 });

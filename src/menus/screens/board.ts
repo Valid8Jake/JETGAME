@@ -2,7 +2,7 @@ import { Vector3 } from 'three';
 import type { ScreenDef } from '@/contracts';
 import { clamp, lerp, smoothstep } from '@/core/math';
 import { AMBER, at, CREAM, INK } from '@/ui/kit';
-import { type Boarding, holder, myLoadout, onEscape, watch } from '../hangar/flow';
+import { abandon, type Boarding, holdName, holder, myLoadout, onEscape, watch } from '../hangar/flow';
 import { hangar } from '../hangar/stage';
 import { pick } from '../hangar/widgets';
 const CLIMB = 2.4;
@@ -11,6 +11,7 @@ const def: ScreenDef = {
   id: 'board',
   mount(root, app, params) {
     const p = params as Boarding, me = myLoadout(app), stage = hangar(app);
+    if (p.left) return;
     const btn = pick(() => {}, { position: 'absolute', left: 470, top: 10, width: 500, height: 50, border: 'none', fontSize: 32, display: 'flex', alignItems: 'center', justifyContent: 'center', touchAction: 'none', outline: 'none' });
     const fill = at({ position: 'static', width: 0, height: '100%', background: AMBER });
     root.style.overflow = 'visible';
@@ -39,13 +40,13 @@ const def: ScreenDef = {
       // Slow push in.
       eye.set(9 - v * 0.6, c.y + 0.55, c.z + 1.35); aim.set(0, c.y - 0.35, c.z - 0.35);
       stage.look(eye, aim);
-      btn.textContent = v >= 1 ? 'Canopy closing' : `Hold ${app.input.active === 'touch' ? 'here' : app.input.prompt('use')} to climb in`;
+      btn.textContent = v >= 1 ? 'Canopy closing' : `Hold ${holdName(app, 'use')} to climb in`;
       fill.style.width = `${v * 100}%`;
       watch(app, p);
       if (shut >= 1 && !gone && !p.away) { gone = true; app.go('seat', p as Record<string, unknown>); }
     });
     btn.focus({ preventScroll: true });
-    const esc = onEscape(() => app.back());
+    const esc = onEscape(app, () => abandon(app, p), true);
     return () => { stop(); esc(); hold.dispose(); stage.jet.canopy(0); };
   },
 };
