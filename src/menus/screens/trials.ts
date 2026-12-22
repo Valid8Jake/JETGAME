@@ -77,7 +77,7 @@ const go: ScreenDef = {
     const n = Math.max(1, Math.min(20, Number(params.n) || 1)), leg = Number(params.leg) || 0, l = levelOf(n);
     if (!leg) forgetCarry();
     last = n;
-    root.append(at({ inset: 0, background: WALL }), title(l.legs.length > 1 ? { islands: 'Islands', canyon: 'Canyon', snow: 'Snow', compound: '' }[l.legs[leg].map] : l.name, 104, { position: 'absolute', left: 0, top: 320, width: 1440, textAlign: 'center', color: AMBER, textShadow: `4px 4px 0 ${INK}` }), mono(l.twist, 34, { position: 'absolute', left: 0, top: 440, width: 1440, textAlign: 'center' }));
+    root.append(at({ inset: 0, background: WALL }), title(l.legs.length > 1 ? { islands: 'Islands', canyon: 'Canyon', snow: 'Snow', compound: '', strait: 'Strait' }[l.legs[leg].map] : l.name, 104, { position: 'absolute', left: 0, top: 320, width: 1440, textAlign: 'center', color: AMBER, textShadow: `4px 4px 0 ${INK}` }), mono(l.twist, 34, { position: 'absolute', left: 0, top: 440, width: 1440, textAlign: 'center' }));
     // Let the name show before the level takes over.
     const t = setTimeout(() => void app.play(trialSetup(app, n, leg)), 50);
     return () => clearTimeout(t);

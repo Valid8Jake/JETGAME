@@ -1,7 +1,7 @@
 /** Every word spoken in Kessa Dam. Our own story and people. One breath each, shown on screen. */
 export type StageName = 'launch' | 'coast' | 'river' | 'dam' | 'break' | 'weather' | 'home';
 export const STAGES: StageName[] = ['launch', 'coast', 'river', 'dam', 'break', 'weather', 'home'];
-export type Who = 'MARLOW' | 'FINCH' | 'TERN';
+export type Who = 'MARLOW' | 'FINCH' | 'TERN' | 'BREE';
 export interface Line { who: Who; text: string }
 const M = (text: string): Line => ({ who: 'MARLOW', text }), F = (text: string): Line => ({ who: 'FINCH', text }), T = (text: string): Line => ({ who: 'TERN', text });
 

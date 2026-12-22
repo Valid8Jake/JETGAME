@@ -7,6 +7,7 @@ import { CHART, metres, paintChart, riverPath, toChart } from '@/strike/chart';
 import { RIVER_LENGTH, riverAt } from '@/strike/route';
 import { BARGES, DAM, RADARS, STRIKE_LEVEL } from '@/strike/site';
 import { BRIEF } from '@/strike/story';
+import { fly, myLoadout } from '../hangar/flow';
 import { AMBER, art, at, button, CREAM, css, h, INK, LILAC, MINT, mono, RED, title, TITLE } from '@/ui/kit';
 
 /** Rows of BRIEF that have a pin on the chart, and where it goes. */
@@ -27,7 +28,7 @@ function overlay(): SVGSVGElement {
 }
 
 export function soloSetup(app: App): MatchSetup {
-  const mine: Loadout = fitOut({ ...app.profile.loadout, callsign: app.profile.callsign || app.profile.loadout.callsign });
+  const mine: Loadout = fitOut({ ...myLoadout(app), callsign: app.profile.callsign || app.profile.loadout.callsign });
   return { mode: 'strike', map: STRIKE_LEVEL.map, seed: STRIKE_LEVEL.seed, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: mine, bot: false }, { id: 'finch', team: 'blue', loadout: FINCH, bot: true }] };
 }
 
@@ -40,12 +41,7 @@ const def: ScreenDef = {
     const steps = BRIEF.map(([name, sub], i) => h('div', { display: 'flex', alignItems: 'center', gap: 18, height: 62 },
       h('span', { flex: 'none', width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', background: AMBER, color: INK, fontSize: 34 }, String(i + 1)),
       h('div', { display: 'flex', flexDirection: 'column', gap: 2 }, title(name, 32), mono(sub, 26, { color: LILAC }))));
-    const solo = () => {
-      const setup = soloSetup(app), s = app.profile.settings;
-      const walk = screens.has('walkout') && s.walk !== 'skip' && !(s.walk === 'first' && app.profile.walked);
-      if (!walk) return void app.play(setup);
-      app.go('walkout', { setup, done: (l: Loadout) => void app.play({ ...setup, players: [{ ...setup.players[0], loadout: fitOut(l) }, setup.players[1]] }) });
-    };
+    const solo = () => fly(app, soloSetup(app));
     const box = { padding: '14px 18px', boxSizing: 'border-box' };
     const words = (name: string, line: string, colour: string) => [title(name, 30, { lineHeight: 'normal' }), h('div', { fontSize: 26, color: colour }, line)];
     const mine = h('div', { ...box, border: `3px solid ${MINT}` }, ...words(app.profile.callsign || 'Player 1', `${SPECS[app.profile.loadout.jet].name}, ready`, MINT));
@@ -56,6 +52,8 @@ const def: ScreenDef = {
     mate.onclick = () => app.go('net', { mode: 'strike', back: 'briefing', setup: { map: STRIKE_LEVEL.map, seed: STRIKE_LEVEL.seed } });
     const launch = button('Launch', solo, { height: 72, fontSize: 34, border: 'none' }, true);
     const back = button('Menu', () => app.go('main'), { position: 'absolute', right: 48, top: 36, width: 120 });
+    // The second strike has a briefing of its own.
+    const next = screens.has('halla') ? button('Next: Halla', () => app.go('halla'), { position: 'absolute', right: 184, top: 36, width: 210 }) : '';
     const note = mono(String(params.message ?? ''), 26, { position: 'absolute', left: 736, top: 562, color: RED });
     note.setAttribute('role', 'status');
     root.append(
@@ -63,7 +61,7 @@ const def: ScreenDef = {
       h('h1', { position: 'absolute', left: 48, top: 36, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 60, lineHeight: 1 }, 'Carrier strike: Kessa Dam'),
       at({ left: 736, top: 122, width: 656, display: 'flex', flexDirection: 'column', gap: 10 }, ...steps), note,
       at({ left: 736, bottom: 48, width: 656, display: 'flex', flexDirection: 'column', gap: 16 }, h('div', { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }, mine, mate), launch),
-      back,
+      next, back,
     );
     launch.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.defaultPrevented) { e.preventDefault(); app.go('main'); } };

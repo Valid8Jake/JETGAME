@@ -1,17 +1,16 @@
 /** design/screens/Duel.dc.html: pick a rule and a map, a bot or your mate, then fight. Rematch comes back through here. */
 import type { App, DuelRule, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
 import { screens } from '@/engine/content';
+import { fly, myLoadout } from '../hangar/flow';
 import { JET_ORDER, SPECS } from '@/flight';
 import { SKINS } from '@/jets/skins';
 import { callsigns, link, RULES } from '@/modes/duel';
-import { alreadyFlying, bothHere, inviteLink } from '@/net';
+import { bothHere, inviteLink } from '@/net';
 import { AMBER, at, button, CREAM, css, h, INK, LILAC, MINT, MONO, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
 
 const MAPS: [MapId, string][] = [['islands', 'Islands'], ['canyon', 'Canyon'], ['snow', 'Snow']];
 const SKILLS: [Settings['difficulty'], string][] = [['easy', 'Easy'], ['normal', 'Normal'], ['ace', 'Ace']];
 const SEED = 7;
-/** Seconds the second player gets once the first is in the seat. */
-const SEAT_WAIT = 20;
 
 /** What was picked, kept while you visit the hangar and between matches. */
 const pick = { rule: 'classic' as DuelRule, map: 'islands' as MapId, against: 'bot' as 'bot' | 'mate', same: false, bot: null as JetId | null };
@@ -25,73 +24,48 @@ const matched = (theirs: Loadout, mine: Loadout): Loadout => (pick.same ? { ...t
 function makeSetup(me: Loadout, them: Loadout, bot: boolean): MatchSetup {
   return { mode: 'duel', rule: pick.rule, map: pick.map, seed: SEED, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: me, bot: false }, { id: 'p2', team: 'red', loadout: matched(them, me), bot }] };
 }
-const walks = (app: App) => screens.has('walkout') && app.profile.settings.walk !== 'skip' && !(app.profile.settings.walk === 'first' && app.profile.walked);
 
 /**
- * The way from the lobby to the fight, the same on both machines:
- * both press Fight, the host starts, both walk to their jets, both are seated, the host starts again, both fly.
- * It outlives the screen, because the walk-out takes its place.
+ * From the lobby into the fight, the same on both machines: both press Fight, the host starts, both fly.
+ * There is exactly one start. A second one would throw away the match both are already in.
  */
 export function createLobby(app: App, onChange: () => void) {
   const s = app.session;
   link.together = (g) => bothHere(g, s);
-  let phase: 'lobby' | 'walk' = 'lobby', over = false, ready = false, quick = false, setup: MatchSetup | null = null;
+  let over = false, ready = false;
   /** The mate's last "ready" was for the round before, so wait to see it drop first. */
-  let fresh = true, seated: Loadout | null = null, timer: ReturnType<typeof setTimeout> | undefined;
-  const mine = () => ({ ...app.profile.loadout, callsign: app.profile.callsign });
-  const begin = (own: Loadout) => {
-    if (!s.mate || s.role !== 'host') return;
-    s.start(phase === 'lobby' ? makeSetup(own, s.mate.loadout, false) : { ...setup!, players: [{ ...setup!.players[0], loadout: own }, { ...setup!.players[1], loadout: matched(s.mate.loadout, own) }] });
-  };
+  let fresh = true;
+  const mine = () => ({ ...myLoadout(app), callsign: app.profile.callsign });
   /** Tell the mate who we are and what we fly, as soon as there is someone to tell. */
   let told = false;
   const tell = () => { if (!told && s.state === 'connected') { told = true; s.setReady(mine(), false); } };
   const check = () => {
     if (over) return;
-    if (s.state !== 'connected') {
-      if (phase === 'lobby') ready = told = false;
-      // A lost line gets its 10 seconds. After that, or after a goodbye, it is over.
-      else if (s.state !== 'lost') { stop(); app.go('duel', { message: 'Your mate left. Get a new code, or fight a bot.' }); return; }
-    } else if (!told && phase === 'lobby') { tell(); return; } else if (s.mate) {
+    if (s.state !== 'connected') ready = told = false;
+    else if (!told) { tell(); return; } else if (s.mate) {
       if (!s.mate.ready) fresh = true;
-      const both = fresh && s.mate.ready;
-      if (s.role === 'host' && phase === 'lobby' && ready && both) { begin(mine()); return; }
-      if (s.role === 'host' && phase === 'walk') {
-        if (seated && both) { begin(seated); return; }
-        // Nobody waits for ever: whoever is still walking flies with what they had.
-        if ((seated || both) && !timer) timer = setTimeout(() => begin(seated ?? setup!.players[0].loadout), SEAT_WAIT * 1000);
-      }
+      if (s.role === 'host' && ready && fresh && s.mate.ready) { s.start(makeSetup(mine(), s.mate.loadout, false)); return; }
     }
     onChange();
   };
-  const sit = (l: Loadout) => { if (over || phase !== 'walk' || seated) return; seated = l; s.setReady(l, true); check(); };
   tell();
   const offStart = s.onStart((given) => {
-    const all: MatchSetup = { ...given, me: s.me }, own = all.players.find((p) => p.id === s.me)!.loadout;
-    clearTimeout(timer); timer = undefined;
-    if (all.mode !== 'duel') return;
-    if (phase === 'walk' || alreadyFlying(s)) { stop(); s.setReady(own, false); void app.play(all); return; }
-    phase = 'walk'; setup = all; fresh = !s.mate?.ready; ready = false;
-    s.setReady(own, false);
-    if (!quick && walks(app)) app.go('walkout', { setup: all, done: sit });
-    else sit(own);
+    const all: MatchSetup = { ...given, me: s.me };
+    if (over || all.mode !== 'duel') return;
+    stop(); ready = false;
+    s.setReady(all.players.find((p) => p.id === s.me)!.loadout, false);
+    fly(app, all);
   });
   const offChange = s.onChange(check);
-  // Starting the match stops the lobby, even in the middle of its own check: a second start would cut the link between the two games.
-  function stop() { over = true; offStart(); offChange(); clearTimeout(timer); }
+  // Starting the match stops the lobby, even in the middle of its own check.
+  function stop() { over = true; offStart(); offChange(); }
   return {
-    /** Another duel screen took over the drawing. */
-    watch(f: () => void) { onChange = f; },
-    /** Back from the walk-out: that counts as seated, with what is on the jet now. */
-    resume() { if (phase === 'walk') sit(mine()); },
-    get over() { return over; }, get ready() { return ready; }, get phase() { return phase; }, stop,
-    press(rematch = false) { if (phase === 'walk') return; ready = rematch || !ready; quick = rematch; s.setReady(mine(), ready); check(); },
-    /** The screen closed. Off to the walk-out is fine; anywhere else means not ready. */
-    left() { if (phase === 'walk') return; stop(); if (ready) s.setReady(mine(), false); },
+    get over() { return over; }, get ready() { return ready; }, stop,
+    press(rematch = false) { ready = rematch || !ready; s.setReady(mine(), ready); check(); },
+    /** The screen closed. Anywhere but into the fight means not ready. */
+    left() { stop(); if (ready) s.setReady(mine(), false); },
   };
 }
-
-let walking: ReturnType<typeof createLobby> | null = null;
 
 const def: ScreenDef = {
   id: 'duel',
@@ -105,11 +79,7 @@ const def: ScreenDef = {
     let note = String(params.message ?? ''), busy = false, gone = false;
     if (s.role !== 'solo') pick.against = 'mate';
     pick.bot ??= nextBot();
-    // One lobby at a time: an old one still walking would answer the host's start as well as the new one, and open the walk-out again.
-    const kept = walking && !walking.over && walking.phase === 'walk' && s.role !== 'solo' ? walking : null;
-    if (!kept) walking?.stop();
-    const lobby = (walking = kept ?? createLobby(app, () => { if (!gone) draw(); }));
-    kept?.watch(() => { if (!gone) draw(); });
+    const lobby = createLobby(app, () => { if (!gone) draw(); });
 
     const plate = (x: number, y: number, colour: string) => at({ left: x, top: y, padding: '8px 16px', background: INK, border: `3px solid ${colour}`, whiteSpace: 'nowrap' });
     const mePlate = plate(250, 170, MINT), youPlate = plate(1080, 90, RED);
@@ -135,7 +105,7 @@ const def: ScreenDef = {
       try { await s.join(c); note = ''; } catch (e) { note = plain(e); }
       busy = false; if (!gone) draw();
     }
-    function leave() { if (lobby.phase === 'walk') { lobby.stop(); s.leave(); app.go('duel'); return; } s.leave(); note = ''; draw(); }
+    function leave() { s.leave(); note = ''; draw(); }
     async function copy() {
       const url = inviteLink(s.code!, 'duel');
       try { await navigator.clipboard.writeText(url); say('Link copied. Send it to your mate.'); } catch { say(url); }
@@ -145,10 +115,9 @@ const def: ScreenDef = {
         if (s.state !== 'connected') { say("Get a code, or type your mate's code first."); return; }
         note = ''; lobby.press(); return;
       }
-      const own = { ...app.profile.loadout, callsign: app.profile.callsign }, all = makeSetup(own, botLoadout(pick.bot!), true);
+      const own = { ...myLoadout(app), callsign: app.profile.callsign }, all = makeSetup(own, botLoadout(pick.bot!), true);
       pick.bot = nextBot(pick.bot);
-      if (!walks(app)) { void app.play(all); return; }
-      app.go('walkout', { setup: all, done: (l: Loadout) => void app.play({ ...all, players: [{ ...all.players[0], loadout: l }, { ...all.players[1], loadout: matched(all.players[1].loadout, l) }] }) });
+      fly(app, all);
     }
 
     const key = <T extends HTMLElement>(k: string, el: T) => { el.dataset.k = k; return el; };
@@ -158,7 +127,7 @@ const def: ScreenDef = {
 
     function draw() {
       const focus = (document.activeElement as HTMLElement | null)?.dataset?.k;
-      const mate = pick.against === 'mate', linked = mate && s.state === 'connected' && !!s.mate, guest = s.role === 'guest', wait = lobby.ready || lobby.phase === 'walk';
+      const mate = pick.against === 'mate', linked = mate && s.state === 'connected' && !!s.mate, guest = s.role === 'guest', wait = lobby.ready;
       const own = app.profile.loadout, them = linked ? s.mate!.loadout : botLoadout(pick.bot!);
       const pair = callsigns({ players: guest
         ? [{ id: 'you', team: 'blue', loadout: them, bot: false }, { id: 'me', team: 'red', loadout: { ...own, callsign: app.profile.callsign }, bot: false }]
@@ -176,7 +145,7 @@ const def: ScreenDef = {
           : s.code && s.role === 'host'
             ? row(mono('Code', 30), title(s.code, 54, { color: AMBER, flex: '1', letterSpacing: '4px' }), small('copy', 'Copy link', () => void copy()), small('leave', 'Cancel', leave))
             : row(small('host', 'Get a code', () => { if (!busy) void host(); }, false, { flex: '1' }), mono('or', 28), code, small('join', 'Join', () => void join(code.value)));
-      const line = note || (!mate ? 'How good the bot is.' : lobby.phase === 'walk' ? `Waiting for ${pair.you} to get in.` : lobby.ready ? `Waiting for ${pair.you}.` : linked ? 'Both press Fight to start.' : s.code ? 'Send it to your mate. The fight waits for them.' : 'Play from anywhere, over the internet.');
+      const line = note || (!mate ? 'How good the bot is.' : lobby.ready ? `Waiting for ${pair.you}.` : linked ? 'Both press Fight to start.' : s.code ? 'Send it to your mate. The fight waits for them.' : 'Play from anywhere, over the internet.');
       side.replaceChildren(
         row(small('bot', 'Bot', choose('bot'), !mate, { width: 116 }), small('mate', 'Mate', choose('mate'), mate, { width: 116 }), h('div', { flex: '1' }),
           !guest && small('same', 'Same jet', () => { pick.same = !pick.same; draw(); }, pick.same, pick.same ? { background: MINT } : {})),
@@ -225,7 +194,6 @@ const def: ScreenDef = {
     else if (params.rematch) {
       if (s.state === 'connected') lobby.press(true); else say('Your mate left. Get a new code, or fight a bot.');
     }
-    kept?.resume();
     return () => { gone = true; removeEventListener('keydown', keys); lobby.left(); };
   },
 };

@@ -84,13 +84,6 @@ export const ui: Recipes = {
   'ground.boot.concrete': (r) => finish(boot(r, r.range(85, 110), [1200, 4200], 500)),
   'ground.boot.snow': (r) => finish(shape(add(grains(0.36, r, 700, [900, 3400], [0.002, 0.007]), filt(noise(0.36, r), 'lp', 420), 0.6), (t) => Math.sin(Math.min(1, t / 0.3) * Math.PI) ** 0.7 * (t < 0.3 ? 1 : 0))),
   'ground.boot.steel': (r) => { const b = boot(r, r.range(110, 140), [1800, 5200], 260, 0.7); return finish(add(b, ring(0.7, metal(r, r.range(150, 190), 8, 0.11)), 0.4)); },
-  'ground.ladder': (r) => finish(add(ring(0.6, metal(r, r.range(270, 350), 7, 0.09)), boot(r, 130, [1500, 4500], 200), 0.8)),
-  'ground.harness': (r) => { const b = make(0.7); add(b, shape(filt(noise(0.3, r), 'bp', 1500, 1), (t) => 0.4 * Math.sin((t / 0.3) * Math.PI))); add(b, latch(r, 620, 0.025), 1, 0.27); add(b, latch(r, 820, 0.02), 0.7, 0.33); return finish(b); },
-  'ground.canopy': (r) => { const sec = 2.6, b = shape(add(filt(noise(sec, r), 'bp', 380, 2.5), tone(sec, (t) => 96 + 22 * t, 'saw'), 0.12), (t) => (t < 1.7 ? 0.4 : 0)); add(b, latch(r, 105, 0.13), 1.1, 1.72); add(b, drum(r, 0.6, 60), 1, 1.72); add(b, shape(filt(noise(0.8, r), 'hp', 1500), (t) => 0.5 * Math.exp(-t * 7)), 1, 1.82); return finish(b); },
   'ground.switch': (r) => finish(twoStep(r, r.range(0.25, 0.5), r.range(0.018, 0.03))),
-  'ground.engine': (r) => wide(() => { const b = filt(noise(4.5, r), 'bp', 420, 1.2); for (const f of [1180, 1188, 2364]) add(b, tone(4.5, f, 'sine', r.next()), f > 2000 ? 0.05 : 0.14); return add(b, filt(noise(4.5, r), 'lp', 120), 1.4); }),
-  'ground.light': (r) => { const sec = 1.6, b = env(filt(noise(sec, r), 'lp', fall(900, 160, 3)), 0.05, 0.36); add(b, env(tone(sec, fall(92, 40, 5)), 0.01, 0.25), 0.7); return finish(spread(drive(b, 2), wide(() => env(filt(noise(sec, r), 'bp', 600, 0.8), 0.08, 0.4)), 0.6)); },
-  'ground.crew': (r) => wide(() => { const b = make(6.5); add(b, filt(noise(6.5, r), 'lp', 240), 0.5); for (let i = 0; i < 7; i++) add(b, ring(0.5, metal(r, r.range(300, 1100), 6, 0.07)), r.range(0.05, 0.2), r.next() * 5.4 + 0.5); return filt(b, 'lp', 1800); }),
-  'ground.trolley': (r) => finish(wide(() => shape(add(grains(2.2, r, 38, [240, 1100], [0.01, 0.03]), filt(noise(2.2, r), 'lp', 160), 1), (t) => Math.sin(Math.min(1, t / 2.2) * Math.PI)))),
   'ground.arm': (r) => { const b = latch(r, r.range(150, 190), 0.1); add(b, latch(r, 390, 0.04), 0.7, 0.13); add(b, drum(r, 0.4, 80), 0.6); return finish(b); },
 };

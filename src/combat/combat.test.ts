@@ -5,7 +5,7 @@ import { lookQuat, Vector3 } from '@/core/math';
 import { createBus } from '@/engine/bus';
 import { newJet, stepJet } from '@/flight';
 import { createStructures } from '@/world/structures';
-import { bombAim, combatRules, createCombat } from './index';
+import { bombAim, combatRules, createCombat, gunSight } from './index';
 
 /** Flat land at 30 m with real breakable blocks and, if asked, one tree, so no map change can move a test. */
 const LAND = 30;
@@ -89,6 +89,26 @@ describe('gun', () => {
     expect(all('hit').length).toBeGreaterThan(4);
     start(); const a = jet('p1', 'blue', at(0, Y, 0), N); jet('p2', 'red', at(0, Y, -1400), N); jet('p3', 'blue', at(0, Y, -300), N); a.input.gun = true; run(1.5);
     expect(all('hit')).toHaveLength(0);
+  });
+  it('aim help reaches a few degrees for a player, no further, and not at all when off', () => {
+    // Shots at a jet 500 m ahead, with the nose held some degrees to one side of it.
+    const hits = (deg: number, aimHelp: 0 | 1 | 2, o: { online?: boolean; bot?: boolean } = {}) => {
+      start(); g.settings.aimHelp = aimHelp; g.online = !!o.online;
+      const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -500), N, 'heat', { local: false }), a = (deg * Math.PI) / 180;
+      me.bot = !!o.bot; me.input.gun = true;
+      run(1, () => { me.pos.set(0, Y, 0); foe.pos.set(0, Y, -500); foe.vel.set(0, 0, 0); me.quat.copy(lookQuat(at(Math.sin(a), 0, -Math.cos(a)))); });
+      return all('hit').length;
+    };
+    expect(hits(0, 1)).toBeGreaterThan(8); expect(hits(2.8, 1)).toBeGreaterThan(8); expect(hits(6, 1)).toBe(0);
+    expect(hits(2.8, 0)).toBe(0); expect(hits(4.8, 2)).toBeGreaterThan(8);
+    // The same for both players online, whatever they picked. Bots are left as they were.
+    expect(hits(4.8, 2, { online: true })).toBe(0); expect(hits(2.8, 1, { online: true })).toBeGreaterThan(8); expect(hits(2.8, 1, { bot: true })).toBe(0);
+  });
+  it('the crosshair says yes only when rounds would reach', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -500), N);
+    expect(gunSight(g, me)).toMatchObject({ sure: true });
+    g.settings.aimHelp = 0; foe.pos.x = 24; expect(gunSight(g, me)).toMatchObject({ sure: false });
+    foe.pos.set(0, Y, -1200); expect(gunSight(g, me)).toBeNull();
   });
   it('chips the world with every sixth round that hits a tree or block', () => {
     const p = flat(), block = { pos: [0, 100, 0] as [number, number, number], size: [40, 200, 6] as [number, number, number], color: '#888', strength: 2, anchor: true };
@@ -281,6 +301,10 @@ describe('things on the ground', () => {
   it('but does not see one below it', () => { const s = site(60); hover(s, 5); expect(s.threat).toBe(false); expect(all('fire')).toHaveLength(0); });
   it('and a jet on the deck is left alone', () => { const s = site(300); s.onDeck = true; hover(s, 5); expect(all('fire')).toHaveLength(0); });
   it('rim guns shoot whatever comes close', () => { const p = flat(); target('gun-1', 'truck', p.clone().setY(p.y + 2)); const s = jet('p1', 'blue', p.clone().add(at(0, 120, 700)), N); run(5); expect(all('fire').length).toBeGreaterThan(5); expect(s.hull).toBeGreaterThan(40); });
+  it('a mode may say what a gun can see; if it says nothing, guns see every jet', () => {
+    const shots = (sight?: () => boolean) => { start(); expect(combatRules(g).sight).toBeUndefined(); if (sight) combatRules(g).sight = sight; const p = flat(); target('gun-1', 'truck', p.clone().setY(p.y + 2)); jet('p1', 'blue', p.clone().add(at(0, 120, 700)), N); run(5); return all('fire').length; };
+    const free = shots(); expect(free).toBeGreaterThan(5); expect(shots(() => true)).toBe(free); expect(shots(() => false)).toBe(0);
+  });
   it('only the host shoots', () => { start({ host: false }); const s = site(300); hover(s, 3); expect(s.threat).toBe(true); expect(all('fire')).toHaveLength(0); });
 });
 describe('online', () => {

@@ -14,7 +14,7 @@ import { createView } from './view';
 
 export { WEAPONS, WEAPON_ORDER, STATION_NAMES, SWARM, POD, fits, roundsFor, type WeaponSpec } from './weapons';
 export { combatRules, isGun, isSafe, type CombatRules } from './rules';
-export { bombAim, gunTarget, GUN, type Mark } from './aim';
+export { bombAim, gunHelp, gunSight, gunTarget, GUN, type Mark } from './aim';
 
 const RELOAD = 9, FLARE_REFILL = 12, FLARES = 3, BETWEEN = 0.3;
 /** Seconds between rockets, and how many a quick tap sends. */
