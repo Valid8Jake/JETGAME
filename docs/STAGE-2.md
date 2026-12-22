@@ -1,10 +1,12 @@
 # Stage two
 
-Stage one is live at https://low-level-jet.vercel.app. This page says what comes next and who owns what. `docs/STAGE-1.md` still holds for everything it covers. Read `docs/BUILD-SPEC.md` for the numbers in the sections named here; where they differ, this page wins.
+Stage one is live at https://low-level-jet.vercel.app. This page says what comes next and who is working on what. `docs/STAGE-1.md` still holds for everything it covers. Read `docs/BUILD-SPEC.md` for the numbers in the sections named here; where they differ, this page wins.
 
-## Who owns what
+## Who is working on what
 
-| Work | Owns (only you edit these) | Spec | Done when |
+This is so nobody writes the same thing twice. It is not a list of permissions: the game has two equal owners, each with their own Claude project, and either may change any file (see `CLAUDE.md`).
+
+| Work | Mostly in | Spec | Done when |
 |---|---|---|---|
 | **Engine**, merging, deploys | as in `PLAN.md`, plus this page | | every release passes the checks below |
 | **Flight feel and PlayStation** | the stick path in `src/flight/index.ts`, `padFeel` and friends in `src/input/` | 5, 5b | Jake likes it on a real controller |
@@ -46,7 +48,8 @@ These win over the spec, the design and STAGE-1.
 
 ## Getting it live
 
-1. Branch from `next-deploy`, not `main`: it has the newest shared code. Merge it in again before you hand over.
-2. Hand over one tested branch at a time to the engine thread. Small finished pieces beat one big one.
-3. It goes to `next-deploy`. The testers play that build. Then one push to `main`, which is the live site.
-4. Test on your own machine only, never in Jake's browser. Run sound at 48 kHz, and online with two separate browsers.
+1. Branch from `next-deploy`, not `main`: it has the newest shared code. Fetch and merge it in again before you merge back.
+2. Merge one tested branch at a time into `next-deploy`. Small finished pieces beat one big one.
+3. Play that build. Then push it to `main`, which is the live site. Either owner's side can do this. Fetch first: if `main` has moved, merge it in, run the checks again, and never force push.
+4. `next-after` holds bigger work for the release after, so the build being played stays still.
+5. Test on your own machine only, never in a browser somebody is playing in. Run sound at 48 kHz, and online with two separate browsers.
