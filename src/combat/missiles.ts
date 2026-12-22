@@ -40,6 +40,8 @@ export interface Missile extends Shot {
   crash: number;
   /** A cruise missile its player has hold of now, and one that has been steered at all: from then on its owner says where it is. */
   hands: boolean; told: boolean;
+  /** Only for a picture of someone else's: seconds since its owner last said where it is, and since it went into the ground. */
+  silent: number; buried: number;
   /** Just taken hold of: it levels off until its player pushes up or down. */
   level: boolean;
   /** Never had a target, so it hits whatever it runs into. */
@@ -54,7 +56,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
   const list: Missile[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3();
   let n = 0;
   const add = (id: string, weapon: string, by: string, team: Team, pos: Vector3, vel: Vector3, dir: Vector3, target: string | undefined, mine: boolean) => {
-    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, crash: 0, hands: false, told: false, level: false, dumb: !target, dead: false };
+    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, crash: 0, hands: false, told: false, silent: 0, buried: 0, level: false, dumb: !target, dead: false };
     list.push(m); g.shots.set(id, m);
     return m;
   };
@@ -80,7 +82,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
       if (team) { a.fromArray(e.pos); b.fromArray(e.dir); const vel = kindOf(e.weapon).drop && j ? j.vel : c.copy(b).multiplyScalar(j?.speed ?? 60); if (e.weapon === 'swarm') spread(e.id, e.by, team, a, vel, b, e.target, false); else add(e.id, e.weapon, e.by, team, a, vel, b, e.target, false); }
     } else if (e.t === 'steer') {
       const m = remote ? list.find((x) => x.id === e.id) : null;
-      if (m) { m.pos.fromArray(e.pos); m.dir.fromArray(e.dir).normalize(); m.told = true; }
+      if (m) { m.pos.fromArray(e.pos); m.dir.fromArray(e.dir).normalize(); m.told = true; m.silent = m.buried = 0; }
     } else if (e.t === 'gone') {
       const m = list.find((x) => x.id === e.id);
       if (m) { m.dead = true; g.shots.delete(m.id); m.pos.fromArray(e.pos); }
@@ -224,7 +226,14 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
         if (k.drop) fall(m, k); else if (m.weapon === 'cruise') cruise(m, k, m === mine ? ride : null); else steer(m, k);
         m.pos.addScaledVector(m.vel, TICK);
         const life = lifeOf(m.weapon, k);
-        if (!m.mine) { if (m.age > life + 1) end(m, 'missed'); continue; }
+        if (!m.mine) {
+          // Its owner says how it ends. If they have left, nobody will, so it goes once it is in the ground or they have gone quiet.
+          if (m.told) m.silent += TICK;
+          if (m.buried > 0) m.buried += TICK;
+          else if (m.age > 0.6) { const what = g.world.sweep(m.prev, m.pos, 0.5)?.what; if (what === 'ground' || what === 'water') m.buried = TICK; }
+          if (m.age > life + 1 || m.buried > 0.8 || m.silent > 2.5) end(m, 'missed');
+          continue;
+        }
         if (m.decoy && m.pos.distanceTo(m.decoy) < 12) { end(m, 'flare'); continue; }
         const w = m.weapon === 'sam' && m.age < 0.6 ? null : g.world.sweep(m.prev, m.pos, 0.5), wk = w ? w.dist / Math.max(1e-6, m.prev.distanceTo(m.pos)) : 2;
         let t = markOf(g, m.target);
