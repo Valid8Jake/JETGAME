@@ -155,7 +155,8 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
         d.model.root.quaternion.copy(s.viewQuat);
         d.model.root.visible = s.alive && !(id === setup.me && rig.view === 'cockpit' && !rig.missile?.full);
         d.model.setBurn(s.alive ? (s.input.boost && s.boost > 0 ? 1 : Math.max(0, s.input.throttle) * 0.5) : 0);
-        if (d.gear !== s.onDeck) { d.gear = s.onDeck; d.model.setGear?.(s.onDeck); }
+        const gear = s.gear || s.onDeck;
+        if (d.gear !== gear) { d.gear = gear; d.model.setGear?.(gear); }
         const ammo = s.ammo.join();
         if (ammo !== d.ammo) { d.ammo = ammo; d.model.setStores?.(s.loadout.stations, s.ammo); }
       }
