@@ -3,7 +3,7 @@ import { SPECS } from '@/flight/specs';
 import { clamp, damp, forwardOf, rightOf, upOf, Vector3 } from '@/core/math';
 import { DEG } from '@/core/units';
 import { hash2 } from '@/core/noise';
-import { BOMB_G, closest, enemies, type Mark, markOf, offAngle, scatter, sight, TICK, turnTo } from './aim';
+import { BOMB_G, closest, enemies, gunTarget, type Mark, markOf, offAngle, scatter, sight, TICK, turnTo } from './aim';
 import type { Damage } from './damage';
 import type { Laser } from './laser';
 import { combatRules } from './rules';
@@ -190,7 +190,9 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
     fire(s: JetState, station: number, side?: number): void {
       const id = s.loadout.stations[station], w = WEAPONS[id], left = (side ?? s.ammo[station]) % 2 === 1 ? -1 : 1;
       const span = SPECS[s.loadout.jet].halfSpan * [1, 0.7, 0.46, 0.12][station];
-      const pos = s.pos.clone().addScaledVector(rightOf(s.quat, a), span * left).addScaledVector(upOf(s.quat, a), -1.2), dir = id === 'rocket' ? scatter(sight(g, s, pos, w.speed, w.range), 0.7 * DEG * Math.sqrt(hash2(n, 1, 6)), hash2(n, 2, 6) * 6.283) : forwardOf(s.quat);
+      // Wider against jets, or one held burst wins every dogfight.
+      const loose = id === 'rocket' && gunTarget(g, s, w.range)?.jet ? 1.3 : 0.7;
+      const pos = s.pos.clone().addScaledVector(rightOf(s.quat, a), span * left).addScaledVector(upOf(s.quat, a), -1.2), dir = id === 'rocket' ? scatter(sight(g, s, pos, w.speed, w.range, 0.5), loose * DEG * Math.sqrt(hash2(n, 1, 6)), hash2(n, 2, 6) * 6.283) : forwardOf(s.quat);
       const locked = w.lock > 0 && s.lock.progress >= 1 && s.lock.targetId ? s.lock.targetId : undefined;
       if (id === 'swarm') {
         const shot = `${s.id}-m${++n}`;

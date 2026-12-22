@@ -3,9 +3,9 @@ import { SPECS } from '@/flight/specs';
 import { clamp, forwardOf, Vector3 } from '@/core/math';
 import { DEG } from '@/core/units';
 import { isSafe } from './rules';
+import { gunOf } from './weapons';
 
 export const TICK = 1 / 60;
-export const GUN = { rate: 18, range: 900, speed: 1500, damage: 4, spread: 0.22 * DEG };
 /** Bombs fall faster than real ones, so a drop is judged in seconds and not in kilometres. */
 export const BOMB_G = 20;
 export const LOCK_CONE = 14 * DEG;
@@ -46,10 +46,21 @@ export function lead(from: Vector3, m: Mark, speed: number, out: Vector3): Vecto
 }
 const nose = new Vector3();
 const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+/** Most the gun turns a player's rounds toward what they aim at, for Off, Light and Strong. */
+const HELP = [0, 3 * DEG, 5 * DEG];
+/**
+ * How far this player's rounds may be turned, in radians. Online nobody gets more than Light, so Strong never decides
+ * a 1v1. A thumb on glass is less exact than a stick, so touch gets 6 degrees.
+ */
+export function gunHelp(g: Game): number {
+  const pick = g.online ? Math.min(1, g.settings.aimHelp) : g.settings.aimHelp;
+  return pick && coarse ? 6 * DEG : HELP[pick];
+}
 /** What the gun would help you hit right now, or null. Phones and bots can use it to decide when to shoot. */
-export function gunTarget(g: Game, me: JetState, range = GUN.range): Mark | null {
+export function gunTarget(g: Game, me: JetState, range = gunOf(me).range): Mark | null {
   forwardOf(me.quat, nose);
-  let best: Mark | null = null, off = (coarse && !me.bot ? 6 : 3) * DEG;
+  // Even with help off, the sight leads for you inside 3 degrees.
+  let best: Mark | null = null, off = me.bot ? 3 * DEG : Math.max(3 * DEG, gunHelp(g));
   for (const m of enemies(g, me.team, true, true)) {
     const dist = m.pos.distanceTo(me.pos);
     if (dist > range) continue;
@@ -59,15 +70,22 @@ export function gunTarget(g: Game, me: JetState, range = GUN.range): Mark | null
   }
   return best;
 }
-/** Which way to shoot something unguided from `from`: along the nose, leading whatever is there, with some help. */
-export function sight(g: Game, s: JetState, from: Vector3, speed: number, range: number): Vector3 {
+/** Which way to shoot something unguided from `from`: along the nose, leading whatever is there, with `share` of the aim help. */
+export function sight(g: Game, s: JetState, from: Vector3, speed: number, range: number, share = 1): Vector3 {
   const d = forwardOf(s.quat), m = gunTarget(g, s, range);
   if (!m) return d;
-  // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then closes some of what is left.
-  const want = lead(from, m, speed, new Vector3()), straight = m.pos.clone().sub(from).normalize(), help = s.bot ? 0.5 : [0, 0.5, 0.85][g.settings.aimHelp];
+  // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then turns the shot a few degrees at most.
+  const want = lead(from, m, speed, new Vector3()), straight = m.pos.clone().sub(from).normalize();
   d.add(want).sub(straight).normalize();
-  turnTo(d, want, offAngle(d, ZERO, want) * help);
+  turnTo(d, want, s.bot ? offAngle(d, ZERO, want) * 0.5 : gunHelp(g) * share);
   return d;
+}
+/** For the crosshair: what the gun is on, and whether rounds fired now would reach it. */
+export function gunSight(g: Game, me: JetState): { mark: Mark; sure: boolean } | null {
+  const mark = gunTarget(g, me);
+  if (!mark || !clearLine(g, me.pos, mark.pos)) return null;
+  const left = offAngle(forwardOf(me.quat, nose), me.pos, mark.pos) - gunHelp(g);
+  return { mark, sure: left < Math.atan(mark.radius / Math.max(1, mark.pos.distanceTo(me.pos))) };
 }
 /** Where a bomb let go now would land if nothing guided it. Null if that is too far off to matter. */
 export function bombAim(g: Game, me: JetState): Vector3 | null {

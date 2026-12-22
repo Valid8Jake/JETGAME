@@ -17,7 +17,8 @@ export type Team = 'blue' | 'red';
 
 export interface Skin { pattern: 'plain' | 'splinter' | 'stripes' | 'digital'; main: string; second: string; tips: string }
 /** stations: wingtip, outer wing, inner wing, belly. */
-export interface Loadout { jet: JetId; skin: Skin; callsign: string; stations: [WeaponId, WeaponId, WeaponId, WeaponId] }
+export type GunId = 'vulcan' | 'heavy' | 'twin';
+export interface Loadout { jet: JetId; skin: Skin; callsign: string; stations: [WeaponId, WeaponId, WeaponId, WeaponId]; gun?: GunId }
 
 /* ----------------------------------------------------------------- input */
 /** The ONLY thing pilots, bots and touch produce in the air. */
