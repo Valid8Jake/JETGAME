@@ -1,10 +1,11 @@
 import { Vector3 } from 'three';
 import type { Game, Input } from '@/contracts';
 import { forwardOf } from '@/core/math';
+import { gunOf } from '@/combat/weapons';
 import { host } from './host';
 /** What the player feels in their hands, and the gun that fires by itself where there is no button for it. */
 export interface Feel { tick(out: Input): void; onTarget(): boolean; game(): Game | null; dispose(): void }
-const f = new Vector3(), d = new Vector3(), RANGE = 850, SHELL = 900;
+const f = new Vector3(), d = new Vector3();
 export function createFeel(buzz: (strong: number, weak: number, ms: number) => void): Feel {
   let g: Game | null = null, off: (() => void) | null = null, boosting = false, gunWait = 0, deck = false;
   const watch = () => {
@@ -39,11 +40,13 @@ export function createFeel(buzz: (strong: number, weak: number, ms: number) => v
       const me = g?.me;
       if (!g || !me?.alive || me.onDeck) return false;
       forwardOf(me.quat, f);
+      const gun = gunOf(me);
       const near = (pos: Vector3, vel: Vector3 | null, size: number) => {
-        const dist = d.copy(pos).sub(me.pos).length();
-        if (dist > RANGE || dist < 1) return false;
-        const t = dist / SHELL;
-        if (vel) d.addScaledVector(vel, t).addScaledVector(me.vel, -t);
+        let dist = d.copy(pos).sub(me.pos).length();
+        if (dist > gun.range * 1.3 || dist < 1) return false;
+        // Where the shells would meet it: something flying away has to be closer.
+        if (vel) dist = d.addScaledVector(vel, dist / gun.speed).length();
+        if (dist > gun.range * 0.94) return false;
         return d.angleTo(f) < 0.035 + size / dist;
       };
       for (const j of g.jets.values()) if (j.team !== me.team && j.alive && !(j.safe > 0) && near(j.pos, j.vel, 4)) return true;
