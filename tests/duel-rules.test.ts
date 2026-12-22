@@ -1,6 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { DuelRule, Game, GameEvent, JetState, Loadout, MapId, MatchSetup, World } from '@/contracts';
+import { combatRules } from '@/combat';
 import { createBus } from '@/engine/bus';
 import { newJet, resetJet } from '@/flight';
 import { createDuel, type DuelResults } from '@/modes/duel';
@@ -48,13 +49,14 @@ function pair(rule: DuelRule, map: MapId = 'islands') {
     stages: () => [a, b].map((m) => m.log.filter((e) => e.t === 'stage').map((e) => e.t === 'stage' && e.name)),
   };
 }
+const gunOff = (m: { g: unknown }, id: string) => combatRules(m.g as Game).noGun.has(id);
 const subs = (r: ReturnType<typeof pair>) => [r.a.done?.sub, r.b.done?.sub];
 
 describe('Guns only', () => {
   it('leaves nothing but the gun, first to 5', () => {
     const r = pair('guns'), me = r.a.jet();
     r.run(0.2); expect(me.ammo).toEqual([0, 0, 0, 0]); expect(me.flares).toBe(0);
-    me.input.gun = true; expect(me.input.gun).toBe(true);
+    expect(gunOff(r.a, 'p1')).toBe(false);
     for (let i = 0; i < 5; i++) { r.down(r.b, 'gun'); r.run(i < 4 ? 3 : 6); }
     expect(subs(r)).toEqual(['5 : 0', '0 : 5']);
   });
@@ -65,7 +67,7 @@ describe('Joust', () => {
     const r = pair('joust'), me = r.a.jet();
     r.run(0.2);
     expect(me.ammo).toEqual([1, 0, 0, 0]); expect(me.flares).toBe(0);
-    me.input.gun = true; expect(me.input.gun).toBe(false);
+    expect(gunOff(r.a, 'p1')).toBe(true);
     r.a.bus.emit({ t: 'fire', by: 'p1', weapon: 'heat', id: 's', pos: [0, 0, 0], dir: [0, 0, -1], target: 'p2' });
     r.run(0.1);
     expect(me.ammo).toEqual([0, 0, 0, 0]); expect(r.b.jet().ammo[0]).toBe(1);
@@ -149,15 +151,15 @@ describe('Cat and mouse', () => {
       expect(new Vector3(0, 0, -1).applyQuaternion(h.quat).dot(to.normalize())).toBeGreaterThan(0.7);
       r.run(0.2);
       expect(m.safe).toBeGreaterThan(4); expect(h.safe).toBeLessThan(1);
-      expect(m.ammo).toEqual([0, 0, 0, 0]); m.input.gun = true; expect(m.input.gun).toBe(false);
-      h.input.gun = true; expect(h.input.gun).toBe(true);
+      expect(m.ammo).toEqual([0, 0, 0, 0]); expect(gunOff(r.a, 'p1')).toBe(true);
+      expect(gunOff(r.b, 'p2')).toBe(false);
     }
   });
   it('swaps after a catch, and the longer run wins', () => {
     const r = pair('catmouse', 'canyon');
     r.run(3); r.down(r.a); r.run(3.2);
     expect(r.b.mode.hud().sub).toMatch(/^YOU RUN +(2\.9|3\.0) TO BEAT/);
-    r.b.jet().input.gun = true; expect(r.b.jet().input.gun).toBe(false);
+    expect(gunOff(r.b, 'p2')).toBe(true); expect(gunOff(r.a, 'p1')).toBe(false);
     r.run(4.5);
     expect(r.a.done).toBeNull(); r.run(4);
     expect(r.b.done).toMatchObject({ won: true }); expect(r.a.done).toMatchObject({ won: false });
@@ -181,6 +183,7 @@ describe('Weapon ladder', () => {
     for (let i = 0; i < 6; i++) {
       const w = LADDER[i];
       r.run(0.1);
+      expect(gunOff(r.a, 'p1')).toBe(!!w); expect(gunOff(r.b, 'p2')).toBe(true);
       if (w) for (const m of [r.a, r.b]) expect(m.g.jets.get('p1')!.loadout.stations).toEqual([w, w, w, w]);
       else expect(r.a.jet().ammo).toEqual([0, 0, 0, 0]);
       expect(r.b.jet().loadout.stations[0]).toBe('long');

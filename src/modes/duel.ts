@@ -7,7 +7,7 @@
  */
 import type { Game, GameEvent, HudMarker, HudModel, JetState, MatchSetup, Mode, ModeDef, ResultsParams } from '@/contracts';
 import { giveOrder } from '@/ai';
-import { roundsFor, WEAPONS } from '@/combat';
+import { combatRules, roundsFor, WEAPONS } from '@/combat';
 import { clamp, lerp, Vector3 } from '@/core/math';
 import { SPECS } from '@/flight';
 import { AMBER, CREAM, MINT, RED } from '@/ui/kit';
@@ -42,13 +42,6 @@ interface Tally { longest: number; shots: number; hits: number; cobras: number; 
 interface Moment { score: number; text: string }
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 const weaponName = (w: string) => (w === 'gun' ? 'gun' : (WEAPONS[w as keyof typeof WEAPONS]?.name ?? 'missile').toLowerCase());
-
-/** Combat has no switch for one jet's gun yet (asked of the weapons chunk as `noGun`). Until then its trigger reads as not pulled. */
-function safety(s: JetState, on: boolean) {
-  const fixed = !!Object.getOwnPropertyDescriptor(s.input, 'gun')?.get;
-  if (on && !fixed) Object.defineProperty(s.input, 'gun', { get: () => false, set() {}, configurable: true, enumerable: true });
-  else if (!on && fixed) Object.defineProperty(s.input, 'gun', { value: false, writable: true, configurable: true, enumerable: true });
-}
 
 export function createDuel(setup: MatchSetup): Mode {
   const rule = RULES.find((x) => x.id === (setup.rule ?? 'classic')) ?? RULES[0], { id: kind } = rule;
@@ -111,11 +104,12 @@ export function createDuel(setup: MatchSetup): Mode {
   }
   /** Take away what a rule does not allow. Every tick, because stations reload. */
   function disarm() {
-    const none = (s: JetState) => { for (let k = 0; k < 4; k++) s.ammo[k] = 0; };
+    const { noGun } = combatRules(g), none = (s: JetState) => { for (let k = 0; k < 4; k++) s.ammo[k] = 0; };
     for (const p of setup.players) {
       const s = jet(p.id);
       if (!s) continue;
-      if (s.local) safety(s, kind === 'joust' || (cat && p.id === mouse()));
+      // On the ladder the gun is the last step, or nobody would need the others.
+      if (kind === 'joust' || (cat && p.id === mouse()) || (kind === 'ladder' && rung(p.id))) noGun.add(p.id); else noGun.delete(p.id);
       if (!s.local) continue;
       // Same jet on both sides, so the hunter needs something to catch up with.
       if (cat && p.id !== mouse()) s.boost = 100;
