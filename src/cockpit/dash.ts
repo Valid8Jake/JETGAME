@@ -1,3 +1,4 @@
+import { nothingToHear } from '@/combat';
 import { CanvasTexture, LinearFilter, NoColorSpace, Vector3 } from 'three';
 import type { Game } from '@/contracts';
 import { toFt, toKt } from '@/core/units';
@@ -71,7 +72,7 @@ export function createDash() {
         if (s.threat && blink) { c.strokeStyle = RED; c.lineWidth = 6; c.strokeRect(3, 3, W - 6, H - 6); }
       });
       on(2, () => {
-        const n = s.ammo[s.station], name = SHORT[s.loadout.stations[s.station]], tone = n ? AMBER : RED, count = String(n);
+        const deaf = nothingToHear(g, s), n = s.ammo[s.station], name = deaf ? 'NO RADAR' : SHORT[s.loadout.stations[s.station]], tone = n && !deaf ? AMBER : RED, count = String(n);
         text(c, name, 10, 17, tone, 3); text(c, count, W - 10 - textWidth(count, 4), 14, tone, 4);
         const fl = `FL ${s.flares}`; text(c, fl, W - 40 - textWidth(count, 4) - textWidth(fl), 28, s.flares ? MINT : RED);
         bar('HULL', s.hull / 100, s.hull < 35 ? RED : MINT);
