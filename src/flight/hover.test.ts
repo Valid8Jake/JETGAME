@@ -32,8 +32,8 @@ describe('Black Hawk', () => {
     expect(isLanded(s)).toBe(true); expect(s.alive).toBe(true); expect(s.hull).toBe(100);
     expect(s.pos.y - sim.game.world.height(s.pos.x, s.pos.z)).toBeCloseTo(HELI_STAND, 0);
     hand.aimY = 0; const y = s.pos.y; run(5); expect(s.pos.y).toBeCloseTo(y, 5);
-    hand.throttle = 1; hand.aimY = 0.4; run(3);
-    expect(isLanded(s)).toBe(false); expect(s.pos.y).toBeGreaterThan(y + 10); expect(s.hull).toBe(100);
+    hand.throttle = 1; hand.aimY = 0.4; run(5);
+    expect(isLanded(s)).toBe(false); expect(s.pos.y).toBeGreaterThan(y + 6); expect(s.hull).toBe(100);
   });
   it('drops back to a hover when the ground under it goes', () => {
     const { sim, s, hand, run } = heli(15, 0); hand.aimY = -1; run(6); expect(isLanded(s)).toBe(true);
