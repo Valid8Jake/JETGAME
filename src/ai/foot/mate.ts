@@ -11,11 +11,11 @@ import type { FootSkill } from './skill';
 
 export type MateOrder = Parameters<Guards['order']>[1];
 /** Good company, but the player should win the fight. */
-export const MATE: FootSkill = { notice: 0.35, first: 0.5, react: 0.25, spread: 0.045, damage: 14, burst: [2, 4], hide: [0.9, 1.8], guns: 9 };
+export const MATE: FootSkill = { notice: 0.35, first: 0.5, react: 0.25, spread: 0.028, damage: 20, mercy: 1, burst: [3, 5], hide: [0.7, 1.5], guns: 9 };
 const eye = new Vector3(), v = new Vector3();
 
-export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, seed: number) {
-  const me = createAgent(g, nav, s, MATE, seed), r = me.rng;
+export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, seed: number, skill = MATE) {
+  const me = createAgent(g, nav, s, skill, seed), r = me.rng;
   let order: MateOrder | null = null, cover: Cover | null = null, up = false, hold = 0, seek = 0, helping = '', helped = 0, lost = 0;
   const place = new Vector3();
   const shoot = (dt: number, near: Vector3): boolean => {
@@ -29,10 +29,10 @@ export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, s
     if (cover && me.moving && !up) { s.crouch = false; return true; }
     me.aimAt(k);
     if (hold > 0 && !me.bursting) { s.crouch = !!cover; if (cover && up) { up = false; me.go(cover.at, HURRY); } return true; }
-    if (!me.bursting) { me.burst(2 + r.int(3)); up = true; seek = Math.max(seek, 1); hold = 2; }
+    if (!me.bursting) { me.burst(Math.round(r.range(...skill.burst))); up = true; seek = Math.max(seek, 1); hold = 2; }
     s.crouch = false;
     if (cover?.how === 'side') me.go(cover.peek, HURRY);
-    if ((k.seen && me.fire(k, dt)) || (hold -= dt) < 0) { me.burst(0); hold = r.range(0.9, 1.8); }
+    if ((k.seen && me.fire(k, dt)) || (hold -= dt) < 0) { me.burst(0); hold = r.range(...skill.hide); }
     return true;
   };
   return {

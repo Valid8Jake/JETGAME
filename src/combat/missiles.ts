@@ -6,7 +6,7 @@ import { hash2 } from '@/core/noise';
 import { BOMB_G, closest, enemies, gunTarget, type Mark, markOf, offAngle, scatter, sight, TICK, turnTo } from './aim';
 import type { Damage } from './damage';
 import type { Laser } from './laser';
-import { combatRules } from './rules';
+import { combatRules, isGun } from './rules';
 import { SWARM, WEAPONS, type WeaponSpec } from './weapons';
 
 type Kind = Pick<WeaponSpec, 'range' | 'speed' | 'turn' | 'damage' | 'drop' | 'boom'>;
@@ -15,8 +15,10 @@ const SAM: Kind = { range: 2700, speed: 400, turn: 42, damage: 45, boom: { radiu
 export const kindOf = (w: string): Kind => (w === 'sam' ? SAM : WEAPONS[w as WeaponId]);
 const FUSE = 5, SEEKER = 65 * DEG, FAN = 0.35, HUG = 35, POP = 1000, TOP = 420, FLARE_RANGE = 700, FLARE_LATE = 0.4;
 
-/** What a weapon goes for. The SAM killer hears radars and nothing else. */
-export const wants = (id: string, m: Mark) => id !== 'antirad' || m.target?.kind === 'sam' || m.target?.kind === 'radar';
+/** What a weapon goes for. The SAM killer hears radars, missile sites and the guns beside them, which aim by radar too. */
+export const wants = (id: string, m: Mark) => id !== 'antirad' || (!!m.target && (m.target.kind === 'sam' || m.target.kind === 'radar' || isGun(m.target)));
+/** True when this jet has the SAM killer chosen and nothing in the match gives it anything to home on. */
+export const nothingToHear = (g: Game, s: JetState) => s.loadout.stations[s.station] === 'antirad' && ![...enemies(g, s.team, false, true)].some((m) => wants('antirad', m));
 /** Seconds until it runs dry. Things in the air need long enough to catch a jet running away from the edge of the range. */
 const lifeOf = (w: string, k: Kind) => (k.drop ? 25 : w === 'cruise' || w === 'tank' || w === 'rocket' || w === 'antirad' ? (k.range * 1.3) / k.speed : (k.range * 1.2) / Math.max(120, k.speed - 190));
 /** Ride input for the cruise missile. */
@@ -38,6 +40,8 @@ export interface Missile extends Shot {
   crash: number;
   /** A cruise missile its player has hold of now, and one that has been steered at all: from then on its owner says where it is. */
   hands: boolean; told: boolean;
+  /** Just taken hold of: it levels off until its player pushes up or down. */
+  level: boolean;
   /** Never had a target, so it hits whatever it runs into. */
   dumb: boolean;
   /** What it believes about how its target is moving. Always a moment late, which is what a hard turn beats. */
@@ -50,7 +54,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
   const list: Missile[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3();
   let n = 0;
   const add = (id: string, weapon: string, by: string, team: Team, pos: Vector3, vel: Vector3, dir: Vector3, target: string | undefined, mine: boolean) => {
-    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, crash: 0, hands: false, told: false, dumb: !target, dead: false };
+    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, crash: 0, hands: false, told: false, level: false, dumb: !target, dead: false };
     list.push(m); g.shots.set(id, m);
     return m;
   };
@@ -100,10 +104,10 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
     const j = g.jets.get(m.by);
     return !!j?.alive && offAngle(forwardOf(j.quat, a), j.pos, at) < 26 * DEG;
   };
-  /** The nearest radar ahead that is still on the air. */
+  /** The nearest radar ahead that is still on the air. A gun counts as further off, so it takes a real radar first. */
   const listen = (m: Missile, range: number) => {
-    let best: Mark | null = null, near = range;
-    for (const x of enemies(g, m.team, false, true)) { const d = x.pos.distanceTo(m.pos); if (wants('antirad', x) && d < near && offAngle(m.dir, m.pos, x.pos) < 40 * DEG) { near = d; best = x; } }
+    let best: Mark | null = null, near = 2 * range;
+    for (const x of enemies(g, m.team, false, true)) { const d = x.pos.distanceTo(m.pos), rank = d + (isGun(x.target!) ? range : 0); if (wants('antirad', x) && d < range && rank < near && offAngle(m.dir, m.pos, x.pos) < 40 * DEG) { near = rank; best = x; } }
     return best;
   };
   /** The one of mine that the missile cam shows: the newest with a target, otherwise the newest. */
@@ -121,11 +125,13 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
   const cruise = (m: Missile, k: Kind, ride: Ride) => {
     m.speed = damp(m.speed, k.speed, 1.2, TICK);
     const rate = k.turn * DEG * TICK;
-    if (ride && !m.hands && Math.hypot(ride.x, ride.y) > 0.08) m.hands = m.told = true;
+    if (ride && !m.hands && Math.hypot(ride.x, ride.y) > 0.08) m.hands = m.told = m.level = true;
     if (!ride) m.hands = false;
     if (ride && m.hands) {
       // Left and right turn it on the level, up and down tip it, never past straight up or down.
-      const yaw = Math.atan2(m.dir.x, -m.dir.z) + ride.x * rate, pitch = clamp(Math.asin(clamp(m.dir.y, -1, 1)) + ride.y * rate, -80 * DEG, 80 * DEG);
+      if (Math.abs(ride.y) > 0.2) m.level = false;
+      const was = Math.asin(clamp(m.dir.y, -1, 1)), tip = m.level ? clamp(-was, -1.4 * rate, 1.4 * rate) : ride.y * rate;
+      const yaw = Math.atan2(m.dir.x, -m.dir.z) + ride.x * rate, pitch = clamp(was + tip, -80 * DEG, 80 * DEG);
       m.dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     } else if (m.mine || !m.told) {
       const t = markOf(g, m.target), far = t ? Math.hypot(t.pos.x - m.pos.x, t.pos.z - m.pos.z) : Infinity;

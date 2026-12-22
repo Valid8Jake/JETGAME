@@ -17,12 +17,15 @@ const TOUGH = { yard: 0.8, tower: 0.55, room: 0.8, target: 1.9 };
 const FOOT = new Set<string>(['rifle', 'pistol']);
 /** Seconds beside someone to get them up, and how long a downed bot partner waits before managing alone. */
 const PICKUP = 1.4, ALONE = 20;
+/** Seconds nobody shoots at someone who has just stood up or stepped out. */
+const SPARE = 3;
 
 const middle = (l: Spot[]) => ({ x: l.reduce((a, p) => a + p.x, 0) / (l.length || 1), y: l[0]?.y ?? 0, z: l.reduce((a, p) => a + p.z, 0) / (l.length || 1) });
 
 export const createGuards: CreateGuards = (g, { site, seed, skill: level, mates: mateIds }) => {
   const skill = FOOT_SKILLS[level], solids = createSolids(g.world, middle(site.posts), 130), nav = createNav(solids), guards = new Map<string, Guard>(), mates = new Map<string, Mate>(), orders = new Map<string, Parameters<ReturnType<CreateGuards>['order']>[1]>();
   const firing = new Map<string, { at: string; until: number }>(), v = new Vector3(), dir = new Vector3(), late: { at: number; run(): void }[] = [];
+  const spared = new Map<string, number>();
   let noisy = false, known = false, searches = 1, rooms = 0;
   const tough = new Map(site.posts.map((p) => [p.id, TOUGH[p.kind]]));
   /** Blue soldiers this machine thinks for: never its own player. A friend who dropped out becomes one. */
@@ -38,11 +41,13 @@ export const createGuards: CreateGuards = (g, { site, seed, skill: level, mates:
   const squad: Squad = {
     shout(from, k) {
       loud();
-      const where = k.pos.clone(), who = k.who, near = [...guards.values()].filter((q) => q.s !== from && q.s.alive && q.s.pos.distanceTo(from.pos) < 24);
+      const where = k.pos.clone(), who = k.who, near = [...guards.values()].filter((q) => q.s !== from && q.s.alive && q.s.pos.distanceTo(from.pos) < 18);
       // Through a wall it is only a noise: those indoors get ready and watch their door.
       late.push({ at: g.time + 0.5, run: () => { for (const q of near) if (q.s.alive && who.alive) { if (q.s.inside === from.inside) q.me.sight.tell(who, where, true); else q.hear(where); } } });
     },
     may(id, whom) {
+      // Just back on their feet: a moment to find cover first.
+      if ((spared.get(whom) ?? 0) > g.time) return false;
       const had = firing.get(id);
       if (had && had.at === whom && had.until > g.time) { had.until = g.time + 6; return true; }
       let busy = 0;
@@ -81,6 +86,7 @@ export const createGuards: CreateGuards = (g, { site, seed, skill: level, mates:
     else if (e.t === 'raid') {
       if (e.do === 'alarm') noisy = known = true;
       const s = g.soldiers.get(e.id);
+      if (e.do === 'pickup' || e.do === 'out') spared.set(e.id, g.time + SPARE);
       if (e.do === 'pickup' && s?.local && !s.alive && bots.includes(e.id)) { s.alive = true; s.health = 50; s.down = 0; }
     } else if (e.t === 'fire') {
       const by = g.soldiers.get(e.by);
