@@ -4,7 +4,7 @@ import { hash2 } from '@/core/noise';
 import { makeToon } from '@/render/toon';
 
 export interface Tree { x: number; y: number; z: number; h: number; r: number; kind: number; color: number; turn: number }
-const PATCH = 224, NEAR = 620, FAR = 2300;
+const PATCH = 224, NEAR = 400, FAR = 2300;
 
 /** One possible tree per grid slot, worked out from the slot's own numbers, so every machine agrees. */
 export function createTrees(map: MapData, ground: (x: number, z: number) => number, seed: number) {

@@ -25,10 +25,10 @@ export function createSky() {
         c = mix(c, vec3(1., .97, .86), smoothstep(uCover.z * 1.02, uCover.z, ang));
         // Long wisps overhead.
         vec2 p = d.xz / (y + .22); vec2 w = vec2(p.x * .55 + p.y * .8, -p.x * .8 + p.y * .55);
-        float s = fbm(vec2(w.x * .9 + uTime * .002, w.y * 5.) + fbm(w * 1.3) * 1.3);
-        float gate = smoothstep(.35, .62, fbm(w * .9 + 7.)) * smoothstep(.1, .3, y);
-        float wisp = smoothstep(1. - uCover.x * .62, 1.04 - uCover.x * .5, s * .62 + gate * .4);
-        c = mix(c, uLight, wisp * .8);
+        float s = fbm(vec2(w.x * .7 + uTime * .002, w.y * 7.) + fbm(w * 1.1) * .9);
+        float gate = smoothstep(.42, .66, fbm(vec2(w.x * .8, w.y * 1.7) + 7.)) * smoothstep(.12, .3, y);
+        float wisp = smoothstep(1. - uCover.x * .62, 1.04 - uCover.x * .5, s * .55 + gate * .42);
+        c = mix(c, uLight, floor(wisp * 4. + .5) / 4. * .82);
         // Cloud bank on the horizon: bright tops, dark bellies.
         // Noise on a ring round the eye, so the bank has no seam.
         vec2 ring = normalize(d.xz); 

@@ -48,7 +48,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
         }
         col = mix(col, col * vec3(.62, .56, .72), crease * .6);
         col = mix(col, vec3(.110, .090, .188), ink);
-        float l = dot(col, vec3(.3, .59, .11)); col = mix(vec3(l), col, 1.12);
+        float l = dot(col, vec3(.3, .59, .11)); col = mix(vec3(l), col, 1.04);
         col = mix(col, vec3(1., .95, .82), uFlash);
         float b = bayer(ivec2(gl_FragCoord.xy));
         col = floor(clamp(col, 0., 1.) * uLevels + b) / uLevels;

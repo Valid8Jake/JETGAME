@@ -22,10 +22,10 @@ float shadowIn(sampler2D m, vec3 p, float bias){ return step(p.z - bias, texture
 float sunlit(vec3 wp, vec3 n){
   if (uShadowOn < .5) return 1.;
   float slope = 1. - clamp(dot(n, uSun), 0., 1.);
-  vec3 p = (uShadowM0 * vec4(wp + n * .35 * slope, 1.)).xyz;
+  vec3 p = (uShadowM0 * vec4(wp + n * (.1 + .6 * slope), 1.)).xyz;
   if (all(greaterThan(p, vec3(.01))) && all(lessThan(p, vec3(.99)))) return shadowIn(uShadow0, p, .0006 + .0012 * slope);
-  p = (uShadowM1 * vec4(wp + n * 4. * slope, 1.)).xyz;
-  if (all(greaterThan(p, vec3(.01))) && all(lessThan(p, vec3(.99)))) return shadowIn(uShadow1, p, .002 + .003 * slope);
+  p = (uShadowM1 * vec4(wp + n * (2. + 7. * slope), 1.)).xyz;
+  if (all(greaterThan(p, vec3(.01))) && all(lessThan(p, vec3(.99)))) return shadowIn(uShadow1, p, .003 + .006 * slope);
   return 1.;
 }
 /** Four hard steps of light, then shade in the map's purple or blue. Never black. */
@@ -33,7 +33,7 @@ vec3 toonLight(vec3 col, vec3 n, vec3 wp, float glow, float rim){
   float d = dot(n, uSun) * sunlit(wp, n);
   float s = d > .72 ? 1. : d > .38 ? .8 : d > .08 ? .5 : 0.;
   vec3 dark = col * (uShade * (1.02 + .22 * n.y) + .06);
-  vec3 lit = col * uSunCol;
+  vec3 lit = min(col * uSunCol, vec3(1.));
   vec3 c = mix(dark, lit, s);
   vec3 v = normalize(cameraPosition - wp);
   float edge = 1. - max(dot(n, v), 0.);

@@ -12,7 +12,7 @@ export function createClouds(look: MapLook, seed: number) {
     surface: `float d = distance(wp, cameraPosition), e = dot(n, normalize(cameraPosition - wp));
       ivec2 bp = ivec2(gl_FragCoord.xy) & 3; int bm[16] = int[16](0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5); float b = (float(bm[bp.y * 4 + bp.x]) + .5) / 16.;
       if (b > smoothstep(.0, .42, e) * smoothstep(40., 420., d) * (1. - smoothstep(3600., 4500., d)) * 1.02) discard;
-      float up = n.y * .55 + dot(n, uSun) * .5 + (b - .5) * .22; col = up > .5 ? uTop : up > .1 ? mix(uUnder, uTop, .55) : uUnder; glow = 1.; col /= 1.15;`,
+      float up = n.y * .55 + dot(n, uSun) * .5 + (b - .5) * .22; col = up > .34 ? uTop : up > -.02 ? mix(uUnder, uTop, .55) : uUnder; glow = 1.; col /= 1.15;`,
   });
   const geo = new IcosahedronGeometry(1, 3), mesh = new InstancedMesh(geo, mat, n * LUMPS);
   geo.setAttribute('normal', geo.attributes.position.clone());

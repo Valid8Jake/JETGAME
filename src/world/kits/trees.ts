@@ -23,7 +23,7 @@ function round(detail: number, lumps: number): BufferGeometry {
   const parts: BufferGeometry[] = [];
   if (detail) parts.push(paint(new CylinderGeometry(0.03, 0.05, 0.4, 5).translate(0, 0.2, 0), () => 1, true));
   for (let i = 0; i < lumps; i++) {
-    const a = (i / Math.max(1, lumps - 1)) * 6.283, r = i ? 0.2 : 0, s = i ? 0.24 + 0.05 * hash2(i, 1) : 0.36;
+    const a = (i / Math.max(1, lumps - 1)) * 6.283, r = i ? 0.2 : 0, s = i ? 0.28 + 0.06 * hash2(i, 1) : 0.42;
     const g = new IcosahedronGeometry(s, detail), p = g.attributes.position;
     for (let k = 0; k < p.count; k++) p.setY(k, p.getY(k) * 0.92);
     // Smooth round normals: the light then falls in clean toon steps.
@@ -45,7 +45,7 @@ function pine(sides: number, tiers: number): BufferGeometry {
   return merge(parts);
 }
 const withFar = (g: BufferGeometry, far: BufferGeometry) => { g.userData.far = far; return g; };
-export const roundTree = (id: string, colors: string[], height: [number, number]): TreeKind => ({ id, colors, height, crown: 0.44, geometry: () => withFar(round(1, 4), round(0, 1)) });
+export const roundTree = (id: string, colors: string[], height: [number, number]): TreeKind => ({ id, colors, height, crown: 0.5, geometry: () => withFar(round(1, 4), round(0, 1)) });
 export const pineTree = (id: string, colors: string[], height: [number, number]): TreeKind => ({ id, colors, height, crown: 0.25, geometry: () => withFar(pine(7, 3), pine(5, 1)) });
 /** Low scrub or cactus-sized bush. */
 export const bush = (id: string, colors: string[], height: [number, number]): TreeKind => ({ id, colors, height, crown: 0.5, geometry: () => { const g = round(0, 3).translate(0, -0.3, 0); return withFar(g, round(0, 1).translate(0, -0.3, 0)); } });

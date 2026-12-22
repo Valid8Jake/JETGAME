@@ -1,7 +1,7 @@
 // Look at the running game: node tools/shot.mjs "<query>" <out.png> [seconds] [keys] [script]
 //   node tools/shot.mjs "fly=islands" /tmp/a.png 3 "KeyW+ShiftLeft"
 // Starts its own server, steps the clock by hand (slow machines still get exact seconds) and prints page errors.
-// `script` runs in the page before the final frames, e.g. "app.game.me.pos.y = 90".
+// `script` runs in the page before the final frames (split steps with %%), e.g. "app.game.me.pos.y = 90".
 import { existsSync, readdirSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
@@ -20,7 +20,7 @@ await page.evaluate(() => { globalThis.keepQuality = true; return document.fonts
 for (const k of keys.split('+').filter(Boolean)) await page.keyboard.down(k);
 const t = Date.now(), n = Math.round(Number(secs) * 20);
 for (let i = 0; i < n; i++) await page.evaluate(() => window.__step(50));
-if (script) { console.log('script:', JSON.stringify(await page.evaluate(script))); for (let i = 0; i < 6; i++) await page.evaluate(() => window.__step(33)); }
+for (const src of script.split("%%").filter(Boolean)) { console.log("script:", JSON.stringify(await page.evaluate(src))); for (let i = 0; i < 6; i++) await page.evaluate(() => window.__step(33)); }
 await page.screenshot({ path: out });
 const s = await page.evaluate(() => { const g = window.app.game, r = window.app.renderer.stats(); return { ...r, pos: g?.me.pos.toArray().map(Math.round), speed: g && Math.round(g.me.speed), hull: g && Math.round(g.me.hull), alive: g?.me.alive, boost: g && Math.round(g.me.boost) }; });
 console.log(JSON.stringify(s), `${((Date.now() - t) / Math.max(1, n)).toFixed(0)} ms a frame here`, bad ? `${bad} problems` : 'no page errors');

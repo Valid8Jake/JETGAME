@@ -1,5 +1,4 @@
 import type { Game, ModeDef } from '@/contracts';
-import { fmtFt } from '@/core/units';
 /** Free flight: the smallest complete mode. Copy it to start a new one. Fly with ?fly=islands. */
 const def: ModeDef = {
   id: 'free',
@@ -21,7 +20,7 @@ const def: ModeDef = {
         if (!me.alive && (dead += 1 / 60) > 2) { dead = 0; const s = g.world.spawn(me.team, 0); g.respawn(me.id, s.pos, s.quat, 210); }
       },
       stop() {},
-      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: `${fmtFt(g.me.pos.y - g.world.height(g.me.pos.x, g.me.pos.z))} FT ABOVE THE GROUND` }),
+      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: g.time < 14 ? 'W GO   S BRAKE   SHIFT BOOST   A D ROLL   V VIEW   ESC PAUSE' : '' }),
     };
   },
 };

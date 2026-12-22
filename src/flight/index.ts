@@ -24,7 +24,7 @@ export function resetJet(s: JetState, pos: Vector3, quat: Quaternion, speed: num
 }
 
 /** Per-jet memory the rest of the game does not need. */
-interface Extra { px: number; py: number; roll: number; idle: number; cobraWait: number; /** Seconds before a tree can hurt again. */ graze: number }
+interface Extra { px: number; py: number; roll: number; idle: number; cobraWait: number; /** Seconds before a tree can hurt again. */ graze: number; /** 1 while the pilot has rolled by hand, 0 when the bank is only for looks. */ hand: number }
 const extra = new WeakMap<JetState, Extra>();
 const f = new Vector3(), r = new Vector3(), u = new Vector3(), v = new Vector3(), next = new Vector3(), n = new Vector3(), dq = new Quaternion();
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -32,7 +32,7 @@ const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 
 export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
   const spec = SPECS[s.loadout.jet], tr = spec.traits ?? {};
   let e = extra.get(s);
-  if (!e) extra.set(s, (e = { px: 0, py: 0, roll: 0, idle: 0, cobraWait: 0, graze: 0 }));
+  if (!e) extra.set(s, (e = { px: 0, py: 0, roll: 0, idle: 0, cobraWait: 0, graze: 0, hand: 0 }));
   forwardOf(s.quat, f); rightOf(s.quat, r); upOf(s.quat, u);
   const agl = s.pos.y - g.world.height(s.pos.x, s.pos.z);
 
@@ -78,14 +78,17 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
       const clear = s.pos.y + s.vel.y * 0.7 - g.world.height(gx, gz);
       if (clear < 12) pitch += turn * 0.35 * smoothstep(12, -look * 0.15, clear) * Math.sign(u.y || 1);
     }
-    s.quat.multiply(dq.setFromAxisAngle(X, pitch * dt));
+    // Aim is up and down on the screen while the bank is automatic, and along the wings once you roll by hand.
+    const steepNow = Math.abs(f.y) > 0.9;
+    if (e.hand > 0.02 || steepNow) s.quat.multiply(dq.setFromAxisAngle(X, pitch * Math.max(e.hand, steepNow ? 1 : 0) * dt));
+    if (e.hand < 0.98 && !steepNow) s.quat.premultiply(dq.setFromAxisAngle(n.set(-f.z, 0, f.x).normalize(), pitch * (1 - e.hand) * dt * (u.y < -0.2 ? -1 : 1)));
     // Turning is done in the horizon plane, so a banked turn stays level.
-    const flat = clamp(Math.abs(u.y) + 0.25, 0, 1);
-    s.quat.premultiply(dq.setFromAxisAngle(Y, yaw * dt * flat * (u.y < -0.2 ? -1 : 1)));
+    if (steepNow) s.quat.multiply(dq.setFromAxisAngle(Y, yaw * dt));
+    else s.quat.premultiply(dq.setFromAxisAngle(Y, (yaw * dt * (u.y < -0.2 ? -1 : 1)) / Math.max(0.5, Math.hypot(f.x, f.z))));
     // Bank: by hand, or automatic up to 80 degrees in proportion to the turn.
     const bank = Math.atan2(-r.y, u.y);
     let rollRate: number;
-    if (Math.abs(i.roll) > 0.05) rollRate = i.roll * 200 * DEG;
+    if (Math.abs(i.roll) > 0.05) { rollRate = i.roll * 200 * DEG; e.hand = damp(e.hand, 1, 12, dt); }
     else {
       const aim = clamp(e.px, -1, 1) * 80 * DEG;
       const steep = Math.abs(f.y) > 0.85;
@@ -93,6 +96,8 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
       // Leave deliberate inverted flight alone while the pilot is pulling through.
       const hold = Math.abs(bank) > 2 && e.py > 0.2 && !i.level;
       rollRate = steep || !auto || hold ? 0 : clamp((aim - bank) * 3.4, -3.4, 3.4);
+      if (!steep && auto && !hold && Math.abs(aim - bank) < 0.5) e.hand = damp(e.hand, 0, 4, dt);
+      else if (!auto) e.hand = 1;
     }
     e.roll = damp(e.roll, rollRate, 9, dt);
     s.quat.multiply(dq.setFromAxisAngle(Z, -e.roll * dt)).normalize();
