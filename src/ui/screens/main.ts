@@ -10,7 +10,7 @@ const def: ScreenDef = {
     const fly = () => void app.play({ mode: 'free', map: 'islands', seed: 7, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: app.profile.loadout, bot: false }] });
     const items: [string, string, string][] = [
       ['Carrier strike', 'Solo or 2-player', 'briefing'], ['Compound raid', 'Solo or 2-player', 'raid'], ['1v1', 'Mate or bot', 'duel'], ['Bot fights', 'Solo or 2-player', 'bots'], ['Time trials', '20 levels, easy to brutal', 'trials'],
-      ['Hangar', `${Object.values(SPECS).filter((s) => s.stage1).length} jets`, 'hangar'], ['Settings', 'Keys, sound, screen', 'settings'],
+      ['Loadout', `${Object.values(SPECS).filter((s) => s.stage1).length} jets, guns, weapons`, 'hangar'], ['Settings', 'Keys, sound, screen', 'settings'],
     ];
     const note = at({ left: 64, bottom: 18, fontSize: 26, lineHeight: 1 }, String(params.message ?? ''));
     note.setAttribute('role', 'status');

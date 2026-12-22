@@ -92,7 +92,7 @@ function mount(root: HTMLElement, app: App, params: Record<string, unknown>) {
     } else row.replaceChildren();
     const small = { height: 56, fontSize: 28 }, big = { width: 170, height: 56, fontSize: 34, marginLeft: 12 };
     foot.replaceChildren(
-      ...(screens.has('hangar') && s.state !== 'lost' ? [b('hangar', 'Change jet', () => app.go('hangar', { pick: true }), { width: 170, ...small })] : []),
+      ...(screens.has('hangar') && s.state !== 'lost' ? [b('hangar', 'Loadout', () => app.go('hangar', { pick: true }), { width: 170, ...small })] : []),
       b('leave', s.state === 'idle' ? 'Back' : 'Leave', leave, { width: 116, ...small }),
       ...(both && first ? [b('ready', 'Start', start, big, true)] : linked ? [b('ready', ready ? 'Not ready' : 'Ready', () => { ready = !ready; s.setReady(loadout(), ready); draw(); }, big, !ready)] : []),
     );

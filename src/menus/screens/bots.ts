@@ -2,6 +2,7 @@
 import type { App, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
 import { screens } from '@/engine/content';
 import { SPECS } from '@/flight';
+import { outfit } from '../hangar/flow';
 import { WAVES, WINGMAN } from '@/modes/bots';
 import { AMBER, at, button, CREAM, h, INK, MINT, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
 
@@ -22,7 +23,7 @@ const def: ScreenDef = {
   mount(root, app, params) {
     // Still connected to a mate: the lobby is where you both are.
     const lobby = () => app.go('net', { mode: 'bots', back: 'bots', setup: { map: pick.map, seed: SEED } });
-    const fight = () => void app.play(setupFor(app));
+    const fight = () => outfit(app, { setup: () => setupFor(app) });
     const plate = (x: number, y: number, colour: string, name: string, line: string) => at({ left: x, top: y, padding: '8px 16px', background: INK, border: `3px solid ${colour}`, whiteSpace: 'nowrap' }, title(name, 30, { color: colour }), mono(line, 26, { marginTop: 4 }));
     const key = <T extends HTMLElement>(k: string, el: T) => { el.dataset.k = k; return el; };
     const panel = at({ left: 32, right: 32, bottom: 28, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, background: PANEL, border: `3px solid ${CREAM}` });
@@ -48,7 +49,7 @@ const def: ScreenDef = {
       plate(400, 190, MINT, 'Finch, bot wingman', `${SPECS[WINGMAN.jet].name}, ready`),
       at({ left: 48, top: 540 }, note), panel, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),
     );
-    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { ...small, left: 48, top: 284 })));
+    if (screens.has('hangar')) root.append(key('jet', button('Loadout', () => app.go('hangar', { pick: true }), { ...small, left: 48, top: 284 })));
     if (screens.has('net')) root.append(key('mate', button('Fly with a mate instead', lobby, { ...small, left: 400, top: 284 })));
     draw();
     root.querySelector<HTMLElement>('[data-k="fight"]')?.focus({ preventScroll: true });
