@@ -10,6 +10,7 @@ import { addBoats, boats, boatId, BOATS, boatsPast, clearAt, createConvoyView, S
 import { createFinch, FINCH } from '@/halla/finch';
 import { createBeams, createLamps, lampPos, LIGHT_REACH, type Lamps } from '@/halla/lamps';
 import { BERGS, FORT_HOLD, FORTS, HALLA, HALLA_LEVEL, HALLA_LIGHT, KITE, KITE_HOLD, lane, laneX, LAMP_UP, legAim, MINE_BLAST, MINES, MOORINGS, QUAY_Z, SHIP_START, STACKS, START } from '@/halla/site';
+import { keepPlace, SHIP_AT, takePlace } from '@/halla/place';
 import { OPENING, SAY, STAGES, type StageName, TITLES } from '@/halla/story';
 import { createSpouts, createWeather, SPOUT, type Spouts } from '@/halla/weather';
 import { host } from '@/input';
@@ -55,9 +56,11 @@ const def: ModeDef = {
     let stage: StageName = 'swell', since = 0, frame = 0, progress = 0, over: { how: keyof typeof ENDINGS; at: number } | null = null, onFoot = false, bolts = 0;
     /** What has been broken. Filled only from `broken`, so a player who rejoins gets it all back. */
     const mines = new Set<number>(), cut = new Set<number>(), legs = new Map<number, number[]>([[-1, []], [1, []]]), gone = new Set<number>();
-    let shut = -1, fell = -1, early = false, spanRows: { side: number; row: number }[] = [], kiteBlocks = 0;
+    let shut = -1, fell = -1, early = false, opened = false, spanRows: { side: number; row: number }[] = [], kiteBlocks = 0;
     /** Things that go off a moment after something else. Host only. */
     const later: { at: number; x: number; y: number; z: number; r: number; power: number; by: string }[] = [];
+    /** The stage to pick up from after a loss. Only the host acts on it. */
+    const who = crew.map((p) => p.loadout.callsign).join(), from = takePlace(who);
     const said = new Set<string>(), v = new Vector3(), w = new Vector3();
 
     const once = (key: string, ...l: Line[]) => { if (!said.has(key)) { said.add(key); radio.say(...l); } };
@@ -103,12 +106,14 @@ const def: ModeDef = {
 
     function enter(name: StageName, at = g.time) {
       if (name === stage) return;
+      const resumed = opened && at < 1;
       stage = name; since = at; progress = g.time;
       radio.cut(...OPENING[name]);
       finch.forget();
       // Whatever the last stage was about is behind her now. This also holds for a player who comes back late.
       if (past('sisters')) for (const i of [0, 1, 2]) gone.add(i);
       if (past('door')) lamps.on[0] = lamps.on[1] = false;
+      if (resumed) { ship.pos.copy(lane(SHIP_AT[name], 8)); seats.forEach((s, n) => { if (s.j.local) rejoin(s, n ? 40 : -40); }); }
       targets();
       combatRules(g).flak = name === 'sisters' ? 0.6 : name === 'door' ? 0.2 : 0.4;
       for (const j of [...g.jets.values()]) if (j.team === 'red') g.removeJet(j.id);
@@ -127,9 +132,9 @@ const def: ModeDef = {
       g.bus.emit({ t: 'down', target: j.id, by: j.id, weapon: 'crash', dist: 0, pos: j.pos.toArray(), streak: 0 });
     }
     /** Back in the air behind the ship, looking up the strait. */
-    function rejoin(s: Seat) {
-      const z = Math.min(START.z, ship.pos.z + 900), pos = lane(z, 190);
-      g.respawn(s.j.id, pos, lookQuat(lane(z - 300, 190).sub(pos)), 190);
+    function rejoin(s: Seat, side = 0) {
+      const z = Math.min(START.z, ship.pos.z + 900), pos = lane(z, 190, side);
+      g.respawn(s.j.id, pos, lookQuat(lane(z - 300, 190, side).sub(pos)), 190);
       s.j.safe = 3;
     }
 
@@ -137,6 +142,7 @@ const def: ModeDef = {
       if (e.t === 'stage') { if (e.name in ENDINGS) close(e.name as keyof typeof ENDINGS); else enter(e.name as StageName, e.at); }
       else if (e.t === 'boom') {
         const b = e.boom;
+        if (b.by === 'before') { opened = true; return; }
         if (b.by === 'sky') { weather.strike(v.set(b.x, b.y, b.z)); g.sound.play('boom.deep', { pos: v.clone() }); return; }
         if (b.kind === 'blast' && b.radius > 5 && b.y < 40) { const hit = spouts.blast(stage, g.time, b.x, b.z, b.radius); if (hit) { g.fx.ring(v.set(hit.x, 4, hit.z), 70, 0.8); g.fx.explosion(v, 20); once('spout', SAY.spout); } }
       } else if (e.t === 'broken') broke(e);
@@ -200,6 +206,15 @@ const def: ModeDef = {
       return n;
     }
     const holdAt = () => (stage === 'swell' ? SHIP_START : stage === 'floes' || stage === 'sisters' ? FORT_HOLD : stage === 'door' || (stage === 'kite' && fell < 0) ? KITE_HOLD : DOCK);
+
+    /** Breaks what was broken on the way here, then starts the stage. Host only. */
+    function pickUp(name: StageName) {
+      const blast = (x: number, y: number, z: number, radius: number) => g.boom({ kind: 'blast', x, y, z, radius, dig: 0, power: 3, by: 'before' });
+      for (const z of BERGS.slice(0, 3)) for (let x = -60; x <= 60; x += 30) { const p = lane(z, 8, x); blast(p.x, p.y, p.z, 40); }
+      if (STAGES.indexOf(name) > STAGES.indexOf('door')) for (const k of LEGS) { const p = legAim(k); blast(p.x, p.y, p.z, 24); }
+      if (name === 'harbour') for (const m of MOORINGS) blast(m.x, 12, m.z, 20);
+      go(name);
+    }
 
     /** Conditions for the next stage. Host only. */
     function story() {
@@ -318,7 +333,8 @@ const def: ModeDef = {
         frame++;
         radio.tick(DT);
         for (const s of seats) flySeat(s);
-        if (over) { if (g.time - over.at > (over.how === 'won' ? 10 : 4)) g.finish('results', { ...results() }); if (over.how !== 'won') return; }
+        if (over) { if (g.time - over.at > (over.how === 'won' ? 10 : 4)) { if (over.how !== 'won' && g.isHost) keepPlace(stage, who); g.finish('results', { ...results() }); } if (over.how !== 'won') return; }
+        if (frame === 1 && from && g.isHost) pickUp(from);
         const t = g.time - since, z = ship.pos.z;
         stepShip(g, ship, way, holdAt(), stage === 'harbour' ? SHIP.fast : SHIP.speed, frame % 10 === 0, DT);
         if (stage === 'sisters') { if (g.isHost) lamps.think(g, DT); } else lamps.set(null);
