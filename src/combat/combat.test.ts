@@ -313,6 +313,15 @@ describe('cruise missile', () => {
     g.bus.emit({ t: 'steer', id: 'p2-m1', pos: [500, 600, 0], dir: [1, 0, 0] }, true); run(1);
     const m = g.shots.get('p2-m1')!; expect(m.pos.x).toBeGreaterThan(690); expect(m.pos.y).toBeCloseTo(600, 0);
   });
+  it('is cleared away when its owner leaves, in the air or in the ground', () => {
+    const theirs = (dir: number[], y: number) => {
+      start(); jet('p1', 'blue', at(0, Y, 900), N); jet('p2', 'red', at(0, Y, 0), N, 'cruise', { local: false });
+      g.bus.emit({ t: 'fire', by: 'p2', weapon: 'cruise', id: 'p2-m1', pos: [0, y, 0], dir }, true); run(1);
+    };
+    const say = (dir: number[], y: number) => g.bus.emit({ t: 'steer', id: 'p2-m1', pos: [0, y, 0], dir }, true);
+    theirs([0, 0, -1], Y); for (let i = 0; i < 6; i++) { say([0, 0, -1], Y); run(1); } expect(g.shots.has('p2-m1')).toBe(true); run(2); expect(g.shots.has('p2-m1')).toBe(false);
+    theirs([0, 0, -1], Y); say([0, -1, 0], LAND + 100); run(0.4); expect(g.shots.has('p2-m1')).toBe(true); run(1.2); expect(g.shots.has('p2-m1')).toBe(false); expect(all('gone')).toHaveLength(0);
+  });
 });
 describe('things on the ground', () => {
   const site = (alt: number) => { const p = flat(); target('sam-1', 'sam', p.clone().setY(p.y + 2)); const s = jet('p1', 'blue', p.clone().setY(world.height(p.x, p.z + 1500) + alt).add(at(0, 0, 1500)), N, 'heat', { local: false }); s.vel.set(0, 0, 0); s.local = true; return s; };
