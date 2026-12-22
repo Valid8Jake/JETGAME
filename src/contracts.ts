@@ -402,6 +402,8 @@ export interface Settings { v: 1; difficulty: 'easy' | 'normal' | 'ace'; aimHelp
 /** [stage 1] Everything else kept on this device. */
 export interface Profile {
   v: 1; callsign: string; loadout: Loadout; settings: Settings;
+  /** Named loadouts, and which one is in use. `loadout` is always a copy of that one. */
+  saved?: { at: number; list: { name: string; loadout: Loadout }[] };
   /** Best time and ghost per trial id. */
   trials: Record<string, { best: number; jet: JetId; splits: number[]; ghost?: number[] }>;
 }

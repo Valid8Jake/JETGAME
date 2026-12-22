@@ -1,13 +1,14 @@
 /** design/screens/Briefing.dc.html, with the Kessa Dam mission in it. */
 import type { App, Loadout, MatchSetup, ScreenDef } from '@/contracts';
 import { screens } from '@/engine/content';
+import { WEAPONS } from '@/combat/weapons';
 import { SPECS } from '@/flight';
 import { FINCH, fitOut } from '@/modes/strike';
 import { CHART, metres, paintChart, riverPath, toChart } from '@/strike/chart';
 import { RIVER_LENGTH, riverAt } from '@/strike/route';
 import { BARGES, DAM, RADARS, STRIKE_LEVEL } from '@/strike/site';
 import { BRIEF } from '@/strike/story';
-import { fly, myLoadout } from '../hangar/flow';
+import { myLoadout, outfit } from '../hangar/flow';
 import { AMBER, art, at, button, CREAM, css, h, INK, LILAC, MINT, mono, RED, title, TITLE } from '@/ui/kit';
 
 /** Rows of BRIEF that have a pin on the chart, and where it goes. */
@@ -27,8 +28,8 @@ function overlay(): SVGSVGElement {
   return t.content.firstElementChild as SVGSVGElement;
 }
 
-export function soloSetup(app: App): MatchSetup {
-  const mine: Loadout = fitOut({ ...myLoadout(app), callsign: app.profile.callsign || app.profile.loadout.callsign });
+export function soloSetup(app: App, on: Loadout = myLoadout(app)): MatchSetup {
+  const mine: Loadout = fitOut({ ...on, callsign: app.profile.callsign || on.callsign });
   return { mode: 'strike', map: STRIKE_LEVEL.map, seed: STRIKE_LEVEL.seed, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: mine, bot: false }, { id: 'finch', team: 'blue', loadout: FINCH, bot: true }] };
 }
 
@@ -41,7 +42,13 @@ const def: ScreenDef = {
     const steps = BRIEF.map(([name, sub], i) => h('div', { display: 'flex', alignItems: 'center', gap: 18, height: 62 },
       h('span', { flex: 'none', width: 46, height: 46, display: 'flex', alignItems: 'center', justifyContent: 'center', background: AMBER, color: INK, fontSize: 34 }, String(i + 1)),
       h('div', { display: 'flex', flexDirection: 'column', gap: 2 }, title(name, 32), mono(sub, 26, { color: LILAC }))));
-    const solo = () => fly(app, soloSetup(app));
+    const solo = () => outfit(app, {
+      setup: (l) => soloSetup(app, l),
+      note: (l) => {
+        const f = fitOut(l).stations, put = f.flatMap((w, i) => (w === l.stations[i] ? [] : [`${WEAPONS[w].name.toLowerCase()} on ${i + 1}`]));
+        return put.length ? `For this mission: ${put.join(', ')}.` : null;
+      },
+    });
     const box = { padding: '14px 18px', boxSizing: 'border-box' };
     const words = (name: string, line: string, colour: string) => [title(name, 30, { lineHeight: 'normal' }), h('div', { fontSize: 26, color: colour }, line)];
     const mine = h('div', { ...box, border: `3px solid ${MINT}` }, ...words(app.profile.callsign || 'Player 1', `${SPECS[app.profile.loadout.jet].name}, ready`, MINT));

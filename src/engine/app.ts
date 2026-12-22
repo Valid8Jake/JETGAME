@@ -55,7 +55,8 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
       app.input.capture(!on);
       if (on) openPause(); else { close(); trail.length = 0; overlay?.remove(); overlay = null; }
     },
-    restart() { if (last) void app.play(last); },
+    // With what is on the jet now, so a new loadout counts at once.
+    restart() { if (last) void app.play({ ...last, players: last.players.map((p) => (p.id === last!.me ? { ...p, loadout: { ...profile.loadout, callsign: p.loadout.callsign } } : p)) }); },
     quit() { match?.dispose(); match = null; app.input.capture(false); },
     save() { saveProfile(profile); app.renderer.apply(profile.settings); app.input.apply(profile.settings); },
     freeFlight: (map) => ({ mode: 'free', map: map as MapId, seed: 7, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: profile.loadout, bot: false }] }),

@@ -3,16 +3,27 @@ import type { App, JetId, Loadout } from '../src/contracts';
 import { fits, WEAPONS } from '../src/combat/weapons';
 import { defaultProfile, loadProfile } from '../src/engine/profile';
 import { fly, onEscape, retry } from '../src/menus/hangar/flow';
-import { choices, nextFor, READY_SETS, refusal, setIndex, tidy } from '../src/menus/hangar/sets';
+import { READY_SETS, refusal, savedOf, tidy, useSaved } from '../src/menus/hangar/sets';
 const load = (o: Partial<Loadout> = {}): Loadout => ({ jet: 'f15', skin: { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' }, callsign: 'A', stations: ['heat', 'radar', 'laser', 'bunker'], ...o });
 describe('loadouts', () => {
   it('ready-made sets only use weapons that are open and fit', () => {
     for (const s of READY_SETS) s.stations.forEach((id, i) => { expect(WEAPONS[id].stage1).toBe(true); expect(fits(id, i)).toBe(true); });
-    expect(new Set(READY_SETS.map((s) => s.stations.join())).size).toBe(3);
-    expect(setIndex(READY_SETS[2].stations)).toBe(2);
   });
-  it('cycling a station visits every choice and comes back', () => {
-    for (let i = 0; i < 4; i++) { let id = choices(i)[0]; const seen = new Set([id]); for (let k = 1; k < choices(i).length; k++) seen.add((id = nextFor(id, i))); expect(seen.size).toBe(choices(i).length); expect(nextFor(id, i)).toBe(choices(i)[0]); }
+  it('keeps five named loadouts, and the one in use is what is on the jet', () => {
+    const p = { ...defaultProfile(), loadout: load({ jet: 'f15' }) }, s = savedOf(p);
+    expect(s.list).toHaveLength(5); expect(s.list[0].loadout.jet).toBe('f15'); expect(new Set(s.list.map((x) => x.name)).size).toBe(5);
+    s.list[0].loadout = tidy(load({ jet: 'f16', gun: 'heavy' })); p.loadout = structuredClone(s.list[0].loadout);
+    useSaved(p, 2); expect(p.saved!.at).toBe(2); expect(p.loadout.callsign).toBe('A');
+    useSaved(p, 2 - 2); expect(p.loadout).toMatchObject({ jet: 'f16', gun: 'heavy' });
+    useSaved(p, -1); expect(p.saved!.at).toBe(4);
+    for (const x of s.list) x.loadout.stations.forEach((id, i) => { expect(fits(id, i)).toBe(true); expect(WEAPONS[id].stage1).toBe(true); });
+  });
+  it('mends saved loadouts that are broken, one at a time', () => {
+    const good = { name: '  My   very long loadout name ', loadout: load({ jet: 'su35' }) };
+    const p = { ...defaultProfile(), saved: { at: 9, list: [null, good, { name: 7, loadout: { jet: 'x' } }] } } as unknown as ReturnType<typeof defaultProfile>, s = savedOf(p);
+    expect(s.at).toBe(0); expect(s.list).toHaveLength(5); expect(s.list[1]).toMatchObject({ name: 'My very long l', loadout: { jet: 'su35', gun: 'vulcan' } });
+    expect(s.list.every((x) => x.name && x.loadout.stations.length === 4)).toBe(true);
+    expect(tidy(load({ gun: 'laser' as never })).gun).toBe('vulcan');
   });
   it('says why a weapon cannot hang somewhere', () => {
     expect(refusal('laser', 0)).toMatch(/Wingtips/); expect(refusal('bunker', 1)).toMatch(/belly/); expect(refusal('cruise', 0)).toMatch(/Wingtips/); expect(refusal('cruise', 3)).toBeNull(); expect(refusal('bunker', 3)).toBeNull();

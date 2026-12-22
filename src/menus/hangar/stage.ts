@@ -1,4 +1,4 @@
-import { Box3, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, PlaneGeometry, Scene, Vector3 } from 'three';
+import { Box3, Group, Mesh, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { App, Fx, JetId, JetModel, Loadout, Skin, WeaponId } from '@/contracts';
 import { clamp } from '@/core/math';
 import { SPECS } from '@/flight/specs';
@@ -56,13 +56,17 @@ export interface Hangar {
   /** Yaw of the turntable. */
   yaw: number;
   show(id: JetId, skin: Skin, stations: Stations, drop: boolean): void;
-  /** Swap weapons at once. */
-  arm(jet: JetId, stations: Stations): void;
+  /** Swap weapons at once. With a station, that one arrives with a puff. */
+  arm(jet: JetId, stations: Stations, station?: number): void;
+  /** A spot on the jet as it stands in the room now. */
+  spot(p: Vector3): Vector3;
+  /** Where a point falls on the 1440 x 810 stage. */
+  project(p: Vector3): { x: number; y: number; ahead: boolean };
   /** Vertical field of view for the 16:9 stage, whatever the window shape. */
   fov(deg: number): void;
   look(from: Vector3, to: Vector3): void;
-  /** Runs until the returned function is called. `top` draws the jet alone from above. */
-  run(app: App, frame: (dt: number, t: number) => void, o?: { top?: boolean }): () => void;
+  /** Runs until the returned function is called. */
+  run(app: App, frame: (dt: number, t: number) => void): () => void;
 }
 let one: Hangar | null = null;
 /** The hangar is built once and kept, so moving between its screens is instant. */
@@ -80,26 +84,30 @@ function create(app: App): Hangar {
   (['radar', 'heat', 'radar'] as WeaponId[]).forEach((w, i) => { const s = store(w, 11); s.position.set((i - 1) * 0.3, 0.84, 0); s.scale.setScalar(0.8); cart.add(s); });
   cart.position.set(18.5, 0, -10); cart.rotation.y = 1.45; cart.scale.setScalar(1.25);
   scene.add(guard.root, marshal.root, hand.root, cart);
-  const wall = new Mesh(new PlaneGeometry(400, 400).rotateX(-Math.PI / 2).translate(0, -20, 0), new MeshBasicMaterial({ color: '#4a4478' })), topScene = new Scene();
-  topScene.add(wall);
-
-  let fall = 0, dusted = true, base = 37, jetId: JetId = 'f22', topNow = false;
+  let fall = 0, dusted = true, base = 37, jetId: JetId = 'f22';
   const eye = new Vector3(), aim = new Vector3(), a = new Vector3(), b = new Vector3();
   const h: Hangar = {
     scene, camera, fx, jet: null as unknown as Parked, yaw: POSE,
     show(id, skin, stations, drop) {
       const p = get(id, skin);
       if (h.jet !== p) { h.jet?.root.removeFromParent(); h.jet = p; }
-      jetId = id; p.root.position.y = 0; (topNow ? topScene : table).add(p.root); p.hang(id, stations);
+      jetId = id; p.root.position.y = 0; table.add(p.root); p.hang(id, stations);
       if (drop && !matchMedia('(prefers-reduced-motion: reduce)').matches) { fall = 0.0001; dusted = false; p.root.position.y = 13; }
     },
-    arm(jet, stations) { jetId = jet; h.jet.hang(jet, stations); },
+    arm(jet, stations, station) {
+      jetId = jet; h.jet.hang(jet, stations);
+      if (station === undefined) return;
+      for (const k of [0, 1]) { const p = h.spot(h.jet.model.hardpoints[station * 2 + k]); for (let i = 0; i < 7; i++) { const q = (i / 7) * Math.PI * 2; fx.puff({ pos: p, vel: b.set(Math.cos(q) * 2.2, Math.sin(q) * 1.4 - 0.4, Math.sin(q) * 1.2), size: 0.22, grow: 0.7, life: 0.3 + (i % 3) * 0.07, colour: i % 2 ? '#fff3d0' : '#cdb6c4' }); } }
+    },
+    spot(p) { table.updateMatrixWorld(true); return h.jet.model.root.localToWorld(p.clone()); },
+    project(p) {
+      const v = p.clone().project(camera), k = Math.min(innerWidth / 1440, innerHeight / 810);
+      return { x: 720 + (v.x * innerWidth) / 2 / k, y: 405 - (v.y * innerHeight) / 2 / k, ahead: v.z < 1 };
+    },
     fov(deg) { base = deg; },
     look(from, to) { eye.copy(from); aim.copy(to); },
-    run(owner, frame, o = {}) {
-      topNow = !!o.top;
-      if (h.jet) (topNow ? topScene : table).add(h.jet.root);
-      owner.renderer.setLook(LOOK, false); owner.renderer.setLamps(topNow ? [] : LAMPS);
+    run(owner, frame) {
+      owner.renderer.setLook(LOOK, false); owner.renderer.setLamps(LAMPS);
       let id = 0, then = performance.now(), t = 0, on = true;
       const loop = (now: number) => {
         if (!on) return;
@@ -109,10 +117,10 @@ function create(app: App): Hangar {
         const k = Math.min(innerWidth / 1440, innerHeight / 810);
         camera.fov = (2 * Math.atan(Math.tan((base * Math.PI) / 360) * (innerHeight / (810 * k))) * 180) / Math.PI;
         const s = shake * 0.09 * (app.profile.settings.shake / 7); shake *= Math.exp(-dt * 7);
-        camera.position.copy(eye); camera.up.set(0, topNow ? 0 : 1, topNow ? -1 : 0); camera.lookAt(aim);
+        camera.position.copy(eye); camera.lookAt(aim);
         camera.position.x += Math.sin(t * 71) * s; camera.position.y += Math.sin(t * 93) * s;
         fx.update(dt, camera);
-        owner.renderer.render({ scene: topNow ? topScene : scene, camera });
+        owner.renderer.render({ scene, camera });
       };
       id = requestAnimationFrame(loop);
       return () => { on = false; cancelAnimationFrame(id); owner.renderer.setLamps([]); };

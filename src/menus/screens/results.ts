@@ -1,5 +1,4 @@
 import type { ResultsParams, ScreenDef } from '@/contracts';
-import { screens } from '@/engine/content';
 import { AMBER, at, button, CREAM, h, MINT, mono, picture, RED, title } from '@/ui/kit';
 /**
  * design/screens/Results.dc.html, for every mode. Params are ResultsParams, plus an optional
@@ -29,7 +28,7 @@ const def: ScreenDef = {
     const offStart = !p.again && app.session.role === 'guest' ? app.session.onStart((s) => void app.play(s)) : null;
     const buttons = at({ left: 48, bottom: 44, width: 664, display: 'grid', gridTemplateColumns: p.next ? '1.2fr 1.1fr 1fr .8fr' : '1.4fr 1fr 1fr', gap: 12 }, again,
       p.next ? big2(p.next.label, () => go(p.next!)) : null,
-      big2('Change jet', () => app.go(screens.has('hangar') ? 'hangar' : 'main')),
+      big2('Loadout', () => app.go('hangar', { pick: true })),
       big2('Menu', () => { app.session.leave(); app.go('main'); }));
     root.append(picture('cobra'), at({ left: 0, top: 0, width: 760, height: 810, background: 'rgba(28,23,48,.93)' }),
       at({ left: 48, top: 40, width: 690, height: 104, display: 'flex', alignItems: 'center', gap: 60, whiteSpace: 'nowrap' }, h('h1', { margin: 0, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontWeight: 400, fontSize: size, lineHeight: 1, color: p.won === false ? CREAM : AMBER }, big), mono(sub, size)),

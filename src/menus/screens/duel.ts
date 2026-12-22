@@ -1,7 +1,7 @@
 /** design/screens/Duel.dc.html: pick a rule and a map, a bot or your mate, then fight. Rematch comes back through here. */
 import type { App, DuelRule, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
 import { screens } from '@/engine/content';
-import { fly, myLoadout } from '../hangar/flow';
+import { fly, myLoadout, outfit } from '../hangar/flow';
 import { JET_ORDER, SPECS } from '@/flight';
 import { SKINS } from '@/jets/skins';
 import { callsigns, link, RULES } from '@/modes/duel';
@@ -74,7 +74,7 @@ const def: ScreenDef = {
     used.add(given);
     const s = app.session, setup = params.setup as MatchSetup | undefined;
     // A rematch with a bot is the same fight again, at once.
-    if (params.rematch && setup?.players.some((p) => p.bot)) { let on = true; queueMicrotask(() => { if (on) void app.play(setup); }); return () => { on = false; }; }
+    if (params.rematch && setup?.players.some((p) => p.bot)) { let on = true; queueMicrotask(() => { if (on) fly(app, { ...setup, players: setup.players.map((p) => (p.bot ? p : { ...p, loadout: { ...myLoadout(app), callsign: p.loadout.callsign } })) }); }); return () => { on = false; }; }
 
     let note = String(params.message ?? ''), busy = false, gone = false;
     if (s.role !== 'solo') pick.against = 'mate';
@@ -115,9 +115,9 @@ const def: ScreenDef = {
         if (s.state !== 'connected') { say("Get a code, or type your mate's code first."); return; }
         note = ''; lobby.press(); return;
       }
-      const own = { ...myLoadout(app), callsign: app.profile.callsign }, all = makeSetup(own, botLoadout(pick.bot!), true);
+      const them = botLoadout(pick.bot!);
       pick.bot = nextBot(pick.bot);
-      fly(app, all);
+      outfit(app, { setup: (l) => makeSetup({ ...l, callsign: app.profile.callsign }, them, true) });
     }
 
     const key = <T extends HTMLElement>(k: string, el: T) => { el.dataset.k = k; return el; };
@@ -183,7 +183,7 @@ const def: ScreenDef = {
       picture('duel'), h('h1', { position: 'absolute', left: 48, top: 30, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 96, lineHeight: 1, color: CREAM, textShadow: `6px 6px 0 ${INK}` }, '1v1'),
       mePlate, youPlate, side, bottom, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),
     );
-    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 264, height: 46, fontSize: 26 })));
+    if (screens.has('hangar')) root.append(key('jet', button('Loadout', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 264, height: 46, fontSize: 26 })));
     draw();
     root.querySelector<HTMLElement>('[data-k="fight"]')?.focus({ preventScroll: true });
     const keys = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.defaultPrevented) { e.preventDefault(); menu(); } };
