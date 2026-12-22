@@ -77,6 +77,8 @@ const def: ModeDef = {
     const seatOf = (id: string) => seats.find((s) => s.id === id || footOf(s.id) === id);
     const other = (s: Seat) => (s === me ? mate : me);
     const callOf = (s: Seat) => (s.bot && s.id === 'mate' ? 'Wren' : nameFor(s.j.loadout.callsign, s.id));
+    /** Climbing is the same pull as in a jet; on a phone the thumb slides the same way. */
+    const pull = (back: boolean) => (back === !g.settings.invertY ? (back ? 'back' : 'forward') : back ? 'forward' : 'back');
     const key = (a: 'use') => (host()?.input.prompt(a) ?? 'E');
     const open = (id: string) => g.world.standing(id) < 0.5;
     const clear = (s: Seat) => !!s.s.riding && s.j.alive && !s.j.onDeck && fromMid(s.j.pos) > CLEAR;
@@ -470,13 +472,13 @@ const def: ModeDef = {
         if (left > 0) { m.clock = `0:${String(Math.ceil(left)).padStart(2, '0')}`.replace('0:60', '1:00'); m.late = left < 11; }
         else if (left > -SECOND && !clear(me)) { m.clock = `0:${String(Math.ceil(left + SECOND)).padStart(2, '0')}`; m.late = true; m.clockSub = 'JETS COMING BACK FOR THE YARD'; }
         if (on) { if (dist(me.j.pos) > 8) tag(v.copy(me.j.pos).setY(me.j.pos.y + 2.4), `Helicopter ${Math.round(dist(me.j.pos))} M`); }
-        else { m.steps = clear(me) ? (bombed ? '' : 'Clear. Watch the roof') : 'Take off and get clear'; if (me.j.onDeck) m.prompt = 'Climb to take off'; }
+        else { m.steps = clear(me) ? (bombed ? '' : 'Clear. Watch the roof') : 'Take off and get clear'; if (me.j.onDeck) m.prompt = `${g.settings.invertY ? 'Push' : 'Pull'} ${pull(true)} to take off`; }
       }
       if (!on && stage !== 'jets') {
         if (!me.j.alive) { m.big = 'HELICOPTER LOST'; m.bigColour = RED; m.bigSub = `NEW ONE IN ${Math.max(1, Math.ceil(NEW_HELI - (t - me.left)))}`; }
         else if (stage !== 'ride') {
           if (me.j.onDeck && inYard(me.j.pos, 12)) m.prompt = `${key('use')} Jump out`;
-          else { tag(v.set(pad.x, pad.y + 2, pad.z), `Landing zone ${Math.round(dist(v))} M`); m.steps = me.j.speed > 22 ? 'Slow down over the pad' : 'Sink down on to the pad'; }
+          else { tag(v.set(pad.x, pad.y + 2, pad.z), `Landing zone ${Math.round(dist(v))} M`); m.steps = me.j.speed > 22 ? 'Slow down over the pad' : `${g.settings.invertY ? 'Pull' : 'Push'} ${pull(false)} to sink on to the pad`; }
         }
       }
       if (!on) return m;
