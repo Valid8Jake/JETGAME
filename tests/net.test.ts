@@ -41,7 +41,8 @@ function fly(s: NetSession, setup: MatchSetup, path: (t: number, s: JetState) =>
   let seq = 0;
   const g = {
     bus, setup, time: 0, isHost: host, online: true, jets: new Map(), targets: new Map(), booms: [] as Boom[], settings: { difficulty: 'normal' },
-    world: { height: () => 0, route: [] },
+    world: { height: () => 0, sweep: () => null, route: [] }, shots: new Map(),
+    rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b: Omit<Boom, 'seq'>) { if (host) bus.emit({ t: 'boom', boom: { ...b, seq: ++seq } }); else bus.emit({ t: 'boomAsk', boom: { ...b, seq: 0 } }); },
   } as unknown as Game;
   bus.on((e, remote) => {
