@@ -5,7 +5,7 @@ import { SPECS } from '@/flight';
 import { FINCH, fitOut } from '@/modes/strike';
 import { CHART, metres, paintChart, riverPath, toChart } from '@/strike/chart';
 import { RIVER_LENGTH, riverAt } from '@/strike/route';
-import { DAM, RADARS, STRIKE_LEVEL } from '@/strike/site';
+import { BARGES, DAM, RADARS, STRIKE_LEVEL } from '@/strike/site';
 import { BRIEF } from '@/strike/story';
 import { AMBER, art, at, button, CREAM, css, h, INK, LILAC, MINT, mono, RED, title, TITLE } from '@/ui/kit';
 
@@ -18,10 +18,11 @@ function pins(): { n: number; x: number; y: number }[] {
 function overlay(): SVGSVGElement {
   const out = riverAt(-520, undefined, -260), [mx, my] = toChart(out.x, out.z);
   const line = (d: string, colour: string, width: number, dash = '') => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${width * 2}"/><path d="${d}" fill="none" stroke="${colour}" stroke-width="${width}"${dash && ` stroke-dasharray="${dash}"`}/>`;
-  const site = (r: { x: number; z: number }) => { const [x, y] = toChart(r.x, r.z); return `<circle cx="${x}" cy="${y}" r="${metres(700)}" fill="${RED}" fill-opacity=".28" stroke="${RED}" stroke-width="1.5"/><rect x="${x - 3}" y="${y - 3}" width="6" height="6" fill="${RED}" stroke="${INK}"/>`; };
+  // Each dish on the rim, joined to the gun barge it aims.
+  const site = (r: { x: number; z: number }, i: number) => { const [x, y] = toChart(r.x, r.z), [bx, by] = toChart(BARGES[i].x, BARGES[i].z); return `<path d="M${x} ${y}L${bx} ${by}" stroke="${RED}" stroke-width="1.5" stroke-dasharray="3 3"/><circle cx="${bx}" cy="${by}" r="${metres(260)}" fill="${RED}" fill-opacity=".35" stroke="${RED}" stroke-width="1.5"/><rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="${AMBER}" stroke="${INK}"/>`; };
   const pin = (p: { n: number; x: number; y: number }) => `<circle cx="${p.x}" cy="${p.y}" r="9" fill="${INK}" stroke="${CREAM}" stroke-width="1.5"/><text x="${p.x}" y="${p.y + 4.5}" fill="${CREAM}" font-family="VT323, monospace" font-size="14" text-anchor="middle">${p.n}</text>`;
   const t = document.createElement('template');
-  t.innerHTML = `<svg role="img" aria-label="Mission chart: the way up the frozen river, the rim radars, the dam and the way home" viewBox="0 0 ${CHART} ${CHART}" width="640" height="640" style="position:absolute;left:0;top:0">${RADARS.map(site).join('')}${line(`${riverPath(-260)}M${mx} ${my}L${mx + 4} ${CHART + 9}`, CREAM, 2.5, '6 5')}${line(`M160 ${CHART}L${riverPath(0).slice(1)}`, AMBER, 3)}${pins().map(pin).join('')}</svg>`;
+  t.innerHTML = `<svg role="img" aria-label="Mission chart: the way up the frozen river, the dishes on the rims and the gun barges they aim, the dam and the way home" viewBox="0 0 ${CHART} ${CHART}" width="640" height="640" style="position:absolute;left:0;top:0">${RADARS.map(site).join('')}${line(`${riverPath(-260)}M${mx} ${my}L${mx + 4} ${CHART + 9}`, CREAM, 2.5, '6 5')}${line(`M160 ${CHART}L${riverPath(0).slice(1)}`, AMBER, 3)}${pins().map(pin).join('')}</svg>`;
   return t.content.firstElementChild as SVGSVGElement;
 }
 

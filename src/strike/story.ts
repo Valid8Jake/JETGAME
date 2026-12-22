@@ -9,17 +9,23 @@ const M = (text: string): Line => ({ who: 'MARLOW', text }), F = (text: string):
 export const OPENING: Record<StageName, Line[]> = {
   launch: [M('Two jets, one storm. Be back before it is.')],
   coast: [T('Northwind jets, this is Tern, harbour master at Orrin.'), T('Forty boats out here, all blind. Follow my lamp to the river.'), F('Forty boats. Fine. I always talk this much, by the way.')],
-  river: [T('Radars on both rims. Keep under three hundred feet.'), F('Low is good. I like low. How low is low?'), T('Two rail bridges, then the ice arch. Under, not through.')],
-  dam: [M('Turbine hall, foot of the wall. Open the roof first.'), F('That is a very large wall.')],
-  break: [M('Jammer is dead. Every ship on the coast just woke up.'), T('The wall is going! Down the river, and climb as it rises!'), F('It is right behind us. It is RIGHT behind us.')],
+  river: [T('They froze four gun barges into my river.'), T('The dishes on the rims aim them. No dish, no gun.'), F('So we break the plates. I am very good at breaking plates.')],
+  dam: [M('The jammer runs off those turbines. Drown them.'), T('Break both ends and the lake comes down gently.'), T('Break the gates in the middle and it all comes at once.')],
+  break: [M('Turbines are under. Jammer dead, guns dead. Get out.'), T('Here comes the ice! Down the river, and climb as it rises!'), F('It is right behind us. It is RIGHT behind us.')],
   weather: [M('Two jets hunting you in that cloud. Radar is useless.'), T('They cannot see you either. Heat and guns.'), F('I have flown in milk. This is worse than milk.')],
   home: [T('The boats have lit their lamps for you. Follow them round.'), M('Deck is clear. Slow down, line up, catch a wire.')],
 };
 export const SAY = {
   arch: T('Ice arch ahead. It has stood two hundred winters. Mind it.'),
-  roof: M('Roof is open. Put the next one down the hole.'),
+  dish: T('That dish is down. Its gun has gone blind.'),
+  end: T('One end is open. The lake is coming down slowly.'),
+  gun: F('It took the gun with it! Did you plan that? Say you did.'),
+  middle: T('That was the middle. That was ALL of it. Go!'),
+  gentle: T('Both ends. She is coming down like a lamb. Mostly.'),
+  pierGone: T('There goes my pier. It was a bad pier.'),
+  pierSafe: T('The pier is still there. I could kiss you both.'),
   round: T('The bowl is wide enough to turn in. Come round again.'),
-  finchBombs: F('I am going in. Nobody make me laugh.'),
+  finchBombs: F('I will take an end. Nobody make me laugh.'),
   oneDown: M('One gone. The other is still in there.'),
   bothDown: F('Both down! Did you see that? Nobody saw that.'),
   lost: T('They have lost you in the snow and gone home.'),
@@ -34,9 +40,9 @@ export const TITLES: Record<StageName, string> = { launch: 'LAUNCH', coast: 'COA
 /** The six rows of the briefing. */
 export const BRIEF: [string, string][] = [
   ['Launch', 'Off the Northwind, low past the lost boats'],
-  ['Frozen river', 'Under 300 ft, or the rim radars see you'],
-  ['Kessa Dam', 'Open the turbine hall roof, then hit the core'],
-  ['Run', 'The wall breaks. Beat the ice down the river'],
+  ['Frozen river', 'Rim dishes aim the gun barges. Break them'],
+  ['Kessa Dam', 'Break the wall, let the lake drown the hall'],
+  ['Run', 'Middle first: fast ice. Both ends: slower'],
   ['Snow cloud', 'Two hunters, no radar. Heat and guns only'],
   ['Home', 'Follow the boat lamps round and catch a wire'],
 ];

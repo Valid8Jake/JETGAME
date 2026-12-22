@@ -1,7 +1,7 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Boom } from '@/contracts';
-import { BOATS, CARRIER, CATAPULTS, damFace, DAM, DAM_COLUMNS, GUNS, HALL, LANDING, RADARS, RIVER_DEPTH, RIVER_PATH, STRIKE_LEVEL } from '@/strike/site';
+import { BARGES, BOATS, CARRIER, CATAPULTS, damFace, DAM, DAM_COLUMNS, GUNS, HALL, LANDING, RADARS, RIVER_DEPTH, RIVER_PATH, STRIKE_LEVEL } from '@/strike/site';
 import { createWorld, maps } from '@/world';
 const make = () => createWorld(STRIKE_LEVEL);
 const placed = () => maps.get('snow').create(STRIKE_LEVEL).structures;
@@ -19,7 +19,7 @@ describe('Kessa range', () => {
       for (const off of [-80, -40, 0, 40, 80]) expect(w.ground(river[i].x + off, river[i].z)).toBeLessThan(river[i].y - RIVER_DEPTH + 7);
     }
   });
-  it('walls the river in, well above the height the radars see', () => {
+  it('walls the river in, well above the way a jet flies up it', () => {
     const w = make(), inland = river.filter((p) => p.z < 1000 && p.z > -4000);
     for (const p of inland) for (const s of [-1, 1]) {
       let top = 0;
@@ -28,7 +28,7 @@ describe('Kessa range', () => {
     }
   });
   it('has every named structure whole at the start, and a stray blast nearby leaves the anchored ones up', () => {
-    const w = make(), ids = ['dam', 'hall', 'bridge-1', 'bridge-2', 'ice-arch', 'carrier', 'strip', 'jammer', 'church', 'pier', 'lighthouse', ...RADARS.map((_, i) => `radar-${i + 1}`), ...RADARS.map((_, i) => `sam-${i + 1}`), ...GUNS.map((_, i) => `gun-${i + 1}`), ...BOATS.map((_, i) => `boat-${i + 1}`), ...[1, 2, 3, 4, 5, 6].map((i) => `orrin-${i}`)];
+    const w = make(), ids = ['dam', 'hall', 'bridge-1', 'bridge-2', 'ice-arch', 'carrier', 'strip', 'jammer', 'church', 'pier', 'lighthouse', ...RADARS.map((_, i) => `radar-${i + 1}`), ...BARGES.map((_, i) => `gun-${i + 3}`), ...GUNS.map((_, i) => `gun-${i + 1}`), ...BOATS.map((_, i) => `boat-${i + 1}`), ...[1, 2, 3, 4, 5, 6].map((i) => `orrin-${i}`)];
     for (const id of ids) expect(w.standing(id), id).toBe(1);
     // A harmless blast makes the world ask what still rests on the ground: everything must.
     for (const s of placed()) w.apply({ ...boom(s.x, s.y + 400, s.z, 395, 0, 0) });

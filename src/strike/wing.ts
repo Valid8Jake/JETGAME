@@ -6,15 +6,15 @@ import { clamp, forwardOf, upOf } from '@/core/math';
 import { SPECS } from '@/flight/specs';
 import { bombAim } from '@/combat';
 import { alongRiver, glideY, onStrip, PATTERN, patternStep, RIVER_LENGTH, riverAt, stripAt } from './route';
-import { BOWL, CROSSINGS, DAM, HALL, RIVER_PATH } from './site';
+import { BOWL, CROSSINGS, DAM, RIVER_PATH } from './site';
 import type { StageName } from './story';
 
 export interface Orders {
   stage: StageName; lead: JetState;
   /** Surface of the ice wave below him, or -Infinity. */
   water: number;
-  /** Go in and bomb the hall. */
-  attack: boolean;
+  /** Go in and bomb this part of the wall. */
+  attack: { id: string; pos: Vector3 } | null;
 }
 const f = new Vector3(), u = new Vector3(), d = new Vector3(), aim = new Vector3(), open = new Vector3(), p = new Vector3();
 /** Radius of his circles inside the bowl. */
@@ -79,6 +79,12 @@ export function createWingman(skill: Game['settings']['difficulty']) {
       const at = alongRiver(me.pos), leads = alongRiver(lead.pos), cruise = SPECS[me.loadout.jet].cruise;
       // Still between the walls when the snow closes in: get out first.
       const stage = o.stage === 'weather' && at.s > 60 && at.off < 700 ? 'break' : o.stage;
+      // Behind the wall: over the top of it first, whatever comes next.
+      if ((stage === 'dam' || stage === 'break') && me.pos.z < DAM.z + 45) {
+        out.use = turn > 3; turn = Math.max(0, turn - dt);
+        const past = run && !!o.attack;
+        if (!past) { steer(g, me, aim.set(DAM.x, DAM.top + 110, BOWL.z), out, 60); hold(me, 150, out); return; }
+      }
       switch (stage) {
         case 'launch': case 'coast': case 'river': {
           // On your wing: to the right and level.
@@ -98,20 +104,31 @@ export function createWingman(skill: Game['settings']['difficulty']) {
           if (o.attack && turn === 0 && st >= 0) {
             if (!run) {
               // Out to the river end of the bowl first, for a straight run at the wall.
-              riverAt(RIVER_LENGTH - 330, aim).setY(DAM.base + 85);
+              const high = o.attack.pos.y > DAM.base + 90;
+              riverAt(RIVER_LENGTH - (high ? 800 : 330), aim).setY(DAM.base + (high ? 215 : 85));
               if (Math.hypot(aim.x - me.pos.x, aim.z - me.pos.z) < 170) run = true;
               steer(g, me, aim, out, 30, open.set(BOWL.x, 0, BOWL.z)); hold(me, 140, out);
               break;
             }
-            const flat = Math.hypot(HALL.x - me.pos.x, HALL.z - me.pos.z);
-            // Nose on the hall, laser on, let go when the bomb would land near enough for the laser to bring it in.
-            steer(g, me, aim.set(HALL.x, DAM.base + HALL.roof, HALL.z), out, flat < 260 ? 60 : 42, open.set(BOWL.x, 0, BOWL.z)); hold(me, 140, out);
+            const w = o.attack, flat = Math.hypot(w.pos.x - me.pos.x, w.pos.z - me.pos.z);
+            if (w.pos.y > DAM.base + 90) {
+              // The gates: up over the crest, and let go on the way in. The bomb falls short of the wall's own height.
+              const h = Math.max(1, me.pos.y - w.pos.y), reach = Math.hypot(me.vel.x, me.vel.z) * ((me.vel.y + Math.sqrt(Math.max(0, me.vel.y ** 2 + 40 * h))) / 20);
+              steer(g, me, aim.set(w.pos.x, w.pos.y + 95, w.pos.z - 60), out, 60); hold(me, 140, out);
+              if (me.station !== st) out.pick = (st + 1) as 1 | 2 | 3 | 4;
+              out.use = !me.lock.targetId || me.lock.targetId === w.id;
+              if (me.station === st && me.lock.targetId === w.id && h > 30 && Math.abs(reach - flat) < 25) { out.fire = true; turn = 8; run = false; }
+              else if (flat < 30) { turn = 5; run = false; }
+              break;
+            }
+            // Nose on the foot of the wall, laser on, let go when the bomb would land near enough for the laser to bring it in.
+            steer(g, me, aim.set(w.pos.x, DAM.base + 34, w.pos.z), out, flat < 330 ? 60 : 42, open.set(BOWL.x, 0, BOWL.z)); hold(me, 140, out);
             if (me.station !== st) out.pick = (st + 1) as 1 | 2 | 3 | 4;
             // Caught something else in the beam: let go for a moment and point again.
-            out.use = !me.lock.targetId || me.lock.targetId === 'hall';
-            const drop = me.station === st && me.lock.targetId === 'hall' ? bombAim(g, me) : null;
-            if (drop && Math.hypot(drop.x - HALL.x, drop.z - HALL.z) < 60) { out.fire = true; turn = 8; run = false; }
-            else if (flat < 130) { turn = 5; run = false; }
+            out.use = !me.lock.targetId || me.lock.targetId === w.id;
+            const drop = me.station === st && me.lock.targetId === w.id ? bombAim(g, me) : null;
+            if (drop && Math.hypot(drop.x - w.pos.x, drop.z - w.pos.z) < 60) { out.fire = true; turn = 8; run = false; }
+            else if (flat < 170) { turn = 5; run = false; }
             break;
           }
           // Wide circles inside the bowl.

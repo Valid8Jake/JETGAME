@@ -9,7 +9,7 @@ export function createHud(stage: HTMLElement): Hud {
   root.dataset.hud = '';
   const line = (el: HTMLElement, s: Record<string, string | number>) => { Object.assign(el.style, { position: 'absolute', textShadow: SHADOW, whiteSpace: 'nowrap' }); for (const [k, v] of Object.entries(s)) (el.style as unknown as Record<string, string>)[k] = typeof v === 'number' ? `${v}px` : v; return el; };
   const big = line(title('', 64), { left: 0, top: 30, width: 1440, textAlign: 'center' }), sub = line(mono('', 28), { left: 0, top: 96, width: 1440, textAlign: 'center' });
-  const alert = line(title('', 52), { left: 0, top: 168, width: 1440, textAlign: 'center' }), hint = line(mono('', 28), { left: 0, bottom: 40, width: 1440, textAlign: 'center', whiteSpace: 'pre' });
+  const alert = line(title('', 52), { left: 0, top: 168, width: 1440, textAlign: 'center' }), hint = line(mono('', 28), { left: '50%', transform: 'translateX(-50%)', bottom: 36, padding: '4px 14px', background: INK, whiteSpace: 'pre' });
   const left = h('div', {}), parts = at({ right: 40, top: 32, display: 'flex', gap: 6 }), marks = at({ left: 0, top: 0 }), meter = at({ left: 610, top: 136, width: 220 });
   const kt = mono('', 64, { lineHeight: 0.8 }), boost = bar(1, AMBER), hull = bar(1, MINT), weapon = mono('', 24), pips = h('div', { display: 'flex', gap: 6 }), alt = mono('', 28);
   const plate = (s: Record<string, string | number>, ...k: Node[]) => at({ bottom: 28, display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 18px', background: PLATE, ...s }, ...k);
@@ -56,7 +56,7 @@ export function createHud(stage: HTMLElement): Hud {
       parts.style.top = rig.missile ? '432px' : '32px';
       stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
-      hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
+      hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '36px'; hint.style.visibility = hint.textContent ? '' : 'hidden';
       set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }

@@ -1,10 +1,10 @@
 import type { MapDef, StructurePlacement } from '@/contracts';
 import { clamp, lerp, smoothstep } from '@/core/math';
 import { fbm, noise2, ridged } from '@/core/noise';
-import { BOATS, BOWL, CARRIER, CATAPULTS, CROSSINGS, DAM, DAM_COLUMNS, GUNS, HALL, HARBOUR_LAMP, LANDING, ORRIN, RADARS, RIVER_DEPTH, RIVER_PATH, SAMS, VALLEY_PATH, WIRES } from '@/strike/site';
+import { BARGES, BOATS, BOWL, CARRIER, CATAPULTS, CROSSINGS, DAM, DAM_COLUMNS, GUNS, HALL, HARBOUR_LAMP, JAMMER, LANDING, ORRIN, RADARS, RIVER_DEPTH, RIVER_PATH, VALLEY_PATH, WIRES } from '@/strike/site';
 import { carrier, landingStrip } from '../kits/carrier';
 import { dam, hall, jammer } from '../kits/dam';
-import { boats, church, gunPost, hamlet, iceArch, launcher, lighthouse, pier, radar, railBridge } from '../kits/kessa';
+import { boats, church, gunPost, hamlet, iceArch, gunBarge, lighthouse, pier, radar, railBridge } from '../kits/kessa';
 import { pineTree } from '../kits/trees';
 
 interface Seg { ax: number; az: number; dx: number; dz: number; l2: number; y0: number; y1: number; w0: number; w1: number }
@@ -112,15 +112,15 @@ const def: MapDef = {
       const local = (x: number, y: number, z: number, yaw = 0) => { const c = Math.cos(yaw), s = Math.sin(yaw); return (a: number, b: number) => base(x + a * c + b * s, z - a * s + b * c) - y; };
       const facing = (x: number, z: number) => { let b = RIVER_PATH[0]; for (const p of RIVER_PATH) if (Math.hypot(p.x - x, p.z - z) < Math.hypot(b.x - x, b.z - z)) b = p; return Math.atan2(b.x - x, b.z - z); };
       const flat = (x: number, z: number, r: number, y = wild(x, z)) => { pads.push({ x, z, r, y }); return y; };
-      const siteY = [...RADARS, ...SAMS].map((p) => flat(p.x, p.z, 15)), gunY = GUNS.map((p) => flat(p.x, p.z, 11, DAM.top + 1));
+      const siteY = RADARS.map((p) => flat(p.x, p.z, 15)), gunY = GUNS.map((p) => flat(p.x, p.z, 11, DAM.top + 1));
       flat(ORRIN.x, ORRIN.z, ORRIN.radius, ORRIN.ground); flat(HARBOUR_LAMP.x, HARBOUR_LAMP.z, 16, 5);
 
       put('dam', dam(local(DAM.x, DAM.base, DAM.z), DAM_COLUMNS.half, DAM_COLUMNS.pitch, DAM_COLUMNS.lakeTop - DAM.base), DAM.x, DAM.base, DAM.z, DAM.yaw);
       put('hall', hall(), HALL.x, DAM.base + 1, HALL.z, HALL.yaw);
-      put('jammer', jammer(), HALL.x + 96, base(HALL.x + 96, HALL.z + 70), HALL.z + 70);
+      put('jammer', jammer(), JAMMER.x, base(JAMMER.x, JAMMER.z), JAMMER.z);
       GUNS.forEach((p, i) => put(`gun-${i + 1}`, gunPost(`gun-${i + 1}`), p.x, gunY[i], p.z));
       RADARS.forEach((p, i) => put(`radar-${i + 1}`, radar(`radar-${i + 1}`), p.x, siteY[i], p.z, facing(p.x, p.z)));
-      SAMS.forEach((p, i) => put(`sam-${i + 1}`, launcher(`sam-${i + 1}`), p.x, siteY[i + RADARS.length], p.z, facing(p.x, p.z)));
+      BARGES.forEach((p, i) => put(`gun-${i + 3}`, gunBarge(`gun-${i + 3}`), p.x, base(p.x, p.z), p.z, facing(p.x, p.z)));
       for (const c of CROSSINGS) {
         const p = RIVER_PATH[c.at], a = RIVER_PATH[c.at - 1], b = RIVER_PATH[c.at + 1], y = p.y - RIVER_DEPTH, yaw = Math.atan2(a.x - b.x, a.z - b.z), floor = local(p.x, y, p.z, yaw);
         put(c.id, c.id === 'ice-arch' ? iceArch(floor, 128, c.clear) : railBridge(c.id, floor, c.clear, 92, c.id === 'bridge-1', c.id === 'bridge-2'), p.x, y, p.z, yaw);
