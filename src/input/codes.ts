@@ -8,13 +8,12 @@ export const AIR_ACTIONS: [Action, string][] = [
   ['go', 'Go'], ['brake', 'Brake'], ['rollLeft', 'Roll left'], ['rollRight', 'Roll right'], ['boost', 'Boost'], ['gun', 'Gun'], ['fire', 'Fire weapon'], ['swap', 'Next weapon'],
   ['flare', 'Flares'], ['view', 'Change view'], ['lookBehind', 'Look behind'], ['lookTarget', 'See target'], ['missileCam', 'Missile cam'], ['level', 'Level out'], ['use', 'Get in, laser'], ['pause', 'Pause'],
 ];
-/** station3 is the grenade on foot: stations 1 to 4 are rifle, pistol, grenade, charge there. */
 export const FOOT_ACTIONS: [Action, string][] = [
   ['go', 'Forward'], ['brake', 'Back'], ['rollLeft', 'Step left'], ['rollRight', 'Step right'], ['shoot', 'Shoot'], ['aim', 'Aim'], ['reload', 'Reload'], ['swap', 'Next weapon'],
-  ['station3', 'Grenade'], ['sprint', 'Sprint'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['use', 'Use, breach'], ['pause', 'Pause'],
+  ['grenade', 'Grenade'], ['sprint', 'Sprint'], ['crouch', 'Crouch'], ['jump', 'Jump'], ['use', 'Use, breach'], ['pause', 'Pause'],
 ];
 const HIDDEN: Partial<Record<Action, string>> = { station1: 'Weapon 1', station2: 'Weapon 2', station3: 'Weapon 3', station4: 'Weapon 4', recentre: 'Centre view', aimX: 'Turn', aimY: 'Climb and dive' };
-const FOOT_HIDDEN: Partial<Record<Action, string>> = { station1: 'Rifle', station2: 'Pistol', station4: 'Charge', aimX: 'Look', aimY: 'Look up and down' };
+const FOOT_HIDDEN: Partial<Record<Action, string>> = { station1: 'Rifle', station2: 'Pistol', station3: 'Grenade', station4: 'Charge', aimX: 'Look', aimY: 'Look up and down' };
 export const actionName = (a: Action, where: Where = 'air') =>
   (where === 'air' ? AIR_ACTIONS : FOOT_ACTIONS).find(([k]) => k === a)?.[1] ?? (where === 'foot' ? FOOT_HIDDEN[a] : undefined) ?? HIDDEN[a] ?? a;
 /** Can be moved but never left empty. */

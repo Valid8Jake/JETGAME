@@ -1,5 +1,5 @@
 import type { Action, Binding, DeviceId, ScreenDef, Settings } from '@/contracts';
-import { AIR_ACTIONS, actionName, cannotBind, clash, clearBinding, codeName, defaultBindings, FOOT_ACTIONS, resetBinding, setBinding, swapBinding, type Where } from '@/input';
+import { AIR_ACTIONS, actionName, cannotBind, clash, clearBinding, codeName, defaultBindings, extras, FOOT_ACTIONS, resetBinding, setBinding, swapBinding, type Where } from '@/input';
 import { AMBER, at, button, CREAM, h, INK, MINT, mono, title } from '@/ui/kit';
 import { heading, menuButton, panel, small, tabs, wall } from '../controls/parts';
 /** design/screens/Settings.dc.html. Every change applies at once and is kept on this device. */
@@ -103,7 +103,9 @@ const def: ScreenDef = {
       body.querySelector<HTMLElement>(`[data-key="${back}"]`)?.focus({ preventScroll: true });
     };
     const controls = () => {
-      const list = foot ? FOOT_ACTIONS : AIR_ACTIONS, r = row();
+      const real = !foot && device() === 'ps5' && extras.padStyle === 'stick', r = row();
+      // Flying by stick, the steering stick rolls and these two are the rudder.
+      const list = foot ? FOOT_ACTIONS : real ? AIR_ACTIONS.map(([a, n]): [Action, string] => [a, a === 'rollLeft' ? 'Rudder left' : a === 'rollRight' ? 'Rudder right' : n]) : AIR_ACTIONS;
       const slot = (a: Action, i: 0 | 1, w: number) => {
         const on = wait?.a === a && wait.slot === i, b = r[a]?.[i], main = i === 0, text = on ? (device() === 'mouse' ? 'Press a key' : 'Press now') : !b && !main ? '+' : codeName(b, device());
         const el = small(text, () => start(a, i), { width: w, fontSize: main && text.length < 19 ? 28 : text.length > 11 ? 20 : 24, background: on ? AMBER : b ? CREAM : INK, color: on || b ? INK : CREAM, overflow: 'hidden' });

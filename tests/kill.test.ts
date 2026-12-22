@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { JetId, Shot } from '@/contracts';
 import { bestView, poseAt } from '@/camera/replay';
 import { chaseUp, rollToward } from '@/camera';
-import { pickShot } from '@/camera/missile';
+import { flightOf, flightShots, middleOf, pickShot } from '@/camera/missile';
 import { createFlashLimit } from '@/fx/flash';
 import { createMoment, FROZEN, KILL, worldSpeed, type Cue } from '@/fx/moment';
 import { pickEnding } from '@/fx/kill';
@@ -59,7 +59,15 @@ describe('cameras', () => {
     expect(pickShot([s('a', 'p1', 'heat', 'x'), s('b', 'p1', 'laser'), s('c', 'p2', 'heat', 'y'), s('d', 'p1', 'gun', 'x')], 'p1')?.id).toBe('a');
     expect(pickShot([s('a', 'p1', 'heat', 'x'), s('b', 'p1', 'radar', 'x')], 'p1')?.id).toBe('b');
     expect(pickShot([s('b', 'p1', 'laser')], 'p1')?.id).toBe('b');
+    expect(pickShot([s('a', 'p1', 'heat', 'x'), s('r', 'p1', 'rocket')], 'p1')?.id).toBe('a');
+    expect(pickShot([s('r', 'p1', 'rocket')], 'p1')).toBeNull();
     expect(pickShot([], 'p1')).toBeNull();
+  });
+  it('watches a swarm as one group', () => {
+    const s = (n: number, x: number): Shot => ({ id: `q.${n}`, by: 'p1', weapon: 'swarm', target: 'e', pos: new Vector3(x, 0, 0), vel: new Vector3(0, 0, -340) });
+    const all = [s(1, -6), s(2, 0), s(3, 6), { ...s(1, 50), id: 'z.1' }], mine = flightShots(all, flightOf('q.3', 'swarm')), p = new Vector3(), v = new Vector3();
+    expect(mine).toHaveLength(3); expect(middleOf(mine, p, v)).toBe(6); expect(p.x).toBe(0); expect(v.z).toBe(-340);
+    expect(flightOf('p1.7', 'heat')).toBe('p1.7');
   });
   it('replays the tape and picks a clear view', () => {
     const pose = (t: number, x: number) => ({ t, pos: new Vector3(x, 0, 0), quat: new Quaternion() }), p = new Vector3(), q = new Quaternion();
