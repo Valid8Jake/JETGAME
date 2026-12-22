@@ -15,6 +15,8 @@ export function createHud(stage: HTMLElement): Hud {
   const plate = (s: Record<string, string | number>, ...k: Node[]) => at({ bottom: 28, display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 18px', background: PLATE, ...s }, ...k);
   const p1 = plate({ left: 32 }, h('div', { display: 'flex', alignItems: 'baseline', gap: 8 }, kt, mono('KT', 24)), mono('BOOST', 24), boost);
   const p2 = plate({ right: 32, alignItems: 'flex-end' }, h('div', { display: 'flex', alignItems: 'flex-end', gap: 16 }, weapon, pips), mono('HULL', 24), hull, alt);
+  // The touch controls hide these and show their own.
+  p1.dataset.plate = p2.dataset.plate = '';
   root.append(marks, big, sub, alert, left, parts, meter, hint, p1, p2);
   stage.prepend(root);
   const set = (el: HTMLElement, t: string | undefined, colour: string) => { if (el.textContent !== (t ?? '')) el.textContent = t ?? ''; if (el.style.color !== colour) el.style.color = colour; };
@@ -42,7 +44,7 @@ export function createHud(stage: HTMLElement): Hud {
       const inside = rig.view === 'cockpit';
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
-      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, m.hint, CREAM);
+      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
       const pk = JSON.stringify(m.parts ?? []);
