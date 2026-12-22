@@ -433,6 +433,8 @@ export interface Session {
   start(setup: MatchSetup): void;
   onStart(f: (s: MatchSetup) => void): () => void;
   onChange(f: () => void): () => void;
+  /** Guest: the host started while the open screen has no onStart, such as Loadout or Settings. The engine flies along. */
+  onStray?(f: (s: MatchSetup) => void): void;
   /** [stage 1] Last thing in every 60 Hz tick of a match. Moves the remote jets. */
   tick?(dt: number): void;
   /** Bridge a running match: sends local jets and events, applies remote ones. */

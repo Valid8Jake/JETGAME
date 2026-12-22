@@ -127,6 +127,10 @@ describe('lobby', () => {
   });
   it('explains a wrong code', async () => { const b = createSession(net().make, 'b'); await expect(b.join('ZZZZ')).rejects.toThrow('No game'); expect(b.state).toBe('idle'); });
   it('calls an unnamed player by their seat', () => { expect([nameFor('Player 1', 'p2'), nameFor('', 'p1'), nameFor(' Kite ', 'p2')]).toEqual(['Player 2', 'Player 1', 'Kite']); });
+  it('brings a guest along whose screen does not listen for a start', async () => {
+    const { a, b } = await pair(); let got: MatchSetup | null = null; b.onStray!((s) => { got = s; }); a.onStart(() => {});
+    a.start(SETUP); await wait(300); expect(got!.me).toBe('p2');
+  });
   it('stays connected between matches', async () => {
     const { a, b, A, B } = await match(); await run(1, [A, B]); A.detach(); B.detach(); await wait(1000);
     expect([a.state, b.state]).toEqual(['connected', 'connected']);

@@ -58,15 +58,21 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
     restart() {
       if (!last) return;
       // The friend has gone home since: a bot flies their jet. Mine carries what is picked now, so a new loadout counts at once.
-      const me = last.me, solo = app.session.role === 'solo';
-      last.players = last.players.map((p) => (p.id === me ? { ...p, loadout: { ...profile.loadout, callsign: p.loadout.callsign } } : solo ? { ...p, bot: true } : p));
+      // So does the friend's: their machine sends every change.
+      const me = last.me, solo = app.session.role === 'solo', mate = app.session.mate;
+      last.players = last.players.map((p) => (p.id === me ? { ...p, loadout: { ...profile.loadout, callsign: p.loadout.callsign } } : solo ? { ...p, bot: true } : p.id === mate?.id ? { ...p, loadout: { ...mate.loadout, callsign: p.loadout.callsign } } : p));
       void app.play(last);
     },
     quit() { match?.dispose(); match = null; app.input.capture(false); },
-    save() { saveProfile(profile); app.renderer.apply(profile.settings); app.input.apply(profile.settings); },
+    save() {
+      saveProfile(profile);
+      if (app.session.state === 'connected' && !match) app.session.setReady(profile.loadout, false);
+      app.renderer.apply(profile.settings); app.input.apply(profile.settings);
+    },
     freeFlight: (map) => ({ mode: 'free', map: map as MapId, seed: 7, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: profile.loadout, bot: false }] }),
   };
   app.goggles = createGoggles(app);
+  app.session.onStray?.((setup) => void app.play(setup));
   const openPause = () => { trail.length = 0; app.go('pause'); };
 
   const fit = () => {

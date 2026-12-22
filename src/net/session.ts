@@ -56,6 +56,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
   let beat: ReturnType<typeof setInterval> | undefined, away: ReturnType<typeof setTimeout> | undefined;
   /** The match both machines are in, or about to be. */
   let match: { m: number; setup: MatchSetup; used: boolean } | null = null, count = 0, live = false;
+  let stray: ((s: MatchSetup) => void) | null = null;
   let undelivered: MatchSetup | null = null, inbox: BridgeMessage[] = [];
   let mine: { callsign: string; loadout: Loadout; ready: boolean } | null = null;
 
@@ -66,6 +67,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
 
   const deliver = (setup: MatchSetup) => {
     if (starts.size) for (const f of [...starts]) f(structuredClone(setup));
+    else if (stray && !bridge && s.role === 'guest') stray(structuredClone(setup));
     else {
       undelivered = setup;
       // Still flying the old match when the host starts another: the lobby screen picks it up.
@@ -246,6 +248,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
       if (undelivered) { const u = undelivered; undelivered = null; queueMicrotask(() => { if (starts.has(f)) f(structuredClone(u)); else undelivered = u; }); }
       return () => void starts.delete(f);
     },
+    onStray(f) { stray = f; },
     onChange(f) { changes.add(f); return () => void changes.delete(f); },
     tick(dt) { bridge?.tick(dt); },
     attach(g) {
