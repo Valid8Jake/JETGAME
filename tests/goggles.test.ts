@@ -28,9 +28,17 @@ describe('head look', () => {
   it('goes quiet after half a second and eases back in', () => {
     const h = new Head(flips()); const t = settle(h, { yaw: 0, pitch: 0, roll: 0 });
     h.feed({ yaw: 60, pitch: 0, roll: 0 }, t + 10);
-    h.tick(t + 10 + STALE); expect(h.pose.live).toBe(true); h.tick(t + 11 + STALE); expect(h.pose.live).toBe(false);
+    for (let q = 100; q <= STALE; q += 100) h.tick(t + 10 + q);
+    expect(h.pose.live).toBe(true); h.tick(t + 11 + STALE); expect(h.pose.live).toBe(false);
     h.feed({ yaw: 60, pitch: 0, roll: 0 }, t + 5000); expect(h.pose.live).toBe(true); expect(Math.abs(h.pose.yaw)).toBeLessThan(1 * DEG);
-    h.tick(t + 5400); expect(h.pose.yaw).toBeCloseTo(-60 * DEG);
+    for (let q = 100; q <= 400; q += 100) h.tick(t + 5000 + q);
+    expect(h.pose.yaw).toBeCloseTo(-60 * DEG);
+  });
+  it('holds the view when the page itself stalls', () => {
+    const h = new Head(flips()); const t = settle(h, { yaw: 0, pitch: 0, roll: 0 });
+    h.feed({ yaw: 60, pitch: 0, roll: 0 }, t + 10);
+    h.tick(t + 3000); expect(h.pose.live).toBe(true);
+    h.feed({ yaw: 60, pitch: 0, roll: 0 }, t + 3005); expect(h.pose.yaw).toBeCloseTo(-60 * DEG);
   });
   it('re-centres, flips and ignores rubbish', () => {
     const f = flips(), h = new Head(f); const t = settle(h, { yaw: 0, pitch: 0, roll: 0 });

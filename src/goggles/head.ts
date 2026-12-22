@@ -8,6 +8,8 @@ export interface HeadFlips { flipTurn: boolean; flipTilt: boolean }
 export const STALE = 500;
 /** Coming back takes this long, ms, so the view never jumps. */
 const RETURN = 300;
+/** A longer gap between ticks than this means the page itself stood still, not the goggles, ms. */
+const STALL = 250;
 const wrap = (d: number) => d - 360 * Math.round(d / 360);
 
 /** Turns raw goggles angles into the camera's: measured from the last re-centre, in radians, with the game's signs. */
@@ -17,17 +19,21 @@ export class Head {
   private last: HeadSample | null = null;
   private at = -Infinity;
   private since = -Infinity;
+  private ticked = Infinity;
   constructor(private flips: HeadFlips) {}
   /** The next sample becomes straight ahead. */
   recentre() { this.centre = null; }
   feed(s: HeadSample, now: number) {
     if (![s.yaw, s.pitch, s.roll].every(Number.isFinite)) return;
-    if (now - this.at > STALE) this.since = now;
-    this.at = now; this.last = s; this.centre ??= { ...s };
+    if (!this.pose.live) this.since = now;
+    this.at = this.ticked = now; this.last = s; this.centre ??= { ...s };
     this.tick(now);
   }
   /** Call often: notices when the goggles go quiet. */
   tick(now: number) {
+    // A slow level load must not swing the view to the front and back.
+    if (now - this.ticked > STALL) this.at += now - this.ticked;
+    this.ticked = now;
     const { pose, last, centre } = this;
     pose.live = !!last && !!centre && now - this.at <= STALE;
     if (!pose.live) return;
