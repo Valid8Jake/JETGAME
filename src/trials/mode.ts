@@ -44,6 +44,7 @@ class Trial implements Mode {
   private g!: Game; private view: Scenery; private run!: Run; private tape = new Recorder();
   private phase: 'lights' | 'race' | 'over' = 'lights';
   private left = FIRST_LIGHTS; private wait = FIRST_LIGHTS; private beeps = 0; private wasBoost = true;
+  /** Seconds the restart button has been down. Far below 0 until it is let go again. */
   private held = 0; private over = 0; private dead = 0;
   private note = { text: '', left: 0 };
   private ghost: GhostJet | null = null; private pace: GhostJet | null = null; private paceMedal: Medal = 'bronze';
@@ -89,7 +90,7 @@ class Trial implements Mode {
     const g = this.g, me = g.me;
     if (g.booms.length) g.resetWorld();
     this.run = new Run(this.c, g.world, this.from?.t ?? 0); this.tape = new Recorder();
-    this.phase = 'lights'; this.left = this.wait = lights; this.beeps = 0; this.wasBoost = true; this.held = 0; this.over = 0; this.dead = 0; this.delta = null; this.clean = 0; this.note.left = 0;
+    this.phase = 'lights'; this.left = this.wait = lights; this.beeps = 0; this.wasBoost = true; this.over = 0; this.dead = 0; this.delta = null; this.clean = 0; this.note.left = 0;
     this.g.rules.wind.set(0, 0, 0);
     this.rails(me);
     g.respawn(me.id, me.pos.clone(), me.quat.clone(), this.speed);
