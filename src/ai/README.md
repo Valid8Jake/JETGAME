@@ -34,6 +34,10 @@ It flies the course `tries` times with no picture, in a fresh world, with normal
 
 The tables at the top of `fight.ts` say how much a bot likes each weapon: `AIR` by distance, `HARD` for buildings, `SOFT` for vehicles and boats. The SAM killer is kept for radars and SAM sites. After a long-range shot at the ground (`STANDOFF`) the bot circles instead of flying over the target.
 
+## 1v1 rules
+
+The mode gives bots their orders (`tellBots()` in `src/modes/duel.ts`). Only joust is handled in the bot: how far off it dares to shoot, which grows with skill and changes every pass, and getting off the line once its shot is gone.
+
 ## Bot fights
 
 `src/modes/bots.ts`: five waves against you and Finch, or you and a mate. Tune it with `WAVES`, `JETS` and `CROWD` at the top. With a bot in the player's seat: easy against easy wins 3 of 3, normal against normal wins 1 of 3 and otherwise gets to the last wave, normal against ace loses in wave 4 or 5.

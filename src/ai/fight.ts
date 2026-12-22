@@ -5,6 +5,7 @@ import { clamp, forwardOf, Vector3 } from '@/core/math';
 import { hash2, noise2 } from '@/core/noise';
 import { DEG } from '@/core/units';
 import { SPECS } from '@/flight';
+import { duelState } from '@/modes/duel/state';
 import { clearLine, seedOf, type Eyes, type Track } from './senses';
 import type { SkillSpec } from './skill';
 import { avoid, holdSpeed, newDodge, steer, swing } from './steer';
@@ -118,6 +119,15 @@ export function createFighter(id: string, skill: SkillSpec) {
         go(g, me, d, dist < 350 ? spec.cruise * 0.5 : spec.cruise * 0.8, out, false);
         return;
       }
+      const duel = duelState(g), joust = duel?.rule === 'joust' ? duel : null;
+      if (joust && joust.spent.has(me.id) && !joust.passed && t.seen) {
+        // The one shot is gone: get off their line, a different way each pass, and keep the speed up.
+        state = 'extend';
+        const way = hash2(joust.round, 11, seed) * Math.PI * 2;
+        d.crossVectors(los, UP).normalize().multiplyScalar(Math.cos(way)).addScaledVector(UP, Math.sin(way) * 0.6).addScaledVector(los, 0.35);
+        go(g, me, d, spec.boost, out);
+        return;
+      }
       // Going round and round without a shot: leave, climb, and come back from somewhere else.
       circling = dist < 1300 && off > 35 * DEG ? circling + 1 / 60 : Math.max(0, circling - 1 / 20);
       if (circling > 9 + 5 * hash2(1, 1, seed)) { circling = 0; extendTo = now + 3; }
@@ -151,7 +161,9 @@ export function createFighter(id: string, skill: SkillSpec) {
       if (free && arm(g, me, (w) => AIR[w]?.(dist) ?? 0, out)) {
         const w = WEAPONS[me.loadout.stations[me.station]];
         // Close in the gun is better; at the edge of its range a missile runs out of puff.
-        if (w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 650 && off < 2.5 * DEG;
+        // Joust: whoever dares to shoot from further off usually wins, but nobody does it the same way every pass.
+        if (joust) { if (dist > 180 && dist < 450 + 500 * hash2(joust.round, 12, seed) + 1100 * (skill.nerve - 0.5)) launch(g, me, t.id, out); }
+        else if (w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 650 && off < 2.5 * DEG;
         else if (dist > 260 && dist < w.range * (closing > 0 ? 0.92 : 0.62)) launch(g, me, t.id, out);
       }
       const real = a.subVectors(t.pos, me.pos).normalize().dot(f), width = Math.atan(SPECS[t.jet.loadout.jet].halfSpan / dist);
