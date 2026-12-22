@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+import { bake, jobs, RECIPES, takesOf } from './bank';
+import { peak, SR, type Buf } from './dsp';
+import { ALIAS, metaOf, SOUNDS, step } from './ids';
+import { stuff } from './listen';
+import { moodOf } from './music/player';
+import { BATTLE, CALL, DRIVE, DRUMS, ROAD, TUNE } from './music/score';
+
+const chans = (id: string, k = 0) => { const t = bake(id, k); return (Array.isArray(t) ? t : [t]) as Buf[]; };
+describe('sound', () => {
+  it('has a recipe for every id, and every alias leads somewhere', () => {
+    for (const id of Object.keys(SOUNDS)) expect(RECIPES[id], id).toBeTypeOf('function');
+    for (const to of Object.values(ALIAS)) expect(metaOf(to), to).toBeDefined();
+  });
+  it('bakes every take clean: no gaps in the maths, no clipping, no silence, no click at either end', () => {
+    for (const [id, k] of jobs()) for (const c of chans(id, k)) {
+      let bad = 0; for (const v of c) if (!Number.isFinite(v)) bad++;
+      expect(bad, id).toBe(0);
+      if (id.startsWith('space.')) continue;
+      const p = peak(c);
+      expect(p, id).toBeLessThanOrEqual(1);
+      expect(p, id).toBeGreaterThan(0.1);
+      if (!metaOf(id)?.loop) { expect(Math.abs(c[0]), `${id} start`).toBeLessThan(0.02); expect(Math.abs(c[c.length - 1]), `${id} end`).toBeLessThan(0.02); }
+    }
+  }, 120000);
+  it('loops without a join', () => {
+    for (const id of Object.keys(SOUNDS).filter((x) => metaOf(x)!.loop)) for (const c of chans(id)) {
+      let most = 0; for (let i = 1; i < c.length; i++) most = Math.max(most, Math.abs(c[i] - c[i - 1]));
+      expect(Math.abs(c[0] - c[c.length - 1]), id).toBeLessThanOrEqual(most * 1.05);
+    }
+  }, 60000);
+  it('gives the same samples twice, and different ones for each take', () => {
+    expect(chans('kill.boom', 2)[0]).toEqual(chans('kill.boom', 2)[0]);
+    expect(takesOf('kill.boom')).toBeGreaterThanOrEqual(5);
+    expect(chans('kill.boom', 1)[0].slice(500, 600)).not.toEqual(chans('kill.boom', 2)[0].slice(500, 600));
+    expect(chans('kill.tick')[0].length).toBeLessThan(SR * 0.12);
+  });
+  it('writes whole bars', () => {
+    expect([ROAD.length, TUNE.length, BATTLE.length, CALL.length]).toEqual([16, 16, 16, 16]);
+    expect(DRIVE.length).toBe(16);
+    for (const d of Object.values(DRUMS)) for (const row of Object.values(d)) expect(row.length).toBe(16);
+    for (const bar of [...TUNE, ...CALL]) for (const [s, , l] of bar) expect(s + l).toBeLessThanOrEqual(16);
+    expect(step(5)).toBeCloseTo(2);
+  });
+  it('knows the strike stages and what things are made of', () => {
+    expect(['launch', 'coast', 'river', 'dam', 'break', 'weather', 'home'].map(moodOf)).toEqual(['cruise', 'cruise', 'cruise', 'hold', 'fight', 'fight', 'home']);
+    const block = (structure: string, color: string, size: [number, number, number]) => stuff({ structure, color, size, index: 0, pos: null as never, fell: false });
+    expect(block('dam', '#8f8f98', [12, 8, 9])).toBe('concrete');
+    expect(block('jetty-2', '#9a6b3f', [3, 0.4, 1])).toBe('wood');
+  });
+});
