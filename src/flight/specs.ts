@@ -3,7 +3,7 @@ import { ALL } from '@/core/unlock';
 type T = JetSpec['traits'];
 const j = (id: JetId, name: string, cruise: number, boost: number, turn: number, hull: number, rounds: number, bars: JetSpec['bars'], knownFor: string, halfSpan: number, length: number, o: { cobra?: true; stage1?: true; heli?: true; traits?: T } = {}): Omit<JetSpec, 'row'> =>
   ({ id, name, cruise, boost, turn, hull, rounds, bars, knownFor, halfSpan, length, cobra: !!o.cobra, stage1: !!o.stage1 || ALL, heli: !!o.heli, grip: o.heli ? 6 : 3.5, traits: o.traits });
-/** BUILD-SPEC section 5 table, in the hangar's order. All fourteen fly; a row without stage1 shows as locked. */
+/** BUILD-SPEC section 5 table, in the hangar's order. A row without stage1 shows as locked: the Black Hawk opens with the raid. */
 const LIST = [
   j('f22', 'F-22 Raptor', 210, 340, 88, 90, 4, [5, 5, 3, 4], 'Does everything well', 6.8, 18.9, { cobra: true, stage1: true }),
   j('f35', 'F-35 Lightning II', 195, 310, 78, 100, 4, [4, 4, 4, 5], 'Locks on 20% faster', 5.4, 15.7, { stage1: true, traits: { lockTime: 0.8 } }),
@@ -18,7 +18,7 @@ const LIST = [
   j('su35', 'Su-35 Flanker', 208, 335, 90, 95, 4, [5, 5, 4, 5], 'Best cobra', 7.6, 21.9, { cobra: true, stage1: true }),
   j('su57', 'Su-57 Felon', 212, 342, 88, 90, 4, [5, 5, 3, 5], 'SAMs see it at 70% range', 7, 20.1, { cobra: true, stage1: true, traits: { samRange: 0.7 } }),
   j('mig29', 'MiG-29 Fulcrum', 200, 325, 92, 80, 4, [4, 5, 3, 4], 'Turns hard, burns boost fast', 5.7, 17.3, { cobra: true, stage1: true, traits: { boostDrain: 1.3 } }),
-  j('uh60', 'UH-60 Black Hawk', 75, 110, 110, 140, 6, [1, 4, 6, 5], 'Hovers, lands anywhere flat', 8.2, 19.8, { heli: true, stage1: true }),
+  j('uh60', 'UH-60 Black Hawk', 75, 110, 110, 140, 6, [1, 4, 6, 5], 'Hovers, lands anywhere flat', 8.2, 19.8, { heli: true }),
 ];
 export const SPECS = Object.fromEntries(LIST.map((s, row) => [s.id, { ...s, row }])) as Record<JetId, JetSpec>;
 export const JET_ORDER = LIST.map((s) => s.id);

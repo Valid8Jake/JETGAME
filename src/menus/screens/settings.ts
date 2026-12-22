@@ -12,7 +12,7 @@ const ROWS: Record<string, Opt[]> = {
   Game: [
     pick('Difficulty', 'difficulty', ['Easy', 'Normal', 'Ace'], ['easy', 'normal', 'ace']), pick('Aim help', 'aimHelp', ['Off', 'Light', 'Strong'], [0, 1, 2]), pick('Missile cam', 'missileCam', ['Off', 'Corner', 'Full'], ['off', 'corner', 'full']),
     onOff('Kill slow motion', 'killSlow'), pick('Climb with', 'invertY', ['Pull back', 'Push forward'], [false, true]), onOff('Level wings for me', 'autoLevel'),
-    pick('Walk to the jet', 'walk', ['Always', 'First match', 'Skip'], ['always', 'first', 'skip']), onOff('Hints', 'hints'),
+    onOff('Hints', 'hints'),
   ],
   Sound: [
     vol('Everything', 'all', 'ui-pick'), vol('Kills and explosions', 'kills', 'explosion'), vol('Guns and missiles', 'guns', 'gun'), vol('Jet engines', 'engines', 'boost'),

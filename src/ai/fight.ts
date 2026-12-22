@@ -5,12 +5,23 @@ import { clamp, forwardOf, Vector3 } from '@/core/math';
 import { hash2, noise2 } from '@/core/noise';
 import { DEG } from '@/core/units';
 import { SPECS } from '@/flight';
+import { duelState } from '@/modes/duel/state';
 import { clearLine, seedOf, type Eyes, type Track } from './senses';
 import type { SkillSpec } from './skill';
 import { avoid, holdSpeed, newDodge, steer, swing } from './steer';
 
 export type State = 'patrol' | 'chase' | 'attack' | 'evade' | 'extend';
 const GUN_RANGE = 900, UP = new Vector3(0, 1, 0);
+
+/** How good each weapon is for this job, 0 = no use. */
+const AIR: Record<string, (dist: number) => number> = {
+  heat: (d) => (d < 1350 ? 2 : 1), radar: (d) => (d > 1150 ? 2 : 1), long: (d) => (d > 2300 ? 2.5 : d > 1200 ? 1.5 : 0.4),
+  // The swarm needs room to fan out, and is spent before it gets far.
+  swarm: (d) => (d > 300 && d < 1050 ? 2.2 : 0.8), rocket: (d) => (d < 700 ? 0.7 : 0.1),
+};
+const HARD: Record<string, number> = { bunker: 3, cruise: 2.8, laser: 2, tank: 1.2, rocket: 1 }, SOFT: Record<string, number> = { tank: 3, radar: 1.8, rocket: 1.6, swarm: 1.5, cruise: 1.3, laser: 1, bunker: 0.5 };
+/** Fired from far off, so there is no reason to fly over the target behind them. */
+const STANDOFF = new Set(['tank', 'antirad', 'cruise']);
 
 export function createFighter(id: string, skill: SkillSpec) {
   const seed = seedOf(id), dodge = newDodge(), noticed = new Map<string, number>();
@@ -108,6 +119,15 @@ export function createFighter(id: string, skill: SkillSpec) {
         go(g, me, d, dist < 350 ? spec.cruise * 0.5 : spec.cruise * 0.8, out, false);
         return;
       }
+      const duel = duelState(g), joust = duel?.rule === 'joust' ? duel : null;
+      if (joust && joust.spent.has(me.id) && !joust.passed && t.seen) {
+        // The one shot is gone: get off their line, a different way each pass, and keep the speed up.
+        state = 'extend';
+        const way = hash2(joust.round, 11, seed) * Math.PI * 2;
+        d.crossVectors(los, UP).normalize().multiplyScalar(Math.cos(way)).addScaledVector(UP, Math.sin(way) * 0.6).addScaledVector(los, 0.35);
+        go(g, me, d, spec.boost, out);
+        return;
+      }
       // Going round and round without a shot: leave, climb, and come back from somewhere else.
       circling = dist < 1300 && off > 35 * DEG ? circling + 1 / 60 : Math.max(0, circling - 1 / 20);
       if (circling > 9 + 5 * hash2(1, 1, seed)) { circling = 0; extendTo = now + 3; }
@@ -138,10 +158,13 @@ export function createFighter(id: string, skill: SkillSpec) {
       if (!t.seen || t.jet.safe > 0) return;
 
       const free = g.rule !== 'guns';
-      if (free && arm(g, me, (w) => (WEAPONS[w as 'heat'].targets === 'ground' || !WEAPONS[w as 'heat'].lock ? 0 : w === 'heat' ? (dist < 1350 ? 2 : 1) : dist > 1150 ? 2 : 1), out)) {
+      if (free && arm(g, me, (w) => AIR[w]?.(dist) ?? 0, out)) {
         const w = WEAPONS[me.loadout.stations[me.station]];
         // Close in the gun is better; at the edge of its range a missile runs out of puff.
-        if (dist > 260 && dist < w.range * (closing > 0 ? 0.92 : 0.62)) launch(g, me, t.id, out);
+        // Joust: whoever dares to shoot from further off usually wins, but nobody does it the same way every pass.
+        if (joust) { if (dist > 180 && dist < 450 + 500 * hash2(joust.round, 12, seed) + 1100 * (skill.nerve - 0.5)) launch(g, me, t.id, out); }
+        else if (w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 650 && off < 2.5 * DEG;
+        else if (dist > 260 && dist < w.range * (closing > 0 ? 0.92 : 0.62)) launch(g, me, t.id, out);
       }
       const real = a.subVectors(t.pos, me.pos).normalize().dot(f), width = Math.atan(SPECS[t.jet.loadout.jet].halfSpan / dist);
       out.gun = clear && dist < GUN_RANGE * 0.94 && Math.acos(clamp(real, -1, 1)) < 2.2 * DEG + width + skill.wobble * 0.6;
@@ -153,7 +176,7 @@ export function createFighter(id: string, skill: SkillSpec) {
       los.subVectors(t.pos, me.pos);
       const flat = Math.hypot(los.x, los.z), dist = Math.max(1, los.length());
       const heading = Math.atan2(me.vel.x, -me.vel.z), bearing = Math.atan2(los.x, -los.z), miss = Math.atan2(Math.sin(bearing - heading), Math.cos(bearing - heading));
-      const bombs = arm(g, me, (w) => (w === 'bunker' ? (t.structure || t.kind === 'bunker' ? 3 : 0.5) : w === 'laser' ? (t.structure || t.kind === 'bunker' ? 2 : 1) : w === 'radar' && !t.structure ? 1.8 : 0), out);
+      const armed = arm(g, me, (w) => (w === 'antirad' ? (t.kind === 'sam' || t.kind === 'radar' ? 4 : 0) : ((t.structure || t.kind === 'bunker' ? HARD : SOFT)[w] ?? 0)), out);
       const w = WEAPONS[me.loadout.stations[me.station]];
       state = 'attack';
       const falling = [...g.shots.values()].some((s) => s.by === me.id && WEAPONS[s.weapon as 'laser']?.drop);
@@ -164,8 +187,9 @@ export function createFighter(id: string, skill: SkillSpec) {
         go(g, me, d, cruise, out, false, 2);
         return;
       }
+      if ([...g.shots.values()].some((s) => s.by === me.id && s.target === t.id && STANDOFF.has(s.weapon))) return self.circle(g, me, t.pos, 2400, t.pos.y + high, out);
       if (flat < 900 && Math.abs(miss) > 0.6) { extendTo = g.time + 6; return void self.strike(g, me, t, out); }
-      if (bombs && w.drop) {
+      if (armed && w.drop) {
         // Level run. A bomb falls at 20 m/s², so work out how far it carries.
         d.set(los.x, 0, los.z).normalize(); d.y = clamp((t.pos.y + high - me.pos.y) / 350, -0.45, 0.45);
         const wide = Math.abs(miss) > 0.5;
@@ -182,7 +206,8 @@ export function createFighter(id: string, skill: SkillSpec) {
       wander(g, d);
       const clear = go(g, me, d, cruise * 0.85, out, false, 1.9);
       if (dist < 420 || (!clear && dist < 900)) extendTo = g.time + 5;
-      if (bombs) launch(g, me, t.id, out);
+      if (armed && w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 1150 && Math.acos(clamp(los.dot(f) / dist, -1, 1)) < 2 * DEG + Math.atan(t.radius / dist);
+      else if (armed) launch(g, me, t.id, out);
       out.gun = clear && dist < GUN_RANGE && Math.acos(clamp(los.dot(f) / dist, -1, 1)) < 2.5 * DEG + Math.atan(t.radius / dist);
     },
     /** Hold the laser on a ground target and circle it. */

@@ -1,13 +1,14 @@
-import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, SphereGeometry, Sphere } from 'three';
-import type { Game, Target } from '@/contracts';
+import { BoxGeometry, BufferAttribute, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DynamicDrawUsage, Group, InstancedMesh, Matrix4, Mesh, Quaternion, Sphere } from 'three';
+import type { Game, Target, WeaponId } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { clamp, upOf, Vector3 } from '@/core/math';
+import { weaponGeometry, weaponLength } from '@/jets';
 import { makeToon } from '@/render/toon';
 import { TICK } from './aim';
 import type { Guns } from './guns';
 import type { Laser } from './laser';
 import { kindOf, type Missile, type Missiles } from './missiles';
-import { isGun } from './rules';
+import { combatRules, isGun } from './rules';
 
 type Part = [BufferGeometry, string];
 /** Glue painted parts into one shape. */
@@ -26,20 +27,22 @@ function weld(parts: Part[]): BufferGeometry {
   return out;
 }
 const tube = (r: number, len: number, z: number) => new CylinderGeometry(r, r, len, 10).rotateX(Math.PI / 2).translate(0, 0, z);
-/** Weapon in flight, nose to -Z, coloured like the weapons bay picture. */
-function weaponShape(id: string): BufferGeometry {
+/** The big one a SAM site fires, and the little ones that come out of the two pods. The rest hang on jets, so src/jets has their shapes. */
+function shapeOf(id: string): { geo: BufferGeometry; own: boolean } {
   const S: Record<string, [r: number, len: number, body: string, nose: string, band: string, fin: string, front: number, back: number]> = {
-    heat: [0.13, 3, '#f5e6d2', '#3a3a4c', '#f79a2b', '#d9c8c4', 0.3, 0.45], radar: [0.17, 3.7, '#f4f3cf', '#e9ecbf', '#e8452a', '#d9c8c4', 0.45, 0.5],
-    laser: [0.24, 3.6, '#6b7a3a', '#343441', '#f6c431', '#6b7a3a', 0.35, 0.6], bunker: [0.32, 5, '#55565e', '#343441', '#e8452a', '#55565e', 0.4, 0.6], sam: [0.26, 5, '#d8d2c8', '#8d3b3b', '#3a3a4c', '#8d8794', 0.5, 0.75],
+    sam: [0.26, 5, '#d8d2c8', '#8d3b3b', '#3a3a4c', '#8d8794', 0.5, 0.75], swarm: [0.1, 1.5, '#4c7a34', '#e8502e', '#2f3246', '#d9c8c4', 0.12, 0.24], rocket: [0.09, 1.5, '#dccfcd', '#f0a040', '#2f3246', '#8d8794', 0, 0.2],
   };
-  const [r, len, body, nose, band, fin, front, back] = S[id] ?? S.radar, h = len / 2, parts: Part[] = [
+  if (!S[id]) return { geo: weaponGeometry(id as WeaponId), own: false };
+  const [r, len, body, nose, band, fin, front, back] = S[id], h = len / 2, parts: Part[] = [
     [tube(r, len, 0), body], [new ConeGeometry(r, r * 4.5, 10).rotateX(-Math.PI / 2).translate(0, 0, -h - r * 2.25), nose],
-    [tube(r * 1.06, 0.12, -h + 0.3), band], [tube(r * 1.06, 0.12, -h + 0.55), band], [tube(r * 0.75, 0.2, h + 0.1), '#241f36'],
+    [tube(r * 1.06, 0.12, -h + 0.3), band], [tube(r * 0.75, 0.2, h + 0.1), '#241f36'],
   ];
-  for (const [z, w] of [[-h + 0.9, front], [h - 0.35, back]]) for (let k = 0; k < 2; k++) parts.push([new BoxGeometry((r + w) * 2, 0.05, 0.6).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, z), fin]);
-  if (id === 'laser' || id === 'bunker') parts.push([new SphereGeometry(r * 0.55, 8, 6).translate(0, 0, -h - r * 4.5), '#7cc6ee']);
-  return weld(parts);
+  for (const [z, w] of [[-h + len * 0.18, front], [h - 0.35, back]]) if (w) for (let k = 0; k < 2; k++) parts.push([new BoxGeometry((r + w) * 2, 0.05, Math.min(0.6, len * 0.25)).rotateZ(Math.PI / 4 + (k * Math.PI) / 2).translate(0, 0, z), fin]);
+  return { geo: weld(parts), own: true };
 }
+/** Smoke behind each: metres between puffs, size, growth, seconds, colour. Small ones stay small, so nineteen rockets do not hide the target. */
+const SMOKE: Record<string, [number, number, number, number, string]> = { sam: [9, 0.8, 1, 1.8, '#a893ae'], rocket: [20, 0.4, 0.8, 0.5, '#c4aeca'], swarm: [12, 0.45, 0.7, 1, '#c4aeca'], cruise: [16, 0.4, 0.5, 0.6, '#a893ae'], long: [11, 1, 1.1, 2.1, '#d0bcd2'] };
+const TRAIL: [number, number, number, number, string] = [9, 0.8, 1, 1.8, '#c4aeca'];
 /** Plain vehicles for ground targets that no map has built out of blocks. `turn` faces what it is watching. */
 function vehicle(t: Target): { base: BufferGeometry; turn: BufferGeometry | null; spin: boolean; at: number } {
   const box = (x: number, y: number, z: number, w: number, h: number, l: number, c: string): Part => [new BoxGeometry(w, h, l).translate(x, y, z), c];
@@ -54,13 +57,13 @@ function vehicle(t: Target): { base: BufferGeometry; turn: BufferGeometry | null
 }
 
 interface Flare { pos: Vector3; vel: Vector3; age: number; drop: number }
-const CAP = 24, TRACERS = 400;
+const CAP = 64, TRACERS = 400;
 /** Everything combat draws. Reads the simulation, never changes it. */
 export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser) {
-  const root = new Group(), skin = makeToon({ id: 45, vertexColors: true, rim: 0.5 }), tan = makeToon({ color: '#ffd24a', glow: 1, shadow: false }), red = makeToon({ color: '#ff4030', glow: 1, shadow: false }), hot = makeToon({ color: '#ffb23e', glow: 1, shadow: false });
+  const root = new Group(), skin = makeToon({ id: 45, vertexColors: true, rim: 0.5, doubleSide: true }), tan = makeToon({ color: '#ffd24a', glow: 1, shadow: false }), red = makeToon({ color: '#ff4030', glow: 1, shadow: false }), hot = makeToon({ color: '#ffb23e', glow: 1, shadow: false });
   const box = new BoxGeometry(1, 1, 1), cone = new ConeGeometry(1, 1, 8, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
   const inst = (geo: BufferGeometry, mat: typeof skin, cap: number) => { const m = new InstancedMesh(geo, mat, cap); m.count = 0; m.frustumCulled = false; m.boundingSphere = new Sphere(new Vector3(), 1e9); m.instanceMatrix.setUsage(DynamicDrawUsage); root.add(m); return m; };
-  const bodies = new Map<string, InstancedMesh>(), tracers = inst(box, tan, TRACERS), beams = inst(box, red, 8), flames = inst(cone, hot, 64);
+  const own = new Set<BufferGeometry>(), bodies = new Map<string, InstancedMesh>(), tracers = inst(box, tan, TRACERS), beams = inst(box, red, 8), flames = inst(cone, hot, 128);
   const smokeAt = new WeakMap<Missile, Vector3>(), flares: Flare[] = [], soot = new Map<string, number>(), models = new Map<string, { root: Group; turn: Mesh | null; spin: boolean; parts: BufferGeometry[] }>();
   g.world.scene.add(root);
   const m4 = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), a = new Vector3(), b = new Vector3(), Z = new Vector3(0, 0, -1), eye = new Vector3();
@@ -77,7 +80,7 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
   const done = (mesh: InstancedMesh, count: number) => { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; };
   const sites = (dt: number) => {
     for (const t of g.targets.values()) {
-      if (t.structure || t.hull <= 0 || models.has(t.id)) continue;
+      if (t.structure || t.hull <= 0 || models.has(t.id) || combatRules(g).drawn?.(t)) continue;
       const v = vehicle(t), r = new Group(), turn = v.turn && new Mesh(v.turn, skin);
       r.add(new Mesh(v.base, skin)); if (turn) { turn.position.set(0, v.at, 1.2); r.add(turn); }
       root.add(r); models.set(t.id, { root: r, turn, spin: v.spin, parts: v.turn ? [v.base, v.turn] : [v.base] });
@@ -102,7 +105,7 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
       let fl = 0;
       for (const m of missiles.list) {
         let mesh = bodies.get(m.weapon);
-        if (!mesh) bodies.set(m.weapon, (mesh = inst(weaponShape(m.weapon), skin, CAP)));
+        if (!mesh) { const shape = shapeOf(m.weapon); if (shape.own) own.add(shape.geo); bodies.set(m.weapon, (mesh = inst(shape.geo, skin, CAP))); }
         const i = count.get(m.weapon) ?? 0;
         if (i >= CAP) continue;
         count.set(m.weapon, i + 1);
@@ -111,11 +114,12 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
         const from = smokeAt.get(m) ?? p.clone();
         smokeAt.set(m, from);
         if (kindOf(m.weapon).drop) continue;
-        if (fl < 64) flames.setMatrixAt(fl++, m4.compose(a.copy(p).addScaledVector(m.dir, -2.3), q, s.set(0.3, 0.3, 2.2 + hash2(++n, 1, 2) * 1.6)));
+        const small = m.weapon === 'rocket' || m.weapon === 'swarm', tail = small ? 1 : m.weapon === 'sam' ? 3.2 : weaponLength(m.weapon as WeaponId) * 0.62, w = small ? 0.16 : 0.28;
+        if (fl < 128) flames.setMatrixAt(fl++, m4.compose(a.copy(p).addScaledVector(m.dir, -tail), q, s.set(w, w, (m.weapon === 'cruise' ? 1 : small ? 1.4 : 2.2) * (1 + hash2(++n, 1, 2) * 0.7))));
         // A string of round puffs, evenly spaced however fast it goes.
-        const gap = 9;
+        const [gap, size, grow, life, colour] = SMOKE[m.weapon] ?? TRAIL;
         b.copy(m.dir).multiplyScalar(-3).add(p);
-        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); if (from.distanceTo(eye) > 34) g.fx.puff({ pos: from, size: 0.8, grow: 1, life: 1.8, colour: m.weapon === 'sam' ? '#a893ae' : '#c4aeca', lit: true }); }
+        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); if (from.distanceTo(eye) > 34) g.fx.puff({ pos: from, size, grow, life, colour, lit: true }); }
       }
       for (const [w, mesh] of bodies) done(mesh, count.get(w) ?? 0);
       done(flames, fl);
@@ -152,7 +156,8 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
     },
     dispose() {
       off(); root.removeFromParent();
-      for (const mesh of bodies.values()) { mesh.geometry.dispose(); mesh.dispose(); }
+      for (const mesh of bodies.values()) mesh.dispose();
+      for (const x of own) x.dispose();
       for (const v of models.values()) v.parts.forEach((x) => x.dispose());
       for (const mesh of [tracers, beams, flames]) mesh.dispose();
       for (const x of [box, cone, skin, tan, red, hot]) x.dispose();

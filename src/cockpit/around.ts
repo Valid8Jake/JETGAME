@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, Quaternion, Vector3 } from 'three';
-import { Pile } from './build';
+import { P, Pile, PX } from './build';
 import type { Family } from './families';
 import { BLACK, DARK, GLOVE, LAMP, RED, SLEEVE, WHITE, mix, type Part } from './model';
 
@@ -36,41 +36,44 @@ export function buildAround(f: Family): Part[] {
   for (const s of [-1, 1]) {
     body.limb(V(s * 0.1, -0.84, 0.06), V(s * 0.17, -0.68, -0.44), 0.078, suit).limb(V(s * 0.17, -0.69, -0.46), V(s * 0.18, -1.0, -0.8), 0.058, mix(suit, BLACK, 0.15));
     body.box(V(s * 0.2, -0.7, -0.22), [0.05, 0.03, 0.13], mix(suit, WHITE, 0.15), tilt('x', 0.3));
-    body.limb(V(s * 0.19, -0.44, 0.2), V(s * 0.43, -0.6, -0.02), 0.058, suit).limb(V(s * 0.43, -0.6, -0.02), V(s * 0.63, -0.36, -0.36), 0.056, suit);
+    body.limb(V(s * 0.19, -0.44, 0.2), V(s * 0.45, -0.76, 0.0), 0.058, suit).limb(V(s * 0.45, -0.76, 0.0), V(s * 0.63, -0.77, -0.36), 0.056, suit);
     boots.box(V(s * 0.18, -1.1, -0.86), [0.1, 0.09, 0.24], BLACK).box(V(s * 0.18, -1.08, -0.95), [0.17, 0.17, 0.03], f.rail, tilt('x', -0.35));
     // Harness: over each shoulder to the buckle, and across the lap.
     straps.limb(V(s * 0.1, -0.36, 0.27), V(s * 0.1, -0.5, 0.055), 0.016, web).limb(V(s * 0.1, -0.5, 0.055), V(s * 0.03, -0.76, 0.02), 0.016, web).limb(V(s * 0.21, -0.88, 0.1), V(s * 0.03, -0.78, 0.0), 0.016, web);
   }
   straps.box(V(0, -0.77, 0.0), [0.075, 0.075, 0.03], WHITE).box(V(0, -0.77, -0.02), [0.035, 0.035, 0.02], RED);
-  boots.tube(new CatmullRomCurve3([V(-0.08, -0.46, 0.05), V(-0.17, -0.5, -0.1), V(-0.3, -0.68, -0.08), V(-0.5, -0.72, 0.05), V(-0.72, -0.44, 0.1)]), 0.02, 24, '#4a5a4a');
+  boots.tube(new CatmullRomCurve3([V(-0.08, -0.46, 0.05), V(-0.17, -0.5, -0.1), V(-0.3, -0.68, -0.08), V(-0.5, -0.72, 0.05), V(-0.72, -0.68, 0.1)]), 0.02, 24, '#4a5a4a');
   boots.box(V(0.2, -0.61, -0.36), [0.12, 0.012, 0.16], '#e9e0c8', tilt('x', 0.28));
   for (let i = 0; i < 4; i++) boots.box(V(0.2, -0.608 + (i - 1.5) * 0.008, -0.36 + (i - 1.5) * 0.03), [0.08, 0.012, 0.006], GLOVE, tilt('x', 0.28));
   part(body, 222); part(straps, 223); part(boots, 224);
 
   // The sides beside and behind your shoulders.
-  const sides = new Pile(), bits = new Pile(), arch = new Pile();
+  const sides = new Pile(), shelf = new Pile(), bits = new Pile(), arch = new Pile();
   for (const s of [-1, 1]) {
-    sides.box(V(s * 0.9, -0.43, 0.18), [0.06, 0.2, 0.62], frame).box(V(s * 0.84, -0.48, 0.36), [0.16, 0.1, 0.24], shade).box(V(s * 0.82, -0.47, -0.02), [0.13, 0.08, 0.2], f.wall);
-    for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) bits.box(V(s * 0.866, -0.37 - r * 0.05, -0.06 + i * 0.075), [0.012, 0.022, 0.03], (r * 3 + i) % 7 === 0 ? LAMP : (r + i * 2) % 9 === 0 ? RED : WHITE);
-    for (let i = 0; i < 4; i++) bits.rod(V(s * 0.8 + s * i * 0.03, -0.41, 0.3 + (i % 2) * 0.09), V(s * 0.8 + s * i * 0.03, -0.37, 0.31 + (i % 2) * 0.09), 0.009, 0.012, i === 1 ? '#8df5bd' : WHITE, 6);
+    sides.box(V(s * 0.9, -0.6, 0.18), [0.06, 0.2, 0.62], frame).box(V(s * 0.84, -0.68, 0.36), [0.16, 0.1, 0.24], shade).box(V(s * 0.82, -0.7, -0.02), [0.13, 0.08, 0.2], f.wall);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) bits.box(V(s * 0.866, -0.54 - r * 0.05, -0.06 + i * 0.075), [0.012, 0.022, 0.03], (r * 3 + i) % 7 === 0 ? LAMP : (r + i * 2) % 9 === 0 ? RED : WHITE);
+    for (let i = 0; i < 4; i++) bits.rod(V(s * 0.8 + s * i * 0.03, -0.6, 0.3 + (i % 2) * 0.09), V(s * 0.8 + s * i * 0.03, -0.56, 0.31 + (i % 2) * 0.09), 0.009, 0.012, i === 1 ? '#8df5bd' : WHITE, 6);
     // Canopy hooks along the sill and a grab handle on the arch.
-    for (const z of [0.0, 0.26, 0.52]) sides.box(V(s * 0.93, -0.21 - z * 0.17, z), [0.05, 0.05, 0.07], f.trim);
-    arch.limb(V(s * 0.78, 0.0, 0.66), V(s * 0.7, 0.19, 0.66), 0.013, LAMP);
+    for (const z of [0.0, 0.26, 0.52]) sides.box(V(s * 0.93, -0.44, z), [0.05, 0.05, 0.07], f.trim);
+    arch.limb(V(s * 0.9, -0.36, 0.7), V(s * 0.84, -0.12, 0.7), 0.01, LAMP);
     // Cables and pipes down the back wall.
-    for (let i = 0; i < 3; i++) sides.rod(V(s * (0.42 + i * 0.09), -1.15, 0.55), V(s * (0.42 + i * 0.09), -0.36, 0.55), 0.016, 0.016, [f.trim, '#c98a4a', BLACK][i], 8);
-    sides.box(V(s * 0.72, -0.62, 0.53), [0.2, 0.3, 0.07], frame);
+    for (let i = 0; i < 3; i++) sides.rod(V(s * (0.42 + i * 0.09), -1.15, 0.55), V(s * (0.42 + i * 0.09), -0.5, 0.55), 0.016, 0.016, [f.trim, '#c98a4a', BLACK][i], 8);
+    sides.box(V(s * 0.72, -0.7, 0.53), [0.2, 0.3, 0.07], frame);
   }
-  sides.box(V(0, -0.82, 0.66), [1.86, 0.96, 0.1], shade);
+  sides.box(V(0, -0.94, 0.66), [1.86, 0.96, 0.1], shade);
   // Shelf behind the seat with its electronics, under the back of the canopy.
-  sides.box(V(0, -0.47, 1.02), [1.25, 0.14, 0.7], shade).box(V(0, -0.5, 1.5), [0.95, 0.2, 0.5], f.panel, tilt('x', 0.1));
+  sides.box(V(0, -0.57, 1.02), [1.25, 0.14, 0.7], shade).box(V(0, -0.6, 1.5), [0.95, 0.2, 0.5], f.panel, tilt('x', 0.1));
   for (const [x, z, w, h] of [[-0.42, 0.96, 0.3, 0.1], [0, 1.04, 0.42, 0.14], [0.42, 0.96, 0.3, 0.1]] as const) {
-    sides.box(V(x, -0.4 + h / 2, z), [w, h, 0.34], frame);
-    for (let i = 0; i < 4; i++) sides.box(V(x - w * 0.3 + i * w * 0.2, -0.4 + h * 0.55, z - 0.172), [w * 0.08, h * 0.6, 0.01], BLACK);
-    bits.box(V(x + w * 0.38, -0.4 + h * 0.75, z - 0.174), [0.022, 0.022, 0.01], x ? '#8df5bd' : LAMP);
+    sides.box(V(x, -0.5 + h / 2, z), [w, h, 0.34], frame);
+    for (let i = 0; i < 4; i++) sides.box(V(x - w * 0.3 + i * w * 0.2, -0.5 + h * 0.55, z - 0.172), [w * 0.08, h * 0.6, 0.01], BLACK);
+    bits.box(V(x + w * 0.38, -0.5 + h * 0.75, z - 0.174), [0.022, 0.022, 0.01], x ? '#8df5bd' : LAMP);
   }
-  const hoop = Array.from({ length: 19 }, (_, i) => { const a = (i / 18) * Math.PI; return V(0.92 * Math.cos(a), -0.32 + 0.84 * Math.sin(a), 0.74); });
-  arch.tube(new CatmullRomCurve3(hoop), 0.036, 40, (p, n) => (n.dot(V(p.x, p.y + 0.32, 0).normalize()) > 0 ? mix(f.trim, f.hood, 0.3) : mix(f.hood, BLACK, 0.3)));
-  arch.box(V(0, 0.52, 0.72), [0.2, 0.05, 0.05], BLACK);
-  part(sides, 225); part(bits, 225, { lit: 0.75 }); part(arch, 226);
+  const hoop = Array.from({ length: 19 }, (_, i) => { const a = (i / 18) * Math.PI; return V(0.92 * Math.cos(a), -0.45 + 0.98 * Math.sin(a), 0.74); });
+  arch.tube(new CatmullRomCurve3(hoop), 0.013, 40, (p, n) => (n.dot(V(p.x, p.y + 0.45, 0).normalize()) > 0 ? mix(f.trim, f.hood, 0.3) : mix(f.hood, BLACK, 0.3)));
+  // One slim bow in front, so there is something to judge your turning against without hiding the sky.
+  const D = 1.12, front = Array.from({ length: 27 }, (_, i) => { const a = Math.PI * (i / 26); return P(720 - 560 * Math.cos(a), 640 - 640 * Math.sin(a), D); });
+  arch.tube(new CatmullRomCurve3(front), 6 * PX * D, 60, mix(f.trim, f.hood, 0.5));
+  shelf.quad(V(-1.1, -1.2, -1.4), V(1.1, -1.2, -1.4), V(1.1, -1.2, 0.8), V(-1.1, -1.2, 0.8), DARK);
+  part(sides, 225); part(shelf, 201); part(bits, 225, { lit: 0.75 }); part(arch, 226);
   return parts;
 }

@@ -44,7 +44,7 @@ export function createGround(g: Game, missiles: Missiles, guns: Guns) {
         // Looking round is the slow part, so each site does it five times a second, in turn.
         if ((tick + i * 5) % 12 === 0) {
           const helpers = gun ? [] : [...g.targets.values()].filter((h) => h.kind === 'radar' && h.team === t.team && h.hull > 0);
-          const p = gun ? pick(t, () => AA.range, -99, []) : pick(t, (j) => r.samRange * (SPECS[j.loadout.jet].traits?.samRange ?? 1), r.samFloor, helpers);
+          const p = gun ? pick(t, (j) => (r.sight && !r.sight(t, j) ? 0 : AA.range), -99, []) : pick(t, (j) => r.samRange * (SPECS[j.loadout.jet].traits?.samRange ?? 1), r.samFloor, helpers);
           if (p) { if (p !== s.prey) s.seen = 0; s.prey = p; s.lost = 0; } else s.lost += 12 * TICK;
           if (s.lost > 0.4) { s.prey = null; s.seen = 0; }
         }

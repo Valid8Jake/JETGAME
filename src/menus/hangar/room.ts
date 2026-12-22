@@ -112,10 +112,3 @@ export function trolley(): Group {
   const g = new Group(); g.add(new Mesh(p.build(), makeToon({ vertexColors: true, id: 11 })));
   return g;
 }
-export function ladder(height: number): Group {
-  const p = new Parts(), y = '#ffb52e';
-  for (const x of [-0.27, 0.27]) p.bar(y, [x, 0, 0], [x, height, 0], 0.045);
-  for (let h = 0.35; h < height; h += 0.34) p.bar('#ffd873', [-0.27, h, 0], [0.27, h, 0], 0.03);
-  const g = new Group(); g.add(new Mesh(p.build(), makeToon({ vertexColors: true, id: 12 })));
-  return g;
-}

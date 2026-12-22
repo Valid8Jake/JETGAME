@@ -1,8 +1,10 @@
 import { Vector3 } from 'three';
-import type { Hud } from '@/contracts';
+import type { Game, Hud } from '@/contracts';
+import { combatRules } from '@/combat';
 import { WEAPONS } from '@/combat/weapons';
 import { fmtFt, toKt } from '@/core/units';
 import { AMBER, at, bar, brackets, CREAM, h, INK, MINT, mono, PLATE, SHADOW, title } from './kit';
+import { createSight, onStage } from './sight';
 /** The flying HUD, laid out from the design's Dogfight and Canyon screens. Screens draw nothing else over the flight. */
 export function createHud(stage: HTMLElement): Hud {
   const root = at({ inset: 0, pointerEvents: 'none', overflow: 'hidden' });
@@ -23,7 +25,9 @@ export function createHud(stage: HTMLElement): Hud {
   const panel = at({ inset: 0 }, big, sub, alert, corner, parts, meter, hint, p1, p2);
   panel.dataset.panel = vital.dataset.vital = hint.dataset.hint = '';
   corner.dataset.corner = 'left'; parts.dataset.corner = 'right';
-  root.append(marks, panel);
+  let game: Game | null = null;
+  const sight = createSight(() => game);
+  root.append(marks, sight.root, panel);
   stage.prepend(root);
   const set = (el: HTMLElement, t: string | undefined, colour: string) => { if (el.textContent !== (t ?? '')) el.textContent = t ?? ''; if (el.style.color !== colour) el.style.color = colour; };
   const v = new Vector3();
@@ -31,8 +35,9 @@ export function createHud(stage: HTMLElement): Hud {
   interface Mark { el: HTMLElement; label: HTMLElement; svg: SVGSVGElement; key: string }
   const pool: Mark[] = [];
   return {
-    update(_dt, g, m, rig) {
+    update(dt, g, m, rig) {
       const me = g.me;
+      game = g;
       root.style.display = rig.missile?.full ? 'none' : '';
       const busy = stage.dataset.moment ? 'none' : ''; big.style.display = sub.style.display = alert.style.display = busy;
       panel.style.zoom = String([0.85, 1, 1.15][g.settings.hudSize] / 1);
@@ -44,8 +49,11 @@ export function createHud(stage: HTMLElement): Hud {
       if (vital.textContent !== vt) vital.textContent = vt;
       stage.toggleAttribute('data-missile-on', !!rig.missile);
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
-      const key = `${w.id}:${me.station}:${me.ammo[me.station]}`;
-      if (key !== pipKey) {
+      // Some 1v1 rules take the missiles away, or the gun too.
+      const bare = !!g.rule && g.rule !== 'classic' && me.ammo.every((n) => !n);
+      const key = bare ? `bare:${combatRules(g).noGun.has(me.id)}` : `${w.id}:${me.station}:${me.ammo[me.station]}`;
+      if (bare) { if (key !== pipKey) { pipKey = key; weapon.textContent = combatRules(g).noGun.has(me.id) ? 'NO WEAPONS' : 'GUN ONLY'; pips.replaceChildren(); } }
+      else if (key !== pipKey) {
         const total = pipKey.startsWith(`${w.id}:${me.station}:`) ? Math.max(pips.childElementCount, full) : Math.max(4, full);
         pipKey = key; weapon.textContent = w.name.toUpperCase();
         pips.replaceChildren(...Array.from({ length: Math.min(8, total) }, (_, i) => h('div', { width: 12, height: 34, boxSizing: 'content-box', border: `2px solid ${CREAM}`, background: i < me.ammo[me.station] ? AMBER : 'transparent' })));
@@ -56,7 +64,7 @@ export function createHud(stage: HTMLElement): Hud {
       parts.style.top = rig.missile ? '432px' : '32px';
       stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
       p1.style.display = inside || m.hideFlight ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons || m.hideFlight ? 'none' : 'flex';
-      hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '36px'; hint.style.visibility = hint.textContent ? '' : 'hidden';
+      hint.style.top = inside ? '600px' : ''; hint.style.bottom = inside ? '' : '36px'; hint.style.visibility = hint.textContent ? '' : 'hidden';
       set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); alert.style.top = m.meter ? '204px' : '168px'; set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
@@ -64,6 +72,7 @@ export function createHud(stage: HTMLElement): Hud {
       if (pk !== partKey) { partKey = pk; parts.replaceChildren(...(m.parts ?? []).map((p) => h('div', { minWidth: 118, whiteSpace: 'nowrap', boxSizing: 'border-box', padding: '8px 12px', background: p.colour ?? INK, color: p.colour && p.colour !== INK ? INK : CREAM, border: `3px solid ${CREAM}` }, mono(p.name, 24), mono(p.value, 32, { marginTop: 2 })))); }
       const mk = m.meter ? `${m.meter.label}${m.meter.value.toFixed(2)}${m.meter.colour}` : '';
       if (mk !== meterKey) { meterKey = mk; meter.replaceChildren(...(m.meter ? [mono(m.meter.label, 24, { textAlign: 'center', marginBottom: 4, textShadow: SHADOW }), bar(m.meter.value, m.meter.colour)] : [])); }
+      sight.update(dt, m, rig, !!stage.dataset.moment);
       // Brackets and labels pinned to things in the world. Off-screen ones slide along the edge.
       const cam = rig.missile?.full ? rig.missile.camera : rig.camera;
       m.markers.forEach((k, i) => {
@@ -73,11 +82,8 @@ export function createHud(stage: HTMLElement): Hud {
         if (q.key !== sk) { const svg = brackets(size, k.colour); q.svg.replaceWith(svg); q.svg = svg; q.key = sk; q.label.style.color = k.colour; q.label.style.left = `${size / 2 + 14}px`; }
         if (q.label.textContent !== k.label) q.label.textContent = k.label;
         q.label.style.display = k.label ? '' : 'none';
-        v.copy(k.pos).applyMatrix4(cam.matrixWorldInverse);
-        const behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix);
-        // The picture fills the window, which may be wider or taller than the stage.
-        const box = document.querySelector('#view') ?? document.documentElement, scale = Math.min(box.clientWidth / 1440, box.clientHeight / 810), sx = box.clientWidth / scale / 1440, sy = box.clientHeight / scale / 810;
-        let x = v.x * sx, y = v.y * sy, edge = false;
+        const { behind } = onStage(k.pos, cam, v);
+        let x = v.x, y = v.y, edge = false;
         const rim = g.goggles?.on ? 0.84 : 1;
         if (behind || Math.abs(x) > 0.94 * rim || Math.abs(y) > 0.86 * rim) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / (0.92 * rim), Math.abs(y) / (0.82 * rim), 1e-6); if (behind || e > 1) { x /= e; y /= e; edge = true; } }
         // On touch the top row, the stick and the buttons cover the edges, so off-screen markers stop short of them.
@@ -88,6 +94,6 @@ export function createHud(stage: HTMLElement): Hud {
       });
       for (let i = m.markers.length; i < pool.length; i++) pool[i].el.style.display = 'none';
     },
-    dispose() { root.remove(); },
+    dispose() { sight.dispose(); root.remove(); },
   };
 }
