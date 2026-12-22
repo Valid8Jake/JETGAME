@@ -48,7 +48,7 @@ const def: MapDef = {
           c = mix(vec3(.86, .74, .47), c, smoothstep(1.2, 4., p.y + b * 2.));
           return c;`,
         water: { deep: '#22356e', mid: '#2f6f8c', glint: '#fff0cf' },
-        sky: ['#f7c78a', '#e2a493', '#b880a4', '#7d6596'], cloudLight: '#ffe9bd', cloudDark: '#8672a8', wisps: 0.62, bank: 0.62,
+        sky: ['#f7c78a', '#e2a493', '#b880a4', '#7d6596'], cloudLight: '#ffe9bd', cloudDark: '#8672a8', wisps: 0.62, bank: 0.62, puffs: 26,
         sunDir: [-0.62, 0.36, -0.6], sun: '#ffe3ae', sunSize: 0.105, sunPower: 1.12, shade: '#6c5c96', fog: '#d3a59c', fogNear: 1800, fogFar: 12500,
       },
       trees: [

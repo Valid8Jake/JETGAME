@@ -59,12 +59,6 @@ One rule: **the world changes only through `game.boom()`**.
 
 What a blast does: cuts a ball out of the ground, and what stood above drops in; fells trees in reach; breaks every block with `strength` at or below `power`; then any block with no unbroken path to an `anchor` block falls. So knocking out a bridge's legs drops the span.
 
-| Source | radius m | dig | power |
-|---|---|---|---|
-| Gun round on trees or blocks (every 6th) | 2.5 | 0 | 1 |
-| Heat seeker, radar missile | 9 | 0.6 | 2 |
-| Laser bomb | 16 | 1 | 3 |
-| Bunker buster | 20 | 2 | 5 |
-| Jet crash | 12 | 0.8 | 2 |
+Blast sizes for each weapon are in `src/combat/weapons.ts` (`boom`). Besides those: a gun round that hits a tree or block, every sixth one, is radius 2.5, dig 0, power 1; a jet crash is radius 12, dig 0.8, power 2; a wing clipping a tree is a `clip` of radius 5.
 
 Rules for builders: never change the world any other way; never use `Math.random()`, `Date` or frame time in anything a boom touches; never let falling pieces affect the simulation; ask `world.standing(id)` rather than counting blocks. Trial ghosts and bots must cope with broken ground, so trials start every run from a fresh world.

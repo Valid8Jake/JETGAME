@@ -30,11 +30,12 @@ export function createSky() {
         float wisp = smoothstep(1. - uCover.x * .62, 1.04 - uCover.x * .5, s * .62 + gate * .4);
         c = mix(c, uLight, wisp * .8);
         // Cloud bank on the horizon: bright tops, dark bellies.
-        float a = atan(d.x, d.z); vec2 q = vec2(a * 5., y * 17.);
-        float top = .05 + .17 * fbm(vec2(a * 2.6 + uTime * .001, 3.)) * uCover.y * 1.6;
-        float body = fbm(q + vec2(uTime * .004, 0.));
+        // Noise on a ring round the eye, so the bank has no seam.
+        vec2 ring = normalize(d.xz); 
+        float top = .05 + .17 * fbm(ring * 3.4 + uTime * .001 + 5.) * uCover.y * 1.6;
+        float body = fbm(ring * 7. + vec2(0., y * 26.) + uTime * .004);
         float in1 = step(y + (body - .5) * .06, top);
-        float lit = step(.5, fbm(q * vec2(1., 1.4) + vec2(0., .35)) + (y / top - .55) * .35);
+        float lit = step(.5, (fbm(ring * 6. + vec2(y * 9., y * 30.) + 2.) * .7 + vnoise(ring * 34. + vec2(0., y * 60.)) * .3) + (y / top - .55) * .35);
         c = mix(c, mix(uDark, uLight, lit), in1 * step(.01, uCover.y) * .96);
         c = mix(c, uFog, smoothstep(.035, .0, d.y) * .75);
         if (uNight > .5) { vec2 st = floor(d.xz / (y + .3) * 90.); c += step(.996, hash(st)) * smoothstep(.06, .3, y) * .7; }

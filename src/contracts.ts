@@ -215,6 +215,8 @@ export interface MapLook {
   cloudLight: string; cloudDark: string;
   /** Cover, 0..1: wisps overhead, bank on the horizon. */
   wisps: number; bank: number;
+  /** Big round clouds you can fly through, about how many in sight. Default 0. */
+  puffs?: number;
   sunDir: [number, number, number]; sun: string; sunSize: number; sunPower: number;
   /** Colour in full shade. Purple or blue, never black. */
   shade: string;

@@ -2,6 +2,7 @@ import { Camera, Scene, Vector3 } from 'three';
 import type { Boom, Broken, Hit, LevelSpec, MapDef, World } from '@/contracts';
 import { Registry } from '@/core/registry';
 import { lookQuat } from '@/core/math';
+import { createClouds } from './clouds';
 import { createStructures } from './structures';
 import { createTerrain } from './terrain';
 import { createTrees } from './trees';
@@ -40,7 +41,8 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
   const terrain = createTerrain(map, { ground, scorch, version: () => 0 });
   const trees = createTrees(map, ground, spec.seed);
   const blocks = createStructures([...map.structures, ...(spec.structures ?? [])], ground);
-  scene.add(terrain.root, trees.root, blocks.root);
+  const clouds = createClouds(map.look, spec.seed);
+  scene.add(terrain.root, trees.root, blocks.root, clouds.root);
   scene.matrixWorldAutoUpdate = true;
   const height = (x: number, z: number) => (w === null ? ground(x, z) : Math.max(w, ground(x, z)));
   const normal = (x: number, z: number, out: Vector3) => out.set(height(x - 2, z) - height(x + 2, z), 4, height(x, z - 2) - height(x, z + 2)).normalize();
@@ -93,9 +95,10 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
       if (first) for (let i = 0; i < 12 && left > 0; i++) left = terrain.update(cam, 4000);
       left += trees.update(cam, first ? 4000 : 2.5);
       world.busy = left; first = false;
+      clouds.update(dt, cam);
       blocks.update(dt, (q, s, c) => world.thud(q, s, c));
     },
-    dispose() { terrain.dispose(); trees.dispose(); blocks.dispose(); scene.clear(); },
+    dispose() { terrain.dispose(); trees.dispose(); blocks.dispose(); clouds.dispose(); scene.clear(); },
   };
   return world;
 }

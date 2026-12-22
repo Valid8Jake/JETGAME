@@ -24,8 +24,8 @@ export function createCameraRig(_hub: InputHub): CameraRig {
         if (head?.live) camera.quaternion.multiply(q.setFromAxisAngle(new Vector3(0, 1, 0), head.yaw)).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), head.pitch));
       } else {
         up.lerp(want.set(0, 1, 0).lerp(u, 0.45), snap ? 1 : 1 - Math.exp(-3.5 * dt)).normalize();
-        const dist = lerp(19, 24, smoothstep(150, 340, me.speed));
-        want.copy(me.viewPos).addScaledVector(f, -dist * back).addScaledVector(up, 6.2);
+        const dist = lerp(27, 34, smoothstep(150, 340, me.speed));
+        want.copy(me.viewPos).addScaledVector(f, -dist * back).addScaledVector(up, 8.5);
         want.y = Math.max(want.y, g.world.height(want.x, want.z) + 2);
         if (snap) camera.position.copy(want);
         else {
@@ -34,7 +34,7 @@ export function createCameraRig(_hub: InputHub): CameraRig {
           camera.position.lerp(want, 1 - Math.exp(-7 * dt));
           camera.position.y = Math.max(camera.position.y, g.world.height(camera.position.x, camera.position.z) + 2);
         }
-        look.copy(me.viewPos).addScaledVector(f, 60 * back).addScaledVector(up, 3);
+        look.copy(me.viewPos).addScaledVector(f, 60 * back).addScaledVector(up, 6);
         const target = view.lookTarget && me.lock.targetId ? (g.jets.get(me.lock.targetId)?.viewPos ?? g.targets.get(me.lock.targetId)?.pos) : null;
         if (target) look.copy(target);
         q.copy(lookQuat(look.sub(camera.position), up));
