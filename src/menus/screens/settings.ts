@@ -31,7 +31,7 @@ const def: ScreenDef = {
   id: 'settings',
   mount(root, app, params) {
     const s = app.profile.settings;
-    let tab = Math.max(0, TABS.indexOf(String(params.tab ?? 'Controls'))), foot = false, dev = Math.max(0, DEVICES.findIndex(([d]) => d === (params.device ?? (app.input.active === 'pad' ? 'ps5' : app.input.active))));
+    let tab = Math.max(0, TABS.indexOf(String(params.tab ?? (app.input.active === 'touch' ? 'Game' : 'Controls')))), foot = false, dev = Math.max(0, DEVICES.findIndex(([d]) => d === (params.device ?? (app.input.active === 'pad' ? 'ps5' : app.input.active))));
     let wait: { a: Action; slot: 0 | 1 } | null = null, asked: Binding | null = null, msg = IDLE, stop: AbortController | null = null, gone = false;
     const body = at({ inset: 0 });
     body.dataset.sounds = '';

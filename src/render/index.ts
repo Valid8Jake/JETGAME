@@ -25,6 +25,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
   for (const c of cams) { c.layers.set(1); c.matrixAutoUpdate = true; }
   const depthMat = new MeshDepthMaterial({ depthPacking: BasicDepthPacking });
   depthMat.colorWrite = false;
+  if (matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0) for (const m of shadows) m.setSize(SHADOW / 2, SHADOW / 2);
   light.uShadow0.value = shadows[0].depthTexture; light.uShadow1.value = shadows[1].depthTexture;
   const sky = createSky(), skyScene = new Scene(), flat = new Camera();
   skyScene.add(sky.mesh);
@@ -57,21 +58,26 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
   });
   const quad = new Scene(); { const m = new Mesh(new PlaneGeometry(2, 2), post); m.frustumCulled = false; quad.add(m); }
 
-  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 }, goggles = false;
+  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 }, goggles = false, shed = false;
+  /** Phones draw fewer pixels and smaller shadows, and give shadows up sooner. */
+  const phone = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
+  let touched = false;
   const layout = () => {
-    const portrait = css.h > css.w, ht = size === 'fine' ? 405 : 270, w = Math.max(2, Math.round((ht * css.w) / Math.max(1, css.h)));
+    const portrait = css.h > css.w, ht = phone ? (size === 'fine' && !shed ? 240 : 195) : size === 'fine' && !shed ? 405 : 270, w = Math.max(2, Math.round((ht * css.w) / Math.max(1, css.h)));
     let W = portrait ? ht : w, H = portrait ? Math.round((ht * css.h) / css.w) : ht;
     if (goggles) { W = 960; H = 540; }
     gl.setPixelRatio(1); gl.setSize(W, H, false);
     main.setSize(W, H); // The missile cam is 512 x 288 at 32, 32 from the top right of the 1440 x 810 stage, which is centred in the window.
     const k = Math.min(css.w / 1440, css.h / 810), px = W / css.w, stageR = (css.w + 1440 * k) / 2, stageT = (css.h - 810 * k) / 2;
-    small.setSize(Math.round(512 * k * px), Math.round(288 * k * px));
-    inset = { x: Math.round((stageR - (512 + 32) * k) * px), y: H - Math.round((stageT + 32 * k) * px) - small.height };
+    // On touch it is smaller and sits below the buttons: 384 x 216, 128 down. missile.ts and touch.ts use the same numbers.
+    const [iw, ih, top] = touched ? [384, 216, 128] : [512, 288, 32];
+    small.setSize(Math.round(iw * k * px), Math.round(ih * k * px));
+    inset = { x: Math.round((stageR - (iw + 32) * k) * px), y: H - Math.round((stageT + top * k) * px) - small.height };
     post.uniforms.uLevels.value = 15;
   };
   const dir = new Vector3(), at = new Vector3(), fwd = new Vector3(), bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
   const castFrom = (scene: Scene, i: number, eye: Vector3, r: number) => {
-    const c = cams[i], back = i ? 5000 : 1500, texel = (2 * r) / SHADOW;
+    const c = cams[i], back = i ? 5000 : 1500, texel = (2 * r) / shadows[i].width;
     c.position.copy(eye).addScaledVector(dir, back); c.up.set(0, 1, 0); c.lookAt(eye); c.updateMatrixWorld();
     // Snap to whole shadow pixels so edges do not crawl as you fly.
     at.set(0, 0, 0).applyMatrix4(c.matrixWorldInverse);
@@ -111,8 +117,11 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
       light.uTime.value = (light.uTime.value + dt / 1000) % 4096;
       flash *= Math.exp(-dt / 70); if (flash < 0.01) flash = 0;
       post.uniforms.uFlash.value = flash;
-      // Late frames for two seconds turn shadows off. They stay off until the settings change.
-      slow = ms > 40 ? slow + dt : 0; if (slow > 2000 && !(globalThis as { keepQuality?: boolean }).keepQuality) shadowsOn = false;
+      const touch = document.documentElement.dataset.input === 'touch';
+      if (touch !== touched) { touched = touch; layout(); }
+      // Late frames for two seconds turn shadows off, two more draw fewer pixels. It stays that way until the settings change.
+      slow = ms > (fpsCap && fpsCap < 60 ? 40 : 24) ? slow + dt : 0;
+      if (slow > 2000 && !(globalThis as { keepQuality?: boolean }).keepQuality) { slow = 0; if (shadowsOn) shadowsOn = false; else if (!shed && !goggles) { shed = true; layout(); } }
       light.uShadowOn.value = shadowsOn ? 1 : 0;
       gl.info.reset();
       if (frame % 15 === 1 || frame < 4) mark(a.scene);
@@ -120,7 +129,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
         a.camera.updateMatrixWorld(); a.camera.getWorldDirection(fwd);
         dir.copy(light.uSun.value);
         castFrom(a.scene, 0, at.clone().setFromMatrixPosition(a.camera.matrixWorld).addScaledVector(fwd, NEAR_R * 0.7), NEAR_R);
-        if (frame % 6 === 1) castFrom(a.scene, 1, at.clone().setFromMatrixPosition(a.camera.matrixWorld).addScaledVector(fwd, FAR_R * 0.6), FAR_R);
+        if (frame % (phone ? 15 : 6) === 1) castFrom(a.scene, 1, at.clone().setFromMatrixPosition(a.camera.matrixWorld).addScaledVector(fwd, FAR_R * 0.6), FAR_R);
       }
       draw(a.scene, a.camera, main);
       if (cam2) draw(cam2.scene, cam2.camera, small);
@@ -129,7 +138,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
       gl.setViewport(0, 0, main.width, main.height);
     },
     resize(w, h) { css = { w, h }; layout(); },
-    apply(s) { size = s.pixels; soft = s.flash === 'soft'; fpsCap = s.fps; shadowsOn = true; slow = 0; layout(); },
+    apply(s) { size = s.pixels; soft = s.flash === 'soft'; fpsCap = s.fps; shadowsOn = true; shed = false; slow = 0; layout(); },
     setGoggles(on) { goggles = on; layout(); },
     setLook(l, night) {
       sky.set(l);

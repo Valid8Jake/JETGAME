@@ -12,7 +12,7 @@ export function createHints(prompt: (a: Action) => string, device: () => DeviceI
   ];
   const text = document.createElement('span');
   Object.assign(text.style, { padding: '8px 18px', background: INK, color: CREAM, font: `30px/1 ${MONO}`, whiteSpace: 'nowrap' });
-  const box = at({ left: 0, width: 1440, bottom: 176, display: 'none', justifyContent: 'center', pointerEvents: 'none' }, text);
+  const box = at({ left: 0, width: 1440, top: 236, display: 'none', justifyContent: 'center', pointerEvents: 'none' }, text);
   box.setAttribute('role', 'status');
   let n = 0, did = 0, wait = 90, wanted = true;
   const hide = () => { box.style.display = 'none'; };

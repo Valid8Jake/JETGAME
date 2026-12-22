@@ -24,7 +24,7 @@ const def: ModeDef = {
         if (!me.alive && (dead += 1 / 60) > 2) { dead = 0; const s = g.world.spawn(me.team, 0); g.respawn(me.id, s.pos, s.quat, 210); }
       },
       stop() {},
-      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: g.time < 14 ? keys() : '' }),
+      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: g.time < 14 && app()?.input.active !== 'touch' ? keys() : '' }),
     };
   },
 };

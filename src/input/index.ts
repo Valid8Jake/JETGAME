@@ -172,6 +172,6 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
   ];
   for (const [t, k, f] of wires) t.addEventListener(k, f as EventListener);
   void (navigator as { keyboard?: { getLayoutMap?(): Promise<Map<string, string>> } }).keyboard?.getLayoutMap?.().then((m) => m.forEach((v, k) => { if (/^Key/.test(k) || v.length === 1) printed.set(k, v); })).catch(() => {});
-  hub.apply(settings); use('mouse');
+  hub.apply(settings); use(matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0 ? 'touch' : 'mouse');
   return hub;
 }

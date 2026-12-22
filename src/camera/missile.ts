@@ -27,12 +27,13 @@ export function createMissileCam(g: Game) {
   const stage = document.querySelector<HTMLElement>('#stage'), root = at({ inset: 0, pointerEvents: 'none' });
   const name = mono('', 28), km = mono('', 28, { color: RED }), row = { display: 'flex', justifyContent: 'space-between', padding: '8px 14px', background: INK };
   // The frame sits round the picture the renderer draws: 512 x 288, 32 from the stage's top right.
-  const small = at({ right: 32, top: 32, width: 512 }, h('div', { height: 288, boxSizing: 'border-box', border: `4px solid ${AMBER}` }), css(document.createElement('div'), row));
+  const small = at({ right: 32, top: 32, width: 512 }, h('div', { aspectRatio: '16 / 9', boxSizing: 'border-box', border: `4px solid ${AMBER}` }), css(document.createElement('div'), row));
   small.lastElementChild!.append(name, km);
   const tip = at({ right: 32, top: 378, padding: '6px 14px', background: INK, fontSize: 28, lineHeight: 1 }, 'Keep holding fire to ride it');
   const line = mono('', 30, { position: 'absolute', left: 0, top: 15, width: 1440, textAlign: 'center' }), bracket = pin(210, RED);
   // Bars run past the stage so they reach the edges of a wide window.
   const full = at({ inset: 0 }, bracket.el, at({ left: -2000, right: -2000, top: 0, height: 60, background: INK }), at({ left: -2000, right: -2000, bottom: 0, height: 60, background: INK }), line);
+  small.dataset.missile = 'window'; tip.dataset.missile = 'tip';
   root.append(small, tip, full); small.style.display = tip.style.display = full.style.display = 'none';
   stage?.append(root);
 

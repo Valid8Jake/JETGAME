@@ -70,8 +70,10 @@ export function createTouch(used: () => void, feel: Feel): Touch {
     if (job) { on.get(job)!.add(e.pointerId); fresh.add(job); btns[job].style.filter = 'brightness(1.35)'; }
     else if (px < w * 0.45 && !stick) { stick = { id: e.pointerId, x: px, y: Math.min(py, ht - 20) }; place(px, stick.y); }
     // The small missile window sits top right, under the buttons.
-    else if (px > w * 0.68 && py > 64 && py < ht * 0.42) fresh.add('cam');
+    else if (inWindow(px, py)) fresh.add('cam');
   };
+  /** 384 x 216 and its name bar, 32 from the right and 128 down on the 1440 x 810 stage. Same numbers as render/index.ts. */
+  const inWindow = (px: number, py: number) => { const s = Math.min(w / 1440, ht / 810), r = (w + 1440 * s) / 2 - 32 * s, t = (ht - 810 * s) / 2 + 128 * s; return px > r - 384 * s && px < r && py > t && py < t + 262 * s; };
   const drag = (e: PointerEvent) => {
     if (e.pointerId !== stick?.id) return;
     const dx = (e.clientX / k - stick.x) / REACH, dy = (e.clientY / k - stick.y) / REACH, m = Math.max(1, Math.hypot(dx, dy));
@@ -91,16 +93,16 @@ export function createTouch(used: () => void, feel: Feel): Touch {
   const labels = () => {
     const me = host()?.game?.me;
     if (!me) return;
-    const gun = me.loadout.stations[me.station], t = `${toKt(me.speed)} KT|${WEAPONS[gun].name.toUpperCase()} ${me.ammo[me.station]}|${me.threat}|${gun === 'laser' || me.onDeck}`;
+    const again = host()?.game?.setup.mode === 'trial', gun = me.loadout.stations[me.station], t = `${toKt(me.speed)} KT|${WEAPONS[gun].name.toUpperCase()} ${me.ammo[me.station]}|${me.threat}|${gun === 'laser' || me.onDeck || again}`;
     if (t === line) return;
     line = t;
     const [kt, name] = t.split('|');
     speed.textContent = kt; btns.swap.textContent = name;
     css(btns.flare, { background: me.threat ? AMBER : INK, color: me.threat ? INK : CREAM });
-    btns.use.style.display = gun === 'laser' || me.onDeck ? '' : 'none';
-    btns.use.textContent = gun === 'laser' ? 'LASER' : 'USE';
+    btns.use.style.display = again || gun === 'laser' || me.onDeck ? '' : 'none';
+    btns.use.textContent = again ? 'RESET' : gun === 'laser' ? 'LASER' : 'USE';
   };
-  const NAMES: Partial<Record<Action, string>> = { swap: 'the weapon name', aimX: 'Left thumb', aimY: 'Left thumb', use: 'LASER', missileCam: 'the small window' };
+  const NAMES: Partial<Record<Action, string>> = { swap: 'the weapon name', aimX: 'Left thumb', aimY: 'Left thumb', missileCam: 'the small window' };
   return {
     get live() { return live; },
     sticks(out, flip) {
@@ -121,7 +123,7 @@ export function createTouch(used: () => void, feel: Feel): Touch {
       if (live) used();
       if (!v) gauge.remove(); else if (phone()) fit();
     },
-    name: (a) => NAMES[a] ?? btns[a as Job]?.textContent ?? 'Not set',
+    name: (a) => (a === 'use' && host()?.game?.setup.mode === 'trial' ? 'RESET' : NAMES[a]) ?? btns[a as Job]?.textContent ?? 'Not set',
     gauge(v) {
       gauge.style.display = v === null ? 'none' : '';
       if (v === null) return;

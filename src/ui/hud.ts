@@ -10,16 +10,19 @@ export function createHud(stage: HTMLElement): Hud {
   const line = (el: HTMLElement, s: Record<string, string | number>) => { Object.assign(el.style, { position: 'absolute', textShadow: SHADOW, whiteSpace: 'nowrap' }); for (const [k, v] of Object.entries(s)) (el.style as unknown as Record<string, string>)[k] = typeof v === 'number' ? `${v}px` : v; return el; };
   const big = line(title('', 64), { left: 0, top: 30, width: 1440, textAlign: 'center' }), sub = line(mono('', 28), { left: 0, top: 96, width: 1440, textAlign: 'center' });
   const alert = line(title('', 52), { left: 0, top: 168, width: 1440, textAlign: 'center' }), hint = line(mono('', 28), { left: 0, bottom: 40, width: 1440, textAlign: 'center', whiteSpace: 'pre' });
-  const left = at({ left: 40, top: 36 }), parts = at({ right: 40, top: 32, display: 'flex', gap: 6 }), marks = at({ left: 0, top: 0 }), meter = at({ left: 610, top: 136, width: 220 });
+  const left = h('div', {}), parts = at({ right: 40, top: 32, display: 'flex', gap: 6 }), marks = at({ left: 0, top: 0 }), meter = at({ left: 610, top: 136, width: 220 });
   const kt = mono('', 64, { lineHeight: 0.8 }), boost = bar(1, AMBER), hull = bar(1, MINT), weapon = mono('', 24), pips = h('div', { display: 'flex', gap: 6 }), alt = mono('', 28);
   const plate = (s: Record<string, string | number>, ...k: Node[]) => at({ bottom: 28, display: 'flex', flexDirection: 'column', gap: 6, padding: '14px 18px', background: PLATE, ...s }, ...k);
   const p1 = plate({ left: 32 }, h('div', { display: 'flex', alignItems: 'baseline', gap: 8 }, kt, mono('KT', 24)), mono('BOOST', 24), boost);
   const p2 = plate({ right: 32, alignItems: 'flex-end' }, h('div', { display: 'flex', alignItems: 'flex-end', gap: 16 }, weapon, pips), mono('HULL', 24), hull, alt);
   // The touch controls hide these and show their own.
   p1.dataset.plate = p2.dataset.plate = '';
+  // Touch hides the two plates, so height, hull and boost go under the top left lines instead. See style.css.
+  const vital = mono('', 30, { textShadow: SHADOW, whiteSpace: 'nowrap' }), corner = at({ left: 40, top: 36 }, left, vital);
   // Markers are pinned to the picture, so only the panel is resized by the HUD size setting and the goggles.
-  const panel = at({ inset: 0 }, big, sub, alert, left, parts, meter, hint, p1, p2);
-  panel.dataset.panel = left.dataset.corner = parts.dataset.corner = '';
+  const panel = at({ inset: 0 }, big, sub, alert, corner, parts, meter, hint, p1, p2);
+  panel.dataset.panel = vital.dataset.vital = hint.dataset.hint = '';
+  corner.dataset.corner = 'left'; parts.dataset.corner = 'right';
   root.append(marks, panel);
   stage.prepend(root);
   const set = (el: HTMLElement, t: string | undefined, colour: string) => { if (el.textContent !== (t ?? '')) el.textContent = t ?? ''; if (el.style.color !== colour) el.style.color = colour; };
@@ -37,6 +40,9 @@ export function createHud(stage: HTMLElement): Hud {
       // Height above whatever is below: every rule in the game that mentions feet means this.
       kt.textContent = String(toKt(me.speed)); alt.textContent = `ALT ${fmtFt(me.pos.y - g.world.height(me.pos.x, me.pos.z))} FT`;
       (boost.firstChild as HTMLElement).style.width = `${me.boost}%`; (hull.firstChild as HTMLElement).style.width = `${Math.max(0, me.hull)}%`;
+      const vt = `${alt.textContent}  HULL ${Math.ceil(Math.max(0, me.hull))}  BOOST ${Math.round(me.boost)}`;
+      if (vital.textContent !== vt) vital.textContent = vt;
+      stage.toggleAttribute('data-missile-on', !!rig.missile);
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
       const key = `${w.id}:${me.station}:${me.ammo[me.station]}`;
       if (key !== pipKey) {

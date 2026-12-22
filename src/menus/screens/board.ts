@@ -39,7 +39,7 @@ const def: ScreenDef = {
       // Slow push in.
       eye.set(9 - v * 0.6, c.y + 0.55, c.z + 1.35); aim.set(0, c.y - 0.35, c.z - 0.35);
       stage.look(eye, aim);
-      btn.textContent = v >= 1 ? 'Canopy closing' : `Hold ${app.input.prompt('use')} to climb in`;
+      btn.textContent = v >= 1 ? 'Canopy closing' : `Hold ${app.input.active === 'touch' ? 'here' : app.input.prompt('use')} to climb in`;
       fill.style.width = `${v * 100}%`;
       watch(app, p);
       if (shut >= 1 && !gone && !p.away) { gone = true; app.go('seat', p as Record<string, unknown>); }

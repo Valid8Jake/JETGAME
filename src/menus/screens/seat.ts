@@ -49,7 +49,7 @@ const def: ScreenDef = {
       if (spool >= engines) seated(app, p);
       if (!live) return;
       const left = watch(app, p), mate = app.session.mate;
-      btn.textContent = spool < engines ? (shut ? `Hold ${app.input.prompt('boost')} to start` : 'Canopy down') : mate ? `Waiting for ${mate.callsign}${left === null ? '' : `, ${left}`}` : 'Starting';
+      btn.textContent = spool < engines ? (shut ? `Hold ${app.input.active === 'touch' ? 'here' : app.input.prompt('boost')} to start` : 'Canopy down') : mate ? `Waiting for ${mate.callsign}${left === null ? '' : `, ${left}`}` : 'Starting';
     };
     id = requestAnimationFrame(loop);
     btn.focus({ preventScroll: true });

@@ -25,7 +25,10 @@ const trials: ScreenDef = {
         h('span', {}, h('span', { display: 'block', fontFamily: TITLE, fontSize: 28, lineHeight: 1, whiteSpace: 'nowrap' }, l.name), h('span', { display: 'block', marginTop: 4, fontSize: 24, lineHeight: 1 }, !open ? 'Locked' : best === null ? 'New' : fmtTime(best)))) as HTMLButtonElement;
       b.type = 'button';
       b.setAttribute('aria-label', `Level ${l.n}, ${l.name}, ${!open ? 'locked' : best === null ? 'no time yet' : `best ${fmtTime(best)}${medal ? `, ${MEDAL_NAME[medal]}` : ''}`}`);
-      b.onclick = () => { if (pick === l.n) race(); else choose(l.n); };
+      // Pressing also focuses the card, which picks it. Only a press on the card that was already picked races.
+      let had = true;
+      b.onpointerdown = () => { had = pick === l.n; };
+      b.onclick = () => { if (pick === l.n && had) race(); else choose(l.n); had = true; };
       b.onfocus = () => { if (pick !== l.n) choose(l.n); };
       return { b, open };
     });
