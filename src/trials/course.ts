@@ -53,6 +53,8 @@ function build(level: Level, legIndex: number): Course {
   const base = maps.get(leg.map).create(spec).base, floor = (x: number, z: number) => Math.max(0, base(x, z));
   if (leg.hover !== undefined) settle(centre.p, floor, leg.hover);
   else if (leg.lift) for (const q of centre.p) q.y += leg.lift;
+  // Downhill all the way, or nearly: fly out over the hollows, not down into them and up again.
+  if (level.rules.includes('chase')) for (let i = centre.p.length - 2; i >= 0; i--) centre.p[i].y = Math.max(centre.p[i].y, centre.p[i + 1].y - 0.06 * STEP);
   const line = new Line(centre.p), start = line.s[Math.round(RUN_IN / STEP)], end = start + leg.length;
   const first = Math.min(700, leg.length / leg.gates), gates: Gate[] = [];
   const place = (l: Line, half: number[], s: number, k: number, radius: number, sway = leg.sway): Gate => {
