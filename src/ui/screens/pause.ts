@@ -1,5 +1,6 @@
 import type { DeviceId, ScreenDef } from '@/contracts';
 import { screens } from '@/engine/content';
+import { fullscreenButton } from '@/menus/controls/parts';
 import { at, button, CREAM, INK, SHADOW, title } from '../kit';
 /** The control picture for what you are flying with. */
 const CONTROLS: Partial<Record<DeviceId, string>> = { ps5: 'controller', pad: 'controller', dji: 'dji' };
@@ -19,6 +20,8 @@ const def: ScreenDef = {
       at({ left: 510, top: 236, display: 'flex', flexDirection: 'column', gap: 12 }, ...list),
       at({ left: 0, width: 1440, bottom: 60, display: 'flex', justifyContent: 'center' }, at({ position: 'static', padding: '8px 18px', background: INK, fontSize: 29, lineHeight: 1 }, 'Playing online? The match keeps going, and your jet flies itself while you are here.')),
     );
+    const full = fullscreenButton(app);
+    if (full) root.append(full);
     root.style.overflow = 'visible';
     const opened = performance.now();
     // Some browsers pass on the same Esc that freed the mouse and opened this.

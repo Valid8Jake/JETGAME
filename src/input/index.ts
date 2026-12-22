@@ -4,6 +4,7 @@ import { codeName, printed } from './codes';
 import { blankFoot, blankInput, blankView } from './defaults';
 import { extras } from './extras';
 import { createFeel } from './feel';
+import { FULL_KEY, fullscreen, wireFullscreen } from './fullscreen';
 import { createHints } from './hints';
 import { host } from './host';
 import { listenFor } from './listen';
@@ -16,9 +17,12 @@ export * from './codes';
 export { Calibrator, type DjiMap, STEP_TEXT } from './dji';
 export { extras, saveExtras } from './extras';
 export { allPads, cleanName, kindOf, readPad } from './pads';
+export { FULL_KEY, fullscreen } from './fullscreen';
 export { defaultBindings } from './defaults';
 export { host } from './host';
 
+/** The player gave the full screen key another job. */
+export const fullKeyTaken = (s: Settings) => [s.bindings.mouse.air, s.bindings.mouse.foot].some((r) => Object.values(r).some((b) => b?.some((x) => x?.code === FULL_KEY)));
 type Kind = PadState['kind'];
 const TICK = 1 / 60, HAND = /^Arrow|^Mouse/;
 /** Mouse and keys are always on. Controllers and touch add to them; whichever steered last is in charge of the sticks and the prompts. */
@@ -53,7 +57,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
   const cm = (e: Event) => e.preventDefault();
   const blur = () => down.clear();
   // Esc frees the mouse before the page sees the key, so losing the lock counts as pause.
-  const lk = () => { const now = !!document.pointerLockElement; if (on && !now && locked) host()?.pause(true); locked = now; };
+  const lk = () => { const now = !!document.pointerLockElement; const fell = on && !now && locked; locked = now; if (fell) { if (fullscreen.moving) void lock(); else host()?.pause(true); } };
   const lock = async () => {
     if (hub.active === 'touch') return;
     try { await el.requestPointerLock(); } catch { /* refused just after Esc, or no mouse capture here: a click tries again, and arrow keys steer */ }
@@ -114,6 +118,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
   };
   const one = (id: DeviceId, out: Input, view: ViewInput) => { sticks(id, out); if (id === 'touch') touch.buttons(out, view); else readers[id].buttons(out, view); };
 
+  const full = wireFullscreen({ flying: () => on, taken: () => fullKeyTaken(s), lost: () => host()?.pause(true) });
   const feel = createFeel((a, b, ms) => hub.vibrate(a, b, ms));
   const touch = createTouch(() => use('touch'), feel);
   const hints = createHints((a) => hub.prompt(a), () => hub.active);
@@ -142,7 +147,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       if (v) for (const p of pads) readers[p.kind].settle(p.down);
       if (v) lost = false;
       touch.show(v); hints.show(v); nav.enable(!v);
-      if (v) void lock(); else if (document.pointerLockElement) document.exitPointerLock();
+      if (v) { void lock(); full.resume(); } else if (document.pointerLockElement) document.exitPointerLock();
     },
     apply(n) { s = n; document.documentElement.dataset.palette = n.palette; },
     vibrate(strong, weak, ms) {
@@ -161,7 +166,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
     },
     dispose() {
       for (const [t, k, f] of wires) t.removeEventListener(k, f as EventListener);
-      touch.dispose(); hints.dispose(); nav.dispose(); feel.dispose();
+      full.dispose(); touch.dispose(); hints.dispose(); nav.dispose(); feel.dispose();
     },
   };
   const nav = createNav(() => { poll(); return pads; }, (id) => { if (hub.active !== id) use(id); });

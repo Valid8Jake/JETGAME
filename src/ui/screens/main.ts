@@ -1,6 +1,7 @@
 import type { ScreenDef } from '@/contracts';
 import { SPECS } from '@/flight/specs';
 import { screens } from '@/engine/content';
+import { fullscreenButton } from '@/menus/controls/parts';
 import { AMBER, at, CREAM, h, INK, MONO, picture, title } from '../kit';
 /** design/screens/Main.dc.html, cut down to stage one. Buttons for screens that do not exist yet say so. */
 const def: ScreenDef = {
@@ -23,7 +24,7 @@ const def: ScreenDef = {
     root.append(
       picture('main'),
       h('h1', { position: 'absolute', left: 64, top: 56, margin: 0, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontWeight: 400, fontSize: 136, lineHeight: 0.86, color: CREAM, textShadow: `6px 6px 0 ${INK}`, whiteSpace: 'pre' }, 'LOW\nLEVEL'),
-      at({ left: 64, bottom: 56, display: 'flex', flexDirection: 'column', gap: 10 }, ...list), note,
+      at({ left: 64, bottom: 56, display: 'flex', flexDirection: 'column', gap: 10 }, ...list), note, fullscreenButton(app) ?? '',
     );
     list[0].focus({ preventScroll: true });
   },
