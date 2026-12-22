@@ -1,8 +1,9 @@
 // Flies every trial with the test pilot, then saves its best runs (runs/*.json) and the medal times (medals.json).
 //   node src/trials/prove.mjs            all levels, 24 tries each, 500 for the last two
+//   node src/trials/prove.mjs 9,17       only these, saved as well
 //   node src/trials/prove.mjs 9,17 6     only these, 6 tries, and nothing is saved
 import { fork } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -28,13 +29,14 @@ if (process.send) {
     });
   })));
   if (done.some((d) => !d.r)) process.exitCode = 1;
-  else if (!only) {
-    const { readFileSync } = await import('node:fs'), design = JSON.parse(readFileSync(`${here}levels.json`, 'utf8')), medals = {};
+  if (!tries) {
+    const design = JSON.parse(readFileSync(`${here}levels.json`, 'utf8')), medals = {}, file = (id) => `${here}runs/${id}.json`;
     mkdirSync(`${here}runs`, { recursive: true });
     for (const d of design) {
       const legs = done.filter((x) => x.n === d.level).sort((a, b) => a.leg - b.leg);
-      medals[d.id] = Number(legs.reduce((s, x) => s + x.r.time, 0).toFixed(3));
-      writeFileSync(`${here}runs/${d.id}.json`, JSON.stringify(legs.map((x) => ({ time: Number(x.r.time.toFixed(3)), gates: x.r.gates.map((t) => Number(t.toFixed(2))), ghost: x.r.ghost }))));
+      // A level that was not proven keeps its last good run.
+      if (legs.length && legs.every((x) => x.r)) writeFileSync(file(d.id), JSON.stringify(legs.map((x) => ({ time: Number(x.r.time.toFixed(3)), gates: x.r.gates.map((t) => Number(t.toFixed(2))), ghost: x.r.ghost }))));
+      if (existsSync(file(d.id))) medals[d.id] = Number(JSON.parse(readFileSync(file(d.id), 'utf8')).reduce((s, x) => s + x.time, 0).toFixed(3));
     }
     writeFileSync(`${here}medals.json`, `${JSON.stringify(medals, null, 1)}\n`);
     console.log('saved runs/ and medals.json');

@@ -6,6 +6,7 @@ import { bestOf, courseMap, courseOf, isOpen, LEVELS, levelOf, medalFor, medalOf
 import { ghostAt, Recorder } from '@/trials/ghost';
 import { record } from '@/trials/records';
 import { Run } from '@/trials/run';
+import { maps } from '@/world';
 
 const flat = { height: () => 0 };
 const jet = (pos: Vector3, dir = new Vector3(0, 0, -1)) => ({ pos: pos.clone(), quat: lookQuat(dir), vel: dir.clone().multiplyScalar(200), speed: 200, hull: 100, boost: 50, alive: true }) as unknown as JetState;
@@ -134,4 +135,25 @@ it('a ghost plays back where it was flown', () => {
   for (let t = 0; t < 10; t += 1 / 60) { me.pos.copy(way(t)); tape.add(t, me); }
   for (const t of [0.5, 3.33, 7.91]) { expect(ghostAt(tape.data, t, pos, quat)).toBe(true); expect(pos.distanceTo(way(t))).toBeLessThan(2.5); }
   expect(ghostAt(tape.data, 11, pos, quat)).toBe(false);
+});
+
+// If this fails, a map or the flight model moved. Run `node src/trials/prove.mjs` to fly every level again and save new times.
+describe('the saved test run', () => {
+  const files = import.meta.glob('../src/trials/runs/*.json', { eager: true }) as Record<string, { default: { time: number; gates: number[]; ghost: number[] }[] }>;
+  it.each(LEVELS.map((l) => [l.name, l] as const))('still goes through every gate of %s, clear of the ground', (_name, l) => {
+    const legs = files[`../src/trials/runs/${l.id}.json`].default, pos = new Vector3(), quat = new Quaternion();
+    expect(legs).toHaveLength(l.legs.length);
+    expect(legs.reduce((s, x) => s + x.time, 0)).toBeCloseTo(l.ace, 1);
+    legs.forEach((run, i) => {
+      const c = courseOf(l, i), base = maps.get(c.spec.map).create(c.spec).base;
+      expect(run.gates).toHaveLength(c.gates.length);
+      c.gates.forEach((g, k) => {
+        if (!ghostAt(run.ghost, run.gates[k], pos, quat)) return;
+        // The tape keeps five points a second, so allow it a few metres.
+        const room = (g.roll === undefined ? g.radius : 18) + 4;
+        expect(Math.min(pos.distanceTo(g.pos), g.alt ? pos.distanceTo(g.alt.pos) : 1e9), `gate ${k + 1}`).toBeLessThan(room);
+      });
+      for (let t = 0; t < run.time; t += 0.2) if (ghostAt(run.ghost, t, pos, quat)) expect(pos.y - base(pos.x, pos.z), `${t.toFixed(1)} s`).toBeGreaterThan(1);
+    });
+  });
 });

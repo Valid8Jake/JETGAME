@@ -1,6 +1,7 @@
 /** Everything a trial draws for itself: gates, start lights, ghosts, gusts, missiles and the avalanche. */
 import { BufferAttribute, BufferGeometry, ConeGeometry, Group, IcosahedronGeometry, BoxGeometry, InstancedMesh, Matrix4, Mesh, Quaternion, Color, Vector3, type Material } from 'three';
 import type { Game, JetId } from '@/contracts';
+import { clamp } from '@/core/math';
 import { hash2 } from '@/core/noise';
 import { buildJet } from '@/jets';
 import { makeToon } from '@/render/toon';
@@ -116,12 +117,14 @@ export class Scenery {
   private slide(g: Game, run: Run) {
     const mesh = this.snow!, front = run.front, hover = this.c.level.legs[this.c.leg].hover ?? 40;
     mesh.count = 300;
+    // Over a hollow the front hangs down to the ground like a curtain, so it never floats.
+    const drop = Array.from({ length: 8 }, (_, n) => { this.c.line.at(Math.max(20, front - 6 - n * 30), p); return Math.max(0, p.y - hover - g.world.height(p.x, p.z)); });
     for (let i = 0; i < 300; i++) {
       // Each lump rolls forward, is run over and comes round again.
       const turn = (hash2(i, 5, 4) + this.clock * 0.55) % 1, s = Math.max(20, front - 6 - 210 * turn * turn), x = (hash2(i, Math.floor(hash2(i, 5, 4) + this.clock * 0.55), 6) - 0.5) * 2, size = 9 + 17 * hash2(i, 7, 4);
       const d = this.c.line.dir(s, v), wide = 150;
       this.c.line.at(s, p); p.x -= d.z * x * wide; p.z += d.x * x * wide;
-      p.y += -hover + 60 * x * x + 46 * Math.sin(Math.min(1, turn * 2.4) * Math.PI * 0.5) * (1 - 0.35 * x * x) * (0.4 + 0.6 * hash2(i, 8, 4));
+      p.y += -hover + 60 * x * x + 46 * Math.sin(Math.min(1, turn * 2.4) * Math.PI * 0.5) * (1 - 0.35 * x * x) * (0.4 + 0.6 * hash2(i, 8, 4)) - drop[clamp(Math.floor((front - 6 - s) / 30), 0, 7)] * hash2(i, 9, 4);
       mesh.setMatrixAt(i, m.compose(p, q.setFromAxisAngle(k.set(-d.z, 0, d.x), -this.clock * 3 - i), k.set(size, size * 0.85, size)));
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -130,20 +133,25 @@ export class Scenery {
   dispose() { this.frames.forEach((f) => f.dispose()); Object.values(this.mats).forEach((x) => x.dispose()); this.streaks?.dispose(); this.snow?.dispose(); }
 }
 
-/** A see-through jet, thinned to every other dot. */
+/** A see-through jet, thinned to every other dot. Far off it is solid, or it would be lost against the land. */
 export class GhostJet {
   readonly root: Group = new Group();
-  readonly pos = new Vector3(); private quat = new Quaternion();
+  readonly pos = new Vector3(); private quat = new Quaternion(); private far = false; private meshes: Mesh[] = []; private mats: Material[];
   constructor(readonly data: number[], jet: JetId, readonly colour: string, readonly rate = 1) {
-    const model = buildJet(jet, { pattern: 'plain', main: colour, second: colour, tips: colour }), mat = makeToon({ color: colour, glow: 0.45, shadow: false, doubleSide: true, surface: 'if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.) discard;' });
-    model.root.traverse((o) => { if (o instanceof Mesh) o.material = mat; });
+    const model = buildJet(jet, { pattern: 'plain', main: colour, second: colour, tips: colour }), look = { color: colour, glow: 0.45, shadow: false, doubleSide: true };
+    this.mats = [makeToon({ ...look, surface: 'if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < 1.) discard;' }), makeToon({ ...look, glow: 0.8, id: INK_ID })];
+    model.root.traverse((o) => { if (o instanceof Mesh) { o.material = this.mats[0]; this.meshes.push(o); } });
     model.setBurn(0); this.root.add(model.root);
   }
   /** `t` is seconds since the lights went out. */
   update(t: number, me: Vector3) {
     const on = ghostAt(this.data, t * this.rate, this.pos, this.quat);
     // Right on top of you it only hides the view.
-    this.root.visible = on && this.pos.distanceTo(me) > 9;
+    const away = this.pos.distanceTo(me), far = away > 170;
+    this.root.visible = on && away > 9;
+    if (far !== this.far) { this.far = far; for (const o of this.meshes) o.material = this.mats[far ? 1 : 0]; }
+    // Drawn larger with distance, so it stays a jet and not a speck.
+    this.root.scale.setScalar(clamp(away / 220, 1, 4));
     this.root.position.copy(this.pos); this.root.quaternion.copy(this.quat);
   }
 }
