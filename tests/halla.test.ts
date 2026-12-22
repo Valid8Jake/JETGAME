@@ -1,5 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import type { Boom, Fx, Game, GameEvent, Input, JetState, MatchSetup, Mode } from '@/contracts';
 import { createPilot, giveOrder } from '@/ai';
 import { createCombat } from '@/combat';
@@ -9,6 +9,7 @@ import { newJet, resetJet, stepJet } from '@/flight';
 import { boats, BOATS, boatsPast, THROUGH, timeToDrop } from '@/halla/convoy';
 import { decide, FINCH } from '@/halla/finch';
 import { BERGS, FORT_Z, KITE, KITE_HOLD, laneX, legAim, MINES, MOORINGS } from '@/halla/site';
+import { forgetPlace, SHIP_AT } from '@/halla/place';
 import { BRIEF, OPENING, SAY, type StageName } from '@/halla/story';
 import { blankInput } from '@/input/defaults';
 import def from '@/modes/halla';
@@ -76,6 +77,7 @@ const blast = (m: Play, p: { x: number; y: number; z: number }, radius = 20, pow
 const away = (m: Play) => { for (const j of m.g.jets.values()) if (j.team === 'blue') m.g.respawn(j.id, new Vector3(0, 1500, 5600), new Quaternion(), 200); };
 
 describe('Light for Halla', () => {
+  beforeEach(forgetPlace);
   for (const difficulty of ['easy', 'normal'] as const) it(`goes from the open sea to the quay, ${difficulty}`, () => {
     const m = play(able(), { difficulty });
     for (let i = 0; i < 60 * 600 && !m.left; i++) { m.step(); if (i % 60 === 0) m.mode.hud(); }
@@ -169,6 +171,27 @@ describe('Light for Halla', () => {
     blast(m, legAim(-1), 24); blast(m, legAim(1), 24); m.run(120, () => m.stages().includes('kite') || m.stages().includes('sunk'));
     expect(m.stages().at(-1)).toBe('kite');
   }, 60000);
+
+  it('Fly again picks up at the stage where she was lost, with the way there open', () => {
+    for (const name of ['sisters', 'door', 'kite', 'harbour'] as const) {
+      const lost = play(idle); lost.jump(name); lost.ship.hull = -9; lost.run(6); expect(lost.left!.params, name).toMatchObject({ won: false });
+      const m = play(drift); m.run(0.1);
+      expect(m.stages(), name).toEqual([name]); expect(m.ship.hull).toBeGreaterThan(99); expect(m.ship.pos.z).toBeCloseTo(SHIP_AT[name], -1);
+      for (const j of m.g.jets.values()) if (j.team === 'blue') { expect(j.alive).toBe(true); expect(j.pos.distanceTo(m.ship.pos), `${name} ${j.id}`).toBeLessThan(1400); }
+      m.run(3, () => m.ship.pos.z < SHIP_AT[name] - 3); expect(m.ship.pos.z, name).toBeLessThan(SHIP_AT[name]);
+      if (name !== 'sisters') expect(m.g.world.standing('berg-1')).toBeLessThan(0.7);
+      // Only once: leaving and coming back starts from the sea.
+      const next = play(drift); next.run(0.1); expect(next.stages()).toEqual([]);
+    }
+    const over = play(idle, { players: MATES }); over.jump('kite'); over.ship.hull = -9; over.run(6);
+    const other = play(drift); other.run(0.1); expect(other.stages()).toEqual([]);
+  }, 60000);
+
+  for (const name of ['sisters', 'door', 'kite', 'harbour'] as const) it(`picked up at ${name}, it can be flown to the quay`, () => {
+    const lost = play(idle); lost.jump(name); lost.ship.hull = -9; lost.run(6);
+    const m = play(able()); m.run(500, () => !!m.left);
+    expect(m.left!.params).toMatchObject({ won: true });
+  }, 120000);
 
   it('the Kite hangs on by any one cable, and one bomb on a cable is as good as on its winch', () => {
     const m = play(idle); m.jump('kite'); m.run(0.1);

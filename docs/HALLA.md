@@ -17,7 +17,7 @@ Follows Kessa Dam: same people, same storm, next night. Our own story, place and
 | 5 | The Kite | The eye of the storm. A gun station hangs under a gasbag on four cables, with two fighters round it. Cut all four moorings and it comes down | It falls |
 | 6 | Halla | One last berg in the harbour mouth, then she docks and the town lights up, house by house | She is at the quay |
 
-6 to 8 minutes. Lost only if the *Patience* sinks: losing a jet costs time, and she pays for it. A downed pilot is back after 10 s, behind the ship. Fly past close to her for new bombs and a patched hull.
+6 to 8 minutes. Lost only if the *Patience* sinks: losing a jet costs time, and she pays for it. A downed pilot is back after 10 s, behind the ship. **Fly again** picks up at the stage where she was lost; going in through the briefing starts from the sea. Fly past close to her for new bombs and a patched hull.
 
 **Two players need each other** at the Sisters (one lit, one dark), the arch (a leg each) and the Kite (one covers, one cuts). Alone, Finch takes the other half.
 
@@ -25,5 +25,6 @@ Follows Kessa Dam: same people, same storm, next night. Our own story, place and
 
 - Mode `halla`, map `strait`. Everything is placed in `src/halla/site.ts`. The channel is a curve x = `laneX(z)`, and the ship's place on it is just z.
 - The host moves the ship and the boats by writing `Target.pos`, which already travels online. No other state is needed to rejoin.
+- `src/halla/place.ts` remembers that stage. On the first tick the host breaks what was broken on the way there with ordinary booms, so a friend sees the same.
 - The world changes only through `game.boom()`: mines, lightning and the arch included.
 - Nothing is tuned to exact handling: no landing, no tight gates.

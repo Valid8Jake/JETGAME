@@ -3,6 +3,7 @@ import type { App, Loadout, MatchSetup, ScreenDef } from '@/contracts';
 import { screens } from '@/engine/content';
 import { SPECS } from '@/flight';
 import { FINCH } from '@/halla/finch';
+import { forgetPlace } from '@/halla/place';
 import { BERGS, EYE, FORTS, HALLA, HALLA_LEVEL, KITE, lane, laneX, QUAY_Z, SHIP_START, SPAN } from '@/halla/site';
 import { BRIEF } from '@/halla/story';
 import { fitOut } from '@/modes/strike';
@@ -34,6 +35,7 @@ export function hallaSetup(app: App): MatchSetup {
 const def: ScreenDef = {
   id: 'halla',
   mount(root, app, params) {
+    forgetPlace();
     root.style.background = INK;
     const chart = css(document.createElement('canvas'), { width: 640, height: 640, display: 'block', imageRendering: 'pixelated', background: '#1d3a68' });
     const stop = paintChart(chart, AREA);
