@@ -12,14 +12,14 @@ const roundsOf = (l: Loadout) => l.stations.map((w) => roundsFor(w, SPECS[l.jet]
 export function newJet(id: string, team: Team, loadout: Loadout, local: boolean, bot: boolean): JetState {
   return {
     id, team, loadout, local, bot, pos: new Vector3(), quat: new Quaternion(), vel: new Vector3(), speed: 0, g: 1, boost: 100, hull: 100,
-    ammo: roundsOf(loadout), station: 0, flares: 3, cobra: 0, lock: { targetId: null, progress: 0 }, threat: false, alive: true, onDeck: false,
+    ammo: roundsOf(loadout), station: 0, flares: 3, cobra: 0, lock: { targetId: null, progress: 0 }, threat: false, alive: true, onDeck: false, safe: 0,
     noseWheel: true, hook: true, backSeat: null, input: blankInput(), viewPos: new Vector3(), viewQuat: new Quaternion(),
   };
 }
 export function resetJet(s: JetState, pos: Vector3, quat: Quaternion, speed: number) {
   s.pos.copy(pos); s.quat.copy(quat); s.speed = speed; forwardOf(quat, s.vel).multiplyScalar(speed);
   s.g = 1; s.boost = 100; s.hull = 100; s.ammo = roundsOf(s.loadout); s.flares = 3; s.cobra = 0; s.lock = { targetId: null, progress: 0 };
-  s.threat = false; s.alive = true; s.onDeck = false;
+  s.threat = false; s.alive = true; s.onDeck = false; s.safe = 0;
   extra.delete(s);
 }
 

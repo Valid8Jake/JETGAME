@@ -66,6 +66,8 @@ export interface JetState {
   /** progress 0..1, 1 = locked */
   lock: { targetId: string | null; progress: number };
   threat: boolean; alive: boolean; onDeck: boolean;
+  /** [stage 1] Seconds of protection left after a respawn, 0 = none. Modes set it, the engine counts it down. Above 0: weapon hits do nothing and nobody can lock this jet. Crashing still counts. */
+  safe: number;
   noseWheel: boolean; hook: boolean; backSeat: string | null;
   /** [stage 1] False on jets another machine flies: never step those, only smooth them. */
   local: boolean;

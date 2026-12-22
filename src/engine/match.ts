@@ -115,6 +115,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   const tick = () => {
     for (const [id, d] of drawn) { const s = game.jets.get(id)!; d.prevPos.copy(s.pos); d.prevQuat.copy(s.quat); }
     for (const s of game.jets.values()) {
+      s.safe = Math.max(0, s.safe - TICK);
       if (!s.local) continue;
       const p = pilots.get(s.id);
       if (p) p.think(game, s, TICK, s.input);
