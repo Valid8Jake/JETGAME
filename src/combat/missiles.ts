@@ -13,7 +13,7 @@ type Kind = Pick<WeaponSpec, 'range' | 'speed' | 'turn' | 'damage' | 'drop' | 'b
 /** The missile a SAM site fires: fast and long-winded, but it cannot follow a hard turn. */
 const SAM: Kind = { range: 2700, speed: 400, turn: 42, damage: 45, boom: { radius: 10, dig: 0.6, power: 2 } };
 export const kindOf = (w: string): Kind => (w === 'sam' ? SAM : WEAPONS[w as WeaponId]);
-const FUSE = 5, SEEKER = 65 * DEG, FAN = 0.35, HUG = 35, TOP = 420, FLARE_RANGE = 700, FLARE_LATE = 0.4;
+const FUSE = 5, SEEKER = 65 * DEG, FAN = 0.35, HUG = 35, POP = 1000, TOP = 420, FLARE_RANGE = 700, FLARE_LATE = 0.4;
 
 /** What a weapon goes for. The SAM killer hears radars and nothing else. */
 export const wants = (id: string, m: Mark) => id !== 'antirad' || m.target?.kind === 'sam' || m.target?.kind === 'radar';
@@ -44,6 +44,8 @@ export interface Missile extends Shot {
   guess: Vector3 | null;
   dead: boolean;
 }
+/** How far above a ground target to aim from `flat` metres away, so the last part is a glide down over the trees. */
+const over = (flat: number) => Math.min(160, 0.3 * Math.max(0, flat - 60));
 export function createMissiles(g: Game, damage: Damage, laser: Laser) {
   const list: Missile[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3();
   let n = 0;
@@ -128,8 +130,8 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
     } else if (m.mine || !m.told) {
       const t = markOf(g, m.target), far = t ? Math.hypot(t.pos.x - m.pos.x, t.pos.z - m.pos.z) : Infinity;
       if (!t) m.target = undefined;
-      // The last stretch is a straight run at the target. Until then it stays down.
-      if (t && far < 520) c.copy(t.pos).sub(m.pos).normalize();
+      // Near the end it pops up and comes down on the target, over the trees around it. Until then it stays low.
+      if (t && far < POP) { c.copy(t.pos).sub(m.pos); c.y += Math.min(260, 0.6 * Math.max(0, far - 20)); c.normalize(); }
       else {
         if (t) c.set(t.pos.x - m.pos.x, 0, t.pos.z - m.pos.z).normalize(); else { c.copy(m.dir).setY(0); if (c.lengthSq() < 1e-4) c.set(0, 0, -1); c.normalize(); }
         // Follow the ground under where it is heading now, or it would climb for hills it is turning away from.
@@ -160,7 +162,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
       const flat = at ? Math.hypot(at.x - m.pos.x, at.z - m.pos.z) : 0;
       // The tank buster climbs high and falls on the thin roof.
       if (at && m.weapon === 'tank') at.y += flat > 360 ? TOP : 0;
-      else if (at && !air) at.y += Math.min(160, 0.3 * Math.max(0, flat - 60));
+      else if (at && !air) at.y += over(flat);
     }
     // A SAM clears its own site before it turns over, and a swarm fans out first.
     if (at && !(m.weapon === 'sam' && m.age < 0.45) && !(m.weapon === 'swarm' && m.age < FAN)) turnTo(m.dir, c.copy(at).sub(m.pos).normalize(), k.turn * DEG * TICK);
