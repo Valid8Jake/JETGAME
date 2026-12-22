@@ -5,7 +5,7 @@ import { lookQuat, Vector3 } from '@/core/math';
 import { createBus } from '@/engine/bus';
 import { newJet, stepJet } from '@/flight';
 import { createStructures } from '@/world/structures';
-import { bombAim, combatRules, createCombat, gunSight } from './index';
+import { bombAim, combatRules, createCombat, gunSight, nothingToHear } from './index';
 
 /** Flat land at 30 m with real breakable blocks and, if asked, one tree, so no map change can move a test. */
 const LAND = 30;
@@ -267,8 +267,17 @@ describe('SAM killer', () => {
     me.input.fire = true; run(12, () => { me.input.aimY = 0.2; }); expect(all('down')[0]).toMatchObject({ target: 'sam-1', weapon: 'antirad' }); expect(g.targets.get('tr')!.hull).toBe(60);
   });
   it('fired at nothing finds a radar by itself, and another when that one dies', () => {
-    const me = jet('p1', 'blue', at(0, 330, 3500), N, 'antirad'); me.input.fire = true; run(T); target('r1', 'radar', at(400, LAND + 2, 200)); target('r2', 'radar', at(300, LAND + 2, -900));
+    const me = jet('p1', 'blue', at(0, 330, 3500), N, 'antirad'), far = target('far', 'radar', at(0, LAND, 9000)); me.input.fire = true; run(T); far.hull = 0; target('r1', 'radar', at(400, LAND + 2, 200)); target('r2', 'radar', at(300, LAND + 2, -900));
     run(1); expect([...g.shots.values()][0].target).toBe('r1'); g.targets.get('r1')!.hull = 0; run(12); expect(g.targets.get('r2')!.hull).toBe(0);
+  });
+  it('takes a ground gun when that is all there is, and a real radar first', () => {
+    const me = jet('p1', 'blue', at(0, 330, 3500), at(0, -0.08, -1).normalize(), 'antirad'); target('gun-1', 'truck', at(0, LAND + 2, 0)); run(0.8); expect(me.lock).toMatchObject({ targetId: 'gun-1', progress: 1 });
+    me.lock = { targetId: null, progress: 0 }; target('r1', 'radar', at(500, LAND + 2, 0)); run(0.8); expect(me.lock.targetId).toBe('r1');
+  });
+  it('stays on the rail when the match has no radars', () => {
+    const me = jet('p1', 'blue', at(0, 330, 3500), N, 'antirad'); target('tr', 'truck', at(0, LAND, 0)); const n = me.ammo[0];
+    expect(nothingToHear(g, me)).toBe(true); me.input.fire = true; run(0.5); expect(all('fire')).toHaveLength(0); expect(me.ammo[0]).toBe(n);
+    target('sam-1', 'sam', at(0, LAND + 2, 9000)); expect(nothingToHear(g, me)).toBe(false); me.input.fire = true; run(0.5); expect(all('fire').filter((e) => e.weapon === 'antirad')).toHaveLength(1);
   });
 });
 describe('cruise missile', () => {
@@ -287,6 +296,11 @@ describe('cruise missile', () => {
     launch(); run(1); g.ride = { x: 0, y: 0 }; run(1); expect(all('steer')).toHaveLength(0);
     const m = [...g.shots.values()][0]; g.ride = { x: 1, y: 0 }; run(2); expect(Math.atan2(m.vel.x, -m.vel.z)).toBeGreaterThan(1.3);
     expect(all('steer').length).toBeGreaterThan(7); g.ride = null; run(40); expect(all('gone')[0].why).toBe('hit');
+  });
+  it('levels off when you take hold of it in a dive, until you push up or down', () => {
+    launch(); run(1); const m = [...g.shots.values()][0]; (m as unknown as { dir: Vector3 }).dir.set(0, -0.77, -0.64).normalize(); const from = m.pos.y;
+    g.ride = { x: 1, y: 0 }; run(2); expect(Math.abs(m.vel.y)).toBeLessThan(2); expect(from - m.pos.y).toBeLessThan(150);
+    g.ride = { x: 0, y: -1 }; run(0.5); expect(m.vel.y).toBeLessThan(-50); const dive = m.vel.y; g.ride = { x: 0, y: 0 }; run(0.5); expect(m.vel.y).toBeCloseTo(dive, 0);
   });
   it('flown by hand it hits what you fly it into', () => {
     launch(); target('other', 'truck', at(-500, LAND + 2, 2200)); const m = [...g.shots.values()][0];

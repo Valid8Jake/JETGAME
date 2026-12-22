@@ -1,3 +1,4 @@
+import { nothingToHear } from '@/combat';
 import { CanvasTexture, LinearFilter, NoColorSpace, Vector3 } from 'three';
 import type { Game, JetState, MapId, WeaponId } from '@/contracts';
 import { toFt, toKt } from '@/core/units';
@@ -77,7 +78,7 @@ export function createScreens(): Screens {
       text(c, 'RDR', 10, 12, AMBER); text(c, String(km), w - 10 - textWidth(String(km)), 12, AMBER);
     });
   }
-  function stores(s: JetState, delta: boolean) {
+  function stores(g: Game, s: JetState, delta: boolean) {
     on('stores', BLACK, (w, h) => {
       const m = w / 2;
       const half = delta ? [0, 18, 9, 56, 24, 56, 24, 62, 12, 64, 58, 112, 58, 120, 14, 122, 12, 136, 0, 130] : [0, 18, 10, 62, 62, 96, 62, 112, 16, 106, 26, 132, 10, 128, 0, 136];
@@ -95,7 +96,8 @@ export function createScreens(): Screens {
         }
       }
       text(c, 'STORES', 6, 10, MINT);
-      text(c, `${SHORT[s.loadout.stations[s.station]]} ${s.ammo[s.station]}`, 10, h - 22, s.ammo[s.station] ? AMBER : RED);
+      const deaf = nothingToHear(g, s);
+      text(c, deaf ? 'NO RADARS' : `${SHORT[s.loadout.stations[s.station]]} ${s.ammo[s.station]}`, 10, h - 22, s.ammo[s.station] && !deaf ? AMBER : RED);
       const f = `FL ${s.flares}`; text(c, f, w - 8 - textWidth(f), h - 22, s.flares ? MINT : RED);
     });
   }
@@ -150,7 +152,7 @@ export function createScreens(): Screens {
       out.rpm += (rpmFor(s) - out.rpm) * (1 - Math.exp(-3 * dt)); egt += ((out.rpm > 0.93 ? 1 : out.rpm * 0.75) - egt) * (1 - Math.exp(-1.1 * dt));
       const tooLow = !s.onDeck && agl < 25, hurt = s.hull < 35;
       out.warning = blink && (s.threat || hurt);
-      radar(g, list); stores(s, s.loadout.jet === 'typhoon'); map(g, list);
+      radar(g, list); stores(g, s, s.loadout.jet === 'typhoon'); map(g, list);
       on('bars', BLACK, (w) => ([['RPM', out.rpm, MINT], ['EGT', egt, egt > 0.9 ? RED : AMBER], ['FUEL', s.boost / 100, s.boost < 20 && blink ? RED : CYAN]] as const).forEach(([n, v, k], i) => {
         const y = 4 + i * 19; text(c, n, 4, y, MINT); c.fillStyle = DIM; c.fillRect(48, y, w - 54, 14); c.fillStyle = k; c.fillRect(48, y, Math.round((v * (w - 54)) / 2) * 2, 14);
       }));
