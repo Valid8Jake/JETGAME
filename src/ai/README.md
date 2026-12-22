@@ -29,3 +29,7 @@ It flies the course `tries` times with no picture, in a fresh world, with normal
 `skill.ts`: reaction time and aim wobble, and how close to the limit it plans corners. Nothing else differs. With the same jet, ace beats easy about 4 to 1 and normal beats easy about 2 to 1.
 
 `createSim(levelSpec)` is the screenless match underneath, for your own tests.
+
+## Bot fights
+
+`src/modes/bots.ts`: five waves against you and Finch, or you and a mate. Tune it with `WAVES`, `JETS` and `CROWD` at the top. With a bot in the player's seat: easy against easy wins 3 of 3, normal against normal wins 1 of 3 and otherwise gets to the last wave, normal against ace loses in wave 4 or 5.
