@@ -38,7 +38,10 @@ export function createHud(stage: HTMLElement): Hud {
         pipKey = key; weapon.textContent = w.name.toUpperCase();
         pips.replaceChildren(...Array.from({ length: Math.min(8, total) }, (_, i) => h('div', { width: 12, height: 34, boxSizing: 'content-box', border: `2px solid ${CREAM}`, background: i < me.ammo[me.station] ? AMBER : 'transparent' })));
       }
-      p2.style.display = m.hideWeapons ? 'none' : 'flex';
+      // The cockpit's own panel shows speed, boost, stores and hull, so the plates make way for it.
+      const inside = rig.view === 'cockpit';
+      p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
+      hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
       set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, m.hint, CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
