@@ -75,6 +75,14 @@ describe('gun', () => {
     expect(all('down')[0]).toMatchObject({ target: 'p2', by: 'p1', weapon: 'gun', streak: 1 });
     expect(all('down')[0].dist).toBeGreaterThan(200);
   });
+  it('does triple damage to ground targets from an A-10, and only to those', () => {
+    const first = (jetId: JetState['loadout']['jet'], ground: boolean) => {
+      start(); const me = jet('p1', 'blue', at(0, Y, 0), N); me.loadout.jet = jetId;
+      if (ground) target('t', 'truck', at(0, Y, -300)); else jet('p2', 'red', at(0, Y, -300), N);
+      me.input.gun = true; run(1); return all('hit')[0].dmg;
+    };
+    const plain = first('f16', true); expect(first('a10', true)).toBe(plain * 3); expect(first('a10', false)).toBe(plain);
+  });
   it('leads a crossing jet, but not past 900 m, and never hits a friend', () => {
     const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(-60, Y, -450), E, 'heat', { local: false });
     me.input.gun = true; run(0.7, () => me.quat.copy(lookQuat(foe.pos.clone().sub(me.pos))));

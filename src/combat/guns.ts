@@ -1,6 +1,7 @@
 import type { Game, JetState, Team } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { forwardOf, Vector3 } from '@/core/math';
+import { SPECS } from '@/flight/specs';
 import { closest, enemies, GUN, sight, TICK } from './aim';
 
 export interface Round { id: string; by: string; team: Team; pos: Vector3; prev: Vector3; vel: Vector3; age: number; life: number; dmg: number; mine: boolean; dead: boolean }
@@ -61,7 +62,8 @@ export function createGuns(g: Game) {
           hit = r.dead = true;
           p.lerpVectors(r.prev, r.pos, Math.min(near.k, wk));
           g.fx.puff({ pos: p, vel: m.vel, size: 0.9, grow: 5, life: 0.16, colour: '#fff3d0', lit: true });
-          if (r.mine) g.bus.emit({ t: 'hit', target: m.id, by: r.by, dmg: r.dmg, pos: p.toArray(), weapon: 'gun' });
+          const jet = m.target && g.jets.get(r.by), dmg = r.dmg * (jet ? (SPECS[jet.loadout.jet].traits?.gunGround ?? 1) : 1);
+          if (r.mine) g.bus.emit({ t: 'hit', target: m.id, by: r.by, dmg, pos: p.toArray(), weapon: 'gun' });
           if (r.mine && w?.what === 'block') chip(r, w.pos);
           break;
         }
