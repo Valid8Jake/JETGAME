@@ -249,6 +249,9 @@ describe('cruise missile', () => {
     run(40, () => { const m = [...g.shots.values()][0]; if (m && m.pos.z < 3200 && m.pos.z > 700) { const over = m.pos.y - world.height(m.pos.x, m.pos.z); low = Math.min(low, over); high = Math.max(high, over); } });
     expect(low).toBeGreaterThan(12); expect(high).toBeLessThan(150); expect(all('gone')[0].why).toBe('hit'); expect(g.targets.get('t')!.hull).toBe(0);
   });
+  it('comes down over a tree in front of the target', () => {
+    start({ world: flatWorld([], { x: 185, z: 380, h: 60, r: 30 }) }); launch(); run(40); expect(all('gone')[0].why).toBe('hit');
+  });
   it('is steered by hand while its camera fills the screen, then finds its own way again', () => {
     launch(); run(1); g.ride = { x: 0, y: 0 }; run(1); expect(all('steer')).toHaveLength(0);
     const m = [...g.shots.values()][0]; g.ride = { x: 1, y: 0 }; run(2); expect(Math.atan2(m.vel.x, -m.vel.z)).toBeGreaterThan(1.3);
