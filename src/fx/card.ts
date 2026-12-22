@@ -7,7 +7,7 @@ export function onStage(p: Vector3, cam: PerspectiveCamera): { x: number; y: num
   v.copy(p).applyMatrix4(cam.matrixWorldInverse);
   if (v.z > 0) return null;
   v.applyMatrix4(cam.projectionMatrix);
-  const box = document.documentElement, k = Math.min(box.clientWidth / 1440, box.clientHeight / 810);
+  const box = document.querySelector('#view') ?? document.documentElement, k = Math.min(box.clientWidth / 1440, box.clientHeight / 810);
   return { x: 720 + v.x * (box.clientWidth / k / 2), y: 405 - v.y * (box.clientHeight / k / 2) };
 }
 /** Bracket and label that follow something in the world. Sizes from the design. */

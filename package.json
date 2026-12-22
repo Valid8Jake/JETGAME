@@ -9,6 +9,7 @@
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "goggles": "npm run build && node bridge/goggles.mjs",
     "shot": "node tools/shot.mjs",
     "design-shots": "node tools/design-shots.mjs"
   },

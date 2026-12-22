@@ -60,8 +60,10 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   const openPause = () => { trail.length = 0; app.go('pause'); };
 
   const fit = () => {
-    const w = innerWidth, ht = innerHeight, k = Math.min(w / STAGE_W, ht / STAGE_H);
-    stage.style.transform = `translate(${(w - STAGE_W * k) / 2}px, ${(ht - STAGE_H * k) / 2}px) scale(${k})`;
+    const k = Math.min(innerWidth / STAGE_W, innerHeight / STAGE_H), on = app.goggles.on, w = on ? STAGE_W * k : innerWidth, ht = on ? STAGE_H * k : innerHeight;
+    stage.style.transform = `translate(${(innerWidth - STAGE_W * k) / 2}px, ${(innerHeight - STAGE_H * k) / 2}px) scale(${k})`;
+    // The goggles picture is always 16:9, centred in the screen.
+    Object.assign(canvas.style, on ? { left: `${(innerWidth - w) / 2}px`, top: `${(innerHeight - ht) / 2}px`, width: `${w}px`, height: `${ht}px` } : { left: '', top: '', width: '', height: '' });
     app.renderer.resize(w, ht);
   };
   addEventListener('resize', fit);
@@ -78,6 +80,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
       app.renderer.setGoggles(worn);
       // Style rule: the HUD keeps to the middle 80%, because the edges are hard to see in the goggles.
       stage.toggleAttribute('data-goggles', worn);
+      fit();
     }
     try { if (match) match.frame(dt, draw); else app.sound.update(dt, null, menuCam); }
     catch (e) { console.error(e); if (match) { try { app.quit(); } catch { match = null; } app.go('main', { message: 'The match stopped. Back at the menu.' }); } }
