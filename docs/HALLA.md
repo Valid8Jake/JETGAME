@@ -13,7 +13,7 @@ Follows Kessa Dam: same people, same storm, next night. Our own story, place and
 | 1 | Black water | In the air at dusk, out over a storm sea. Waterspouts walk between you and the ship. Go round, or bomb a spout's foot to break it | A jet reaches her |
 | 2 | The ice road | Three bergs, washed out by the Kessa flood, plug the channel. Mines are moored round their feet: shoot one and the chain cracks the ice. Bombs work too. Ice squeezes her hull while she waits | Her way is clear |
 | 3 | The Sisters | Two sea forts, each with a searchlight. They only ever look at **one** jet, and their guns only hit what is lit. One jet takes the light, the other puts out the lamps | Both lamps out |
-| 4 | Shut the door | Six raider boats chase her. A rock arch stands over the channel. Once she is under it, break **both** legs and it falls on them. Dropped too soon, the boats must be sunk one by one | No boats left |
+| 4 | Shut the door | Six raider boats chase her. A rock arch stands over the channel. Once she is under it, break **both** legs and it falls on them. A count shows how long is left. Boats that get through must be sunk one by one | No boats left |
 | 5 | The Kite | The eye of the storm. A gun station hangs under a gasbag on four cables, with two fighters round it. Cut all four moorings and it comes down | It falls |
 | 6 | Halla | One last berg in the harbour mouth, then she docks and the town lights up, house by house | She is at the quay |
 

@@ -2,7 +2,7 @@
 import { giveOrder, type Order } from '@/ai';
 import type { Game, JetState, Loadout } from '@/contracts';
 import { SKINS } from '@/jets/skins';
-import { boats, THROUGH } from './convoy';
+import { boats, boatsPast, THROUGH } from './convoy';
 import { FORT_Z, KITE, laneX, lane, legAim } from './site';
 import type { StageName } from './story';
 
@@ -35,7 +35,10 @@ export function decide(g: Game, me: JetState, s: Sight): [string, Order] {
       return i !== undefined && s.quiet > 5 ? hit(`light-${i + 1}`) : wing();
     }
     case 'door': {
-      const chase = nearestOf(boats(g), (b) => b.pos.distanceTo(me.pos));
+      const chase = nearestOf(boats(g), (b) => b.pos.z);
+      // Any that got through are shooting at her: those first, always the one closest to her, so he sees each run through.
+      const loose = nearestOf(boatsPast(g), (b) => b.pos.z);
+      if (loose) return hit(loose.id);
       if (!s.legs.length) return chase ? hit(chase.id) : wing();
       // One leg can go early. The last one waits for the ship.
       if (s.legs.length === 2 || s.shipZ < THROUGH) {

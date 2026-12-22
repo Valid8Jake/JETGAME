@@ -6,7 +6,7 @@ import { combatRules } from '@/combat';
 import { lookQuat, smoothstep } from '@/core/math';
 import { hash2 } from '@/core/noise';
 import { fmtKm } from '@/core/units';
-import { addBoats, boats, boatId, BOATS, clearAt, createConvoyView, SHIP, stepBoats, stepShip, THROUGH, type Way } from '@/halla/convoy';
+import { addBoats, boats, boatId, BOATS, boatsPast, clearAt, createConvoyView, SHIP, stepBoats, stepShip, THROUGH, timeToDrop, type Way } from '@/halla/convoy';
 import { createFinch, FINCH } from '@/halla/finch';
 import { createBeams, createLamps, lampPos, LIGHT_REACH, type Lamps } from '@/halla/lamps';
 import { BERGS, FORT_HOLD, FORTS, HALLA, HALLA_LEVEL, HALLA_LIGHT, KITE, KITE_HOLD, lane, laneX, LAMP_UP, legAim, MINE_BLAST, MINES, MOORINGS, QUAY_Z, SHIP_START, STACKS, START } from '@/halla/site';
@@ -28,7 +28,12 @@ export const SUPPLY = 300;
 /** Losing jets only costs time. Losing her is the end. */
 const ENDINGS = { won: 'Halla has its lights back', sunk: 'The Patience went down' };
 /** What each trouble takes off her hull in a second, out of 100. */
-const HARM = { ice: 0.45, lamp: 0.35, far: 0.1, near: 0.32, kite: 0.32 }, HEAL = 0.35, TOUGH = { easy: 0.55, normal: 1, ace: 1.3 };
+const HARM = { ice: 0.45, lamp: 0.35, far: 0.04, near: 0.14, kite: 0.32 }, HEAL = 0.35, TOUGH = { easy: 0.55, normal: 1, ace: 1.3 };
+/** Why she was lost, for the results, and what to do about it next time. */
+const LOST: Record<StageName, [string, string]> = {
+  swell: ['Lost at sea', 'REACH HER SOONER'], floes: ['Crushed by the ice', 'OPEN THE ICE BEFORE SHE GETS TO IT'], sisters: ['Shot by the forts', 'BREAK BOTH LAMPS SOONER'],
+  door: ['Sunk by the raider boats', 'DROP THE ARCH BEFORE THE BOATS PASS IT, OR SINK THEM FAST'], kite: ['Shot by the Kite', 'CUT ALL FOUR CABLES SOONER'], harbour: ['Crushed by the ice', 'OPEN THE HARBOUR SOONER'],
+};
 const KESTREL: Loadout = { jet: 'su35', skin: { ...SKINS.midnight }, callsign: 'Kestrel', stations: ['heat', 'heat', 'heat', 'heat'] };
 const LEGS: (-1 | 1)[] = [-1, 1], legId = (k: -1 | 1) => (k < 0 ? 'leg-1' : 'leg-2');
 
@@ -274,7 +279,7 @@ const def: ModeDef = {
       const cols = [me, mate], row = (label: string, f: (s: Seat) => string | number) => ({ label, values: cols.map((s) => String(f(s))) }), won = over!.how === 'won', hull = Math.round(ship.hull);
       const rows = [row('Mines, lamps, cables', (s) => s.work), row('Boats sunk', (s) => s.boats), row('Fighters down', (s) => s.jets), row('Time in the light', (s) => `${Math.round(s.lit)} s`), row('Jets lost', (s) => s.lost)];
       const best = !won ? undefined : hull > 90 ? 'Bree says there is not a scratch on her' : shut >= 0 && !early ? 'You shut the door behind her' : me.lost + mate.lost === 0 ? 'Two jets out, the same two jets back' : undefined;
-      return { won, title: ENDINGS[over!.how], sub: won ? `Hull ${hull}%` : `${fmtKm(Math.max(0, ship.pos.z - DOCK))} km short`, heads: [callOf(me), callOf(mate)], rows, best };
+      return { won, title: ENDINGS[over!.how], sub: won ? `Hull ${hull}%` : LOST[stage][0], heads: [callOf(me), callOf(mate)], rows, best };
     }
 
     return {
@@ -340,6 +345,11 @@ const def: ModeDef = {
         if (ship.hull < 28) once('bad', SAY.bad);
         if (stage === 'sisters' && t > 14 && lamps.lit) once('lit', lamps.lit === me.j.id ? SAY.litYou : SAY.litFinch);
         if (stage === 'door' && shut < 0 && z < THROUGH) once('now', SAY.now);
+        if (stage === 'door' && z < THROUGH) {
+          const time = timeToDrop(g);
+          if (shut < 0 && time && time.first < 11) once('hurry', SAY.hurry);
+          if (boatsPast(g).length) once('loose', SAY.loose);
+        }
         if (stage === 'kite' && fell >= 0) once('fell', SAY.down);
         if (stage === 'kite' && t < 1) once('boatsOut', SAY.boatsOut);
       },
@@ -357,14 +367,14 @@ const def: ModeDef = {
     };
 
     function hud(): HudModel {
-      const j = me.j, t = g.time - since, markers: HudMarker[] = [], m: HudModel = { markers, topLeft: [TITLES[stage]] }, o = mate.j, far = o.pos.distanceTo(j.pos), hull = Math.ceil(ship.hull), z = ship.pos.z;
+      const j = me.j, markers: HudMarker[] = [], m: HudModel = { markers, topLeft: [TITLES[stage]] }, o = mate.j, far = o.pos.distanceTo(j.pos), hull = Math.ceil(ship.hull), z = ship.pos.z;
       const goal = (text: string) => m.topLeft!.push(text), mark = (pos: Vector3, label: string, colour = AMBER, size = 46, id?: string) => markers.push({ pos, label, colour, size, id }), km = (p: Vector3) => `${fmtKm(p.distanceTo(j.pos))} KM`;
       m.parts = [
         { name: nameOf(mate).slice(0, 8), value: !o.alive ? `0:${String(Math.max(0, Math.ceil(BACK - mate.down))).padStart(2, '0')}` : `${fmtKm(far)} KM`, colour: !o.alive ? RED : undefined },
         { name: 'PATIENCE', value: `${hull}%`, colour: hull < 35 ? RED : undefined },
       ];
       if (radio.now) { const said = `${radio.now.who}: ${radio.now.text}`; if (g.settings.hints) m.hint = said; else m.topLeft!.push(said); }
-      if (over) { m.title = ENDINGS[over.how].toUpperCase(); m.titleColour = over.how === 'won' ? AMBER : RED; m.hideWeapons = true; return m; }
+      if (over) { m.title = ENDINGS[over.how].toUpperCase(); m.titleColour = over.how === 'won' ? AMBER : RED; if (over.how !== 'won') m.sub = LOST[stage][1]; m.hideWeapons = true; return m; }
       if (o.alive) mark(o.viewPos, nameOf(mate), MINT, Math.max(30, Math.min(150, 5200 / Math.max(20, far))), o.id);
       if (!j.alive && onFoot) { m.hideWeapons = true; m.hint = undefined; return m; }
       if (!j.alive) { m.title = 'JET LOST'; m.titleColour = RED; m.sub = `BACK IN ${Math.max(1, Math.ceil(BACK - me.down))}, BEHIND THE PATIENCE`; m.hideWeapons = true; return m; }
@@ -397,14 +407,20 @@ const def: ModeDef = {
           break;
         }
         case 'door': {
-          const n = boats(g).length, under = z < THROUGH, up = LEGS.filter((k) => !legCut(k));
+          const n = boats(g).length, under = z < THROUGH, up = LEGS.filter((k) => !legCut(k)), loose = boatsPast(g), time = timeToDrop(g);
           goal(`Raider boats ${n} of ${BOATS}`);
-          goal(!up.length ? (early || boats(g).some((b) => b.pos.z < 0) ? 'Sink what is left' : 'It is shut. Watch them find out') : under ? 'Drop the arch on them' : up.length === 2 ? 'Break one leg of the arch' : 'Wait for her, then the other leg');
-          for (const k of up) mark(legAim(k), `LEG ${km(legAim(k))}`, under || up.length === 2 ? AMBER : MINT, 56, legId(k));
+          goal(!up.length ? (loose.length ? 'Sink the ones that got through' : 'It is shut. Watch them find out') : under ? (time ? 'Drop the arch on them' : 'Too late for the arch. Sink them') : up.length === 2 ? 'Break one leg of the arch' : 'Wait for her, then the other leg');
+          if (time) for (const k of up) mark(legAim(k), `LEG ${km(legAim(k))}`, under || up.length === 2 ? AMBER : MINT, 56, legId(k));
           for (let i = 0; i < BOATS; i++) { const b = g.targets.get(boatId(i)); if (b && b.hull > 0 && b.pos.distanceTo(j.pos) < 2600) mark(b.pos, 'BOAT', RED, 30, b.id); }
-          if (up.length && under && t > 2) { m.title = 'NOW'; m.titleColour = AMBER; m.sub ??= 'SHE IS THROUGH. DROP IT'; }
+          if (loose.length) { m.alert = `${loose.length} ${loose.length > 1 ? 'BOATS' : 'BOAT'} GOT THROUGH, SINK ${loose.length > 1 ? 'THEM' : 'IT'}`; }
+          if (up.length && under && time) {
+            // The number is how long there is to catch every boat, then how long to catch any.
+            const all = time.first > 0.5 && !loose.length, s = Math.ceil(all ? time.first : time.last);
+            m.title = `DROP THE ARCH: ${s}`; m.titleColour = s <= 10 || !all ? RED : AMBER;
+            m.sub ??= all ? 'BEFORE THE BOATS GET THROUGH' : 'CATCH THE LAST OF THEM';
+          }
           else if (up.length === 1) m.sub ??= `SHE IS THROUGH IN ${Math.max(1, Math.ceil((z - THROUGH) / SHIP.speed))}`;
-          if (up.length) bombIn();
+          if (up.length && time) bombIn();
           break;
         }
         case 'kite': {
