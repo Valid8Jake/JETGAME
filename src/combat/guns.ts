@@ -1,7 +1,7 @@
 import type { Game, JetState, Team } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { forwardOf, Vector3 } from '@/core/math';
-import { closest, enemies, GUN, gunTarget, lead, offAngle, TICK, turnTo } from './aim';
+import { closest, enemies, GUN, sight, TICK } from './aim';
 
 export interface Round { id: string; by: string; team: Team; pos: Vector3; prev: Vector3; vel: Vector3; age: number; life: number; dmg: number; mine: boolean; dead: boolean }
 /** Rounds are real things that fly, so near misses go on to hit the hill behind. */
@@ -42,13 +42,7 @@ export function createGuns(g: Game) {
       if (h <= 0) {
         h += 1 / GUN.rate;
         forwardOf(s.quat, f);
-        const m = gunTarget(g, s), from = aim.copy(s.pos).addScaledVector(f, 8).clone(), d = f.clone();
-        if (m) {
-          // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then closes some of what is left.
-          const want = lead(from, m, GUN.speed, new Vector3()), straight = m.pos.clone().sub(from).normalize(), help = s.bot ? 0.5 : [0, 0.5, 0.85][g.settings.aimHelp];
-          d.add(want).sub(straight).normalize();
-          turnTo(d, want, offAngle(d, ZERO, want) * help);
-        }
+        const from = aim.copy(s.pos).addScaledVector(f, 8).clone(), d = sight(g, s, from, GUN.speed, GUN.range);
         shoot(s.id, s.team, from, d, GUN.speed, GUN.range, GUN.damage, GUN.spread);
       }
       heat.set(s.id, h);
@@ -83,5 +77,4 @@ export function createGuns(g: Game) {
     dispose: off,
   };
 }
-const ZERO = new Vector3();
 export type Guns = ReturnType<typeof createGuns>;
