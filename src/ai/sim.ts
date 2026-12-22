@@ -1,4 +1,5 @@
 /** Flies bots with no picture and no waiting, for medal times and tests. Same flight model, world and 60 Hz as the game. */
+import { blankFoot } from '@/input/defaults';
 import type { Bus, Game, GameEvent, Input, JetId, JetState, LevelSpec, Loadout, MatchSetup, Pilot, Settings } from '@/contracts';
 import { lookQuat, Vector3 } from '@/core/math';
 import { newJet, resetJet, SPECS, stepJet } from '@/flight';
@@ -19,7 +20,7 @@ export function createSim(level: LevelSpec, o: { difficulty?: Settings['difficul
     shots: new Map(), soldiers: new Map(), world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: true,
     setup: { mode: 'free', map: level.map, seed: level.seed, players: [], me: '' } as MatchSetup, online: false,
     fx: { puff: nothing, explosion: nothing, ring: nothing, chunks: nothing, shake: nothing, flash: nothing, update: nothing, dispose: nothing },
-    booms: [], timeScale: 1, rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
+    booms: [], timeScale: 1, footInput: blankFoot(), rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
       const boom = { ...b, seq: game.booms.length + 1 };
       game.booms.push(boom);

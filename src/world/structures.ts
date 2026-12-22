@@ -1,5 +1,5 @@
 import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import type { Boom, Broken, Hit, StructureDef, StructurePlacement } from '@/contracts';
+import type { Boom, Broken, Hit, SolidBox, StructureDef, StructurePlacement } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { makeToon } from '@/render/toon';
 
@@ -48,6 +48,8 @@ export function createStructures(list: StructurePlacement[], ground: (x: number,
   const debris = new InstancedMesh(box, debrisMat, 160), falling: Falling[] = [];
   debris.count = 0; debris.frustumCulled = false; root.add(debris);
 
+  const solidBox: SolidBox = { x: 0, y: 0, z: 0, hx: 0, hy: 0, hz: 0, cos: 1, sin: 0, strength: 0, structure: '', index: 0 };
+
   return {
     root,
     standing(id: string) { const b = byId.get(id); return b ? b.left / b.whole.length : 0; },
@@ -83,6 +85,24 @@ export function createStructures(list: StructurePlacement[], ground: (x: number,
         });
       }
       return hit;
+    },
+    /** Whole blocks touching a ball. */
+    near(x: number, y: number, z: number, radius: number, each: (b: SolidBox) => void) {
+      for (const b of all) {
+        const wx = x - b.p.x, wy = y - b.p.y, wz = z - b.p.z, reach = b.r + radius;
+        if (!b.left || wx * wx + (wy - b.cy) ** 2 + wz * wz > reach * reach) continue;
+        const lx = wx * b.cos - wz * b.sin, lz = wx * b.sin + wz * b.cos, list = b.p.def.blocks;
+        for (let i = 0; i < list.length; i++) {
+          if (!b.whole[i]) continue;
+          const k = list[i], [px, py, pz] = k.pos, [sx, sy, sz] = k.size;
+          const dx = Math.max(0, Math.abs(lx - px) - sx / 2), dy = Math.max(0, Math.abs(wy - py) - sy / 2), dz = Math.max(0, Math.abs(lz - pz) - sz / 2);
+          if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
+          const o = solidBox;
+          o.x = b.p.x + px * b.cos + pz * b.sin; o.y = b.p.y + py; o.z = b.p.z - px * b.sin + pz * b.cos;
+          o.hx = sx / 2; o.hy = sy / 2; o.hz = sz / 2; o.cos = b.cos; o.sin = b.sin; o.strength = k.strength; o.structure = b.p.id; o.index = i;
+          each(o);
+        }
+      }
     },
     apply(boom: Boom, out: Broken['blocks']) {
       for (const b of all) {
