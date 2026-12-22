@@ -1,17 +1,37 @@
+import { Scene } from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { Combat, Game, GameEvent, JetId, JetState, Loadout, Target, Team, WeaponId, World } from '@/contracts';
+import type { Boom, Broken, Combat, Game, GameEvent, Hit, JetId, JetState, Loadout, StructurePlacement, Target, Team, WeaponId, World } from '@/contracts';
 import { lookQuat, Vector3 } from '@/core/math';
 import { createBus } from '@/engine/bus';
 import { newJet, stepJet } from '@/flight';
-import { createWorld } from '@/world';
+import { createStructures } from '@/world/structures';
 import { bombAim, combatRules, createCombat } from './index';
 
-/** A real world, flight model and combat, with no screen. High up unless a test says otherwise. */
+/** Flat land at 30 m with real breakable blocks and, if asked, one tree, so no map change can move a test. */
+const LAND = 30;
+interface Tree { x: number; z: number; h: number; r: number }
+function flatWorld(blocks: StructurePlacement[] = [], tree?: Tree): World {
+  const built = createStructures(blocks, () => LAND);
+  let stands = !!tree;
+  return {
+    scene: new Scene(), map: 'islands', water: null, route: [], height: () => LAND, ground: () => LAND, standing: built.standing,
+    sweep(a: Vector3, b: Vector3, radius: number): Hit | null {
+      const len = a.distanceTo(b), k = b.y - radius * 0.6 < LAND ? Math.max(0, Math.min(1, (a.y - radius * 0.6 - LAND) / Math.max(1e-6, a.y - b.y))) : 2;
+      const land: Hit | null = k <= 1 ? { pos: a.clone().lerp(b, k).setY(LAND), normal: new Vector3(0, 1, 0), what: 'ground', dist: len * k } : null;
+      const block = built.sweep(a, b, radius, land ? land.dist : Infinity);
+      if (block) return block;
+      if (tree && stands && Math.hypot(b.x - tree.x, b.z - tree.z) < tree.r && b.y < LAND + tree.h) return { pos: b.clone(), normal: new Vector3(0, 1, 0), what: 'tree', dist: 0 };
+      return land;
+    },
+    apply(b: Boom): Broken { const out: Broken = { trees: [], blocks: [], ground: b.dig > 0, water: false }; built.apply(b, out.blocks); if (tree && Math.hypot(b.x - tree.x, b.z - tree.z) < b.radius + tree.r) stands = false; return out; },
+  } as unknown as World;
+}
+/** Real flight, blocks and combat, with no screen. High up unless a test says otherwise. */
 const T = 1 / 60, Y = 900;
 let g: Game, combat: Combat, log: GameEvent[], world: World, booms: number;
 const skin: Loadout['skin'] = { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' };
 function start(o: { host?: boolean; world?: World } = {}) {
-  world = o.world ?? createWorld({ map: 'islands', seed: 7 }); log = []; booms = 0;
+  world = o.world ?? flatWorld(); log = []; booms = 0;
   const bus = createBus(), nothing = () => {};
   g = {
     phase: 'play', settings: { aimHelp: 1, autoLevel: true }, shots: new Map(), world, jets: new Map(), targets: new Map(), bus, time: 0, isHost: o.host ?? true, booms: [],
@@ -41,7 +61,7 @@ const all = <K extends GameEvent['t']>(t: K) => log.filter((e) => e.t === t) as 
 const N = new Vector3(0, 0, -1), E = new Vector3(1, 0, 0), at = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** Lock on, then fire once. */
 const shoot = (s: JetState, foe?: JetState) => { run(1.6, () => foe && s.quat.copy(lookQuat(foe.pos.clone().sub(s.pos)))); expect(s.lock.progress).toBe(1); s.input.fire = true; run(T); };
-const flat = (() => { let w: World; return () => { w ??= createWorld({ map: 'islands', seed: 7 }); for (let i = 0; i < 4000; i++) { const x = (i % 63) * 90 - 2800, z = Math.floor(i / 63) * 90 - 2800, h = w.ground(x, z); if (h > 25 && [[-60, 0], [60, 0], [0, 60], [0, -60]].every(([a, b]) => Math.abs(w.ground(x + a, z + b) - h) < 14)) return at(x, h, z); } throw new Error('no flat land'); }; })();
+const flat = () => at(0, LAND, 0);
 
 beforeEach(() => start());
 describe('gun', () => {
@@ -64,7 +84,7 @@ describe('gun', () => {
   });
   it('chips the world with every sixth round that hits a tree or block', () => {
     const p = flat(), block = { pos: [0, 100, 0] as [number, number, number], size: [40, 200, 6] as [number, number, number], color: '#888', strength: 2, anchor: true };
-    start({ world: createWorld({ map: 'islands', seed: 7, structures: [{ id: 'wall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'wall', blocks: [block] } }] }) });
+    start({ world: flatWorld([{ id: 'wall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'wall', blocks: [block] } }]) });
     const from = p.clone().add(at(0, 150, 400)), me = jet('p1', 'blue', from, N);
     me.input.gun = true; run(1.2, () => { me.pos.copy(from); me.quat.copy(lookQuat(N)); });
     expect(booms).toBeGreaterThan(0); expect(booms).toBeLessThan(5);
@@ -102,7 +122,7 @@ describe('heat seeker', () => {
   it('fired without a lock flies straight and blows up what it meets', () => {
     const p = flat(), me = jet('p1', 'blue', p.clone().add(at(0, 200, 400)), at(0, -0.45, -1).normalize());
     me.input.fire = true; run(4, () => { me.input.aimY = 0.6; });
-    expect(all('gone')[0].why).toBe('ground'); expect(world.ground(all('boom')[0].boom.x, all('boom')[0].boom.z)).toBeLessThan(all('boom')[0].boom.y - 1);
+    expect(all('gone')[0].why).toBe('ground'); expect(all('boom')[0].boom).toMatchObject({ radius: 9, dig: 0.6, by: 'p1' });
   });
 });
 describe('radar missile', () => {
@@ -136,10 +156,15 @@ describe('bombs', () => {
   it('a laser bomb curves on to what you point at', () => { expect(drop('laser', true, 220).hull).toBe(0); expect(all('lase')[0]).toMatchObject({ target: 't', on: true }); });
   it('and on to what a wingman points at', () => expect(drop('laser', false, 220, () => { jet('p2', 'blue', flat().add(at(0, 600, 900)), N, 'heat', { local: false }).vel.set(0, 0, 0); g.bus.emit({ t: 'lase', by: 'p2', target: 't', on: true }, true); }).hull).toBe(0));
   it('but falls straight with no laser', () => { expect(drop('laser', false, 220).hull).toBe(100); expect(all('gone')[0].why).toBe('ground'); });
+  it('smashes through a treetop instead of going off up there', () => {
+    start({ world: flatWorld([], { x: 0, z: 8, h: 20, r: 7 }) });
+    expect(drop('laser', true, 60).hull).toBe(0);
+    expect(all('boom').map((e) => e.boom.kind).slice(0, 2)).toEqual(['clip', 'blast']);
+  });
   it('a bunker buster lands where bombAim says and breaks concrete a laser bomb cannot', () => {
     const p = flat(), block = (y: number) => ({ pos: [0, y, 0] as [number, number, number], size: [16, 6, 16] as [number, number, number], color: '#888', strength: 5, anchor: true });
     for (const [w, left] of [['laser', 1], ['bunker', 0]] as const) {
-      start({ world: createWorld({ map: 'islands', seed: 7, structures: [{ id: 'hall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'hall', blocks: [block(3), block(9)] } }] }) });
+      start({ world: flatWorld([{ id: 'hall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'hall', blocks: [block(3), block(9)] } }]) });
       drop(w, true, 0, () => target('hall', 'bunker', p.clone().setY(p.y + 6), { structure: 'hall', radius: 9 }));
       expect(world.standing('hall')).toBe(left);
       expect(all('down').filter((e) => e.target === 'hall').map((e) => e.by)).toEqual(left ? [] : ['p1']);

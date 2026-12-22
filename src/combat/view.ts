@@ -115,7 +115,7 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
         // A string of round puffs, evenly spaced however fast it goes.
         const gap = 9;
         b.copy(m.dir).multiplyScalar(-3).add(p);
-        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); if (from.distanceTo(eye) > 34) g.fx.puff({ pos: from, size: 0.8, grow: 1.5, life: 1.7, colour: m.weapon === 'sam' ? '#c4b0c0' : '#dccbdc', lit: true }); }
+        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); if (from.distanceTo(eye) > 34) g.fx.puff({ pos: from, size: 0.8, grow: 1, life: 1.8, colour: m.weapon === 'sam' ? '#a893ae' : '#c4aeca', lit: true }); }
       }
       for (const [w, mesh] of bodies) done(mesh, count.get(w) ?? 0);
       done(flames, fl);

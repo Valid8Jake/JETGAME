@@ -26,6 +26,8 @@ export interface Missile extends Shot {
   spot: Vector3 | null;
   /** Seconds since it lost its target for good. It gives up soon after. */
   lost: number;
+  /** Seconds a bomb still ignores trees after breaking through one. */
+  crash: number;
   /** What it believes about how its target is moving. Always a moment late, which is what a hard turn beats. */
   guess: Vector3 | null;
   dead: boolean;
@@ -34,7 +36,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
   const list: Missile[] = [], a = new Vector3(), b = new Vector3(), c = new Vector3();
   let n = 0;
   const add = (id: string, weapon: string, by: string, team: Team, pos: Vector3, vel: Vector3, dir: Vector3, target: string | undefined, mine: boolean) => {
-    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, dead: false };
+    const m: Missile = { id, weapon, by, team, target, pos: pos.clone(), prev: pos.clone(), vel: vel.clone(), dir: dir.clone().normalize(), speed: vel.length(), age: 0, mine, blind: 0, decoy: null, spot: null, lost: target ? 0 : -1, guess: null, crash: 0, dead: false };
     list.push(m); g.shots.set(id, m);
     return m;
   };
@@ -155,8 +157,16 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
             continue;
           }
         }
+        // Bombs are heavy: they smash through a treetop and go off on the ground, so a wood does not hide a target.
+        // Online the tree takes a moment to fall, so the next ones are ignored until then.
+        m.crash = Math.max(0, m.crash - TICK);
+        if (k.drop && w?.what === 'tree' && m.pos.y > g.world.height(m.pos.x, m.pos.z)) {
+          if (!m.crash) { m.crash = 0.3; g.boom({ kind: 'clip', x: w.pos.x, y: w.pos.y, z: w.pos.z, radius: 4, dig: 0, power: 1, by: m.by }); }
+          continue;
+        }
         if (w) {
           m.pos.copy(w.pos);
+          if (k.drop && w.what === 'tree') m.pos.y = g.world.height(m.pos.x, m.pos.z);
           // A bunker buster goes through what it hits first and blows up inside.
           if (m.weapon === 'bunker') m.pos.addScaledVector(m.dir, w.what === 'block' ? 9 : 4);
           const own = !!w.structure && w.structure === t?.target?.structure;
