@@ -237,7 +237,7 @@ const def: ModeDef = {
       lensOn = true;
       if (watch) aim.set(MID.x, SITE.ground + 30, MID.z); else aim.set(p.x - Math.sin(e) * 34, p.y + lerp(1.5, -4, slow), p.z - Math.cos(e) * 34);
       cam.position.copy(lens); cam.quaternion.copy(lookQuat(aim.sub(lens)));
-      cam.fov = watch ? 32 : lerp(66, 62, slow); cam.updateProjectionMatrix();
+      cam.fov = watch ? 22 : lerp(66, 62, slow); cam.updateProjectionMatrix();
       return true;
     }
 
