@@ -48,7 +48,7 @@ export function createHud(stage: HTMLElement): Hud {
       stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
-      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints ? m.hint : '', CREAM);
+      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
       const pk = JSON.stringify(m.parts ?? []);
