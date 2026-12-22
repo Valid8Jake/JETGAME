@@ -43,11 +43,15 @@ export function createLobby(app: App, onChange: () => void) {
     if (!s.mate || s.role !== 'host') return;
     s.start(phase === 'lobby' ? makeSetup(own, s.mate.loadout, false) : { ...setup!, players: [{ ...setup!.players[0], loadout: own }, { ...setup!.players[1], loadout: matched(s.mate.loadout, own) }] });
   };
+  /** Tell the mate who we are and what we fly, as soon as there is someone to tell. */
+  let told = false;
+  const tell = () => { if (!told && s.state === 'connected') { told = true; s.setReady(mine(), false); } };
   const check = () => {
-    if (s.state !== 'connected' || !s.mate) {
-      ready = false;
-      if (phase === 'walk') { stop(); app.go('duel', { message: 'Your mate left. Get a new code, or fight a bot.' }); return; }
-    } else {
+    if (s.state !== 'connected') {
+      if (phase === 'lobby') ready = told = false;
+      // A lost line gets its 10 seconds. After that, or after a goodbye, it is over.
+      else if (s.state !== 'lost') { stop(); app.go('duel', { message: 'Your mate left. Get a new code, or fight a bot.' }); return; }
+    } else if (!told && phase === 'lobby') { tell(); return; } else if (s.mate) {
       if (!s.mate.ready) fresh = true;
       const both = fresh && s.mate.ready;
       if (s.role === 'host' && phase === 'lobby' && ready && both) { begin(mine()); return; }
@@ -60,6 +64,7 @@ export function createLobby(app: App, onChange: () => void) {
     onChange();
   };
   const sit = (l: Loadout) => { if (phase !== 'walk' || seated) return; seated = l; s.setReady(l, true); check(); };
+  tell();
   const offStart = s.onStart((given) => {
     const all: MatchSetup = { ...given, me: s.me }, own = all.players.find((p) => p.id === s.me)!.loadout;
     clearTimeout(timer); timer = undefined;
@@ -189,7 +194,7 @@ const def: ScreenDef = {
       picture('duel'), h('h1', { position: 'absolute', left: 48, top: 30, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 96, lineHeight: 1, color: CREAM, textShadow: `6px 6px 0 ${INK}` }, '1v1'),
       mePlate, youPlate, side, bottom, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),
     );
-    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 250, height: 46, fontSize: 26 })));
+    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 264, height: 46, fontSize: 26 })));
     draw();
     root.querySelector<HTMLElement>('[data-k="fight"]')?.focus({ preventScroll: true });
     const keys = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.defaultPrevented) { e.preventDefault(); menu(); } };
