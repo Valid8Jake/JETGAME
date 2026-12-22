@@ -10,7 +10,7 @@ export const GUN = { rate: 18, range: 900, speed: 1500, damage: 4, spread: 0.22 
 export const BOMB_G = 20;
 export const LOCK_CONE = 14 * DEG;
 export const LASER_RANGE = 4000;
-const ZERO = new Vector3();
+const ZERO = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /** Something that can be shot at: a jet or a ground target. */
 export interface Mark { id: string; team: Team; pos: Vector3; vel: Vector3; radius: number; jet?: JetState; target?: Target }
@@ -47,17 +47,27 @@ export function lead(from: Vector3, m: Mark, speed: number, out: Vector3): Vecto
 const nose = new Vector3();
 const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
 /** What the gun would help you hit right now, or null. Phones and bots can use it to decide when to shoot. */
-export function gunTarget(g: Game, me: JetState): Mark | null {
+export function gunTarget(g: Game, me: JetState, range = GUN.range): Mark | null {
   forwardOf(me.quat, nose);
   let best: Mark | null = null, off = (coarse && !me.bot ? 6 : 3) * DEG;
   for (const m of enemies(g, me.team, true, true)) {
     const dist = m.pos.distanceTo(me.pos);
-    if (dist > GUN.range) continue;
+    if (dist > range) continue;
     // Big or close things are easier to be on.
     const a = Math.max(0, offAngle(nose, me.pos, m.pos) - Math.atan(m.radius / Math.max(1, dist)));
     if (a < off) { off = a; best = m; }
   }
   return best;
+}
+/** Which way to shoot something unguided from `from`: along the nose, leading whatever is there, with some help. */
+export function sight(g: Game, s: JetState, from: Vector3, speed: number, range: number): Vector3 {
+  const d = forwardOf(s.quat), m = gunTarget(g, s, range);
+  if (!m) return d;
+  // The sight works out how far to shoot ahead, so you aim at the jet itself. Aim help then closes some of what is left.
+  const want = lead(from, m, speed, new Vector3()), straight = m.pos.clone().sub(from).normalize(), help = s.bot ? 0.5 : [0, 0.5, 0.85][g.settings.aimHelp];
+  d.add(want).sub(straight).normalize();
+  turnTo(d, want, offAngle(d, ZERO, want) * help);
+  return d;
 }
 /** Where a bomb let go now would land if nothing guided it. Null if that is too far off to matter. */
 export function bombAim(g: Game, me: JetState): Vector3 | null {
@@ -96,4 +106,11 @@ export function closest(prevA: Vector3, nowA: Vector3, nowB: Vector3, velB: Vect
   ab.copy(nowA).sub(nowB).sub(ap);
   const k = clamp(-ap.dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1);
   return { dist: ap.addScaledVector(ab, k).length(), k };
+}
+/** A direction a little off `d`: `r` radians away, `a` radians round. */
+export function scatter(d: Vector3, r: number, a: number): Vector3 {
+  const x = new Vector3().crossVectors(d, UP);
+  if (x.lengthSq() < 1e-4) x.set(1, 0, 0); else x.normalize();
+  const y = new Vector3().crossVectors(x, d);
+  return d.clone().addScaledVector(x, Math.cos(a) * Math.tan(r)).addScaledVector(y, Math.sin(a) * Math.tan(r)).normalize();
 }
