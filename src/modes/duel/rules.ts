@@ -1,6 +1,5 @@
 /** The six kinds of 1v1. Each is one row of settings; what only one of them does is in duel.ts under its id. */
 import type { DuelRule, WeaponId } from '@/contracts';
-import { ALL } from '@/core/unlock';
 
 export interface RuleDef {
   id: DuelRule; name: string; blurb: string;
@@ -21,7 +20,7 @@ export const RULES: RuleDef[] = [
   r('classic', 'Classic', 'Head-on start. First to 5.', 5),
   r('guns', 'Guns only', 'No missiles, no flares. Pure flying.', 5),
   r('catmouse', 'Cat and mouse', 'One runs the canyon, one hunts. Then swap.', Infinity, { protect: 1 }),
-  r('ladder', 'Weapon ladder', 'Every kill hands you the next weapon.', 6, { stage1: ALL }), // Waits for the long lance, swarm pod and rocket pod.
+  r('ladder', 'Weapon ladder', 'Every kill hands you the next weapon.', 6),
   r('ring', 'Shrinking ring', 'Stay inside the circle as it closes.', 3, { respawn: null, protect: 0, gap: 6000 }),
   r('joust', 'Joust', 'One pass, one shot, turn around, again.', 3, { respawn: null, protect: 0, gap: 5000 }),
 ];

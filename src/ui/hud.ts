@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
 import type { Game, Hud } from '@/contracts';
+import { combatRules } from '@/combat';
 import { WEAPONS } from '@/combat/weapons';
 import { fmtFt, toKt } from '@/core/units';
 import { AMBER, at, bar, brackets, CREAM, h, INK, MINT, mono, PLATE, SHADOW, title } from './kit';
@@ -48,8 +49,11 @@ export function createHud(stage: HTMLElement): Hud {
       if (vital.textContent !== vt) vital.textContent = vt;
       stage.toggleAttribute('data-missile-on', !!rig.missile);
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
-      const key = `${w.id}:${me.station}:${me.ammo[me.station]}`;
-      if (key !== pipKey) {
+      // Some 1v1 rules take the missiles away, or the gun too.
+      const bare = !!g.rule && g.rule !== 'classic' && me.ammo.every((n) => !n);
+      const key = bare ? `bare:${combatRules(g).noGun.has(me.id)}` : `${w.id}:${me.station}:${me.ammo[me.station]}`;
+      if (bare) { if (key !== pipKey) { pipKey = key; weapon.textContent = combatRules(g).noGun.has(me.id) ? 'NO WEAPONS' : 'GUN ONLY'; pips.replaceChildren(); } }
+      else if (key !== pipKey) {
         const total = pipKey.startsWith(`${w.id}:${me.station}:`) ? Math.max(pips.childElementCount, full) : Math.max(4, full);
         pipKey = key; weapon.textContent = w.name.toUpperCase();
         pips.replaceChildren(...Array.from({ length: Math.min(8, total) }, (_, i) => h('div', { width: 12, height: 34, boxSizing: 'content-box', border: `2px solid ${CREAM}`, background: i < me.ammo[me.station] ? AMBER : 'transparent' })));
