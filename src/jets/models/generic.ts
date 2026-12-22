@@ -12,5 +12,5 @@ export default function generic(s: JetSpec): Shape {
   else paint.wing([body * 0.8, 0.5, L * 0.35], [body * 0.8, 0.5, L * 0.82], [body * (s.id === 'f18' ? 1.35 : 0.9), 3, L * 0.72], [body * (s.id === 'f18' ? 1.35 : 0.9), 3, L * 0.95], 0.2, 0.24);
   for (const x of ex) detail.loft([{ z: L * 0.8, y: 0.05, w: 0.6, up: 0.58, down: 0.58 }, { z: L * 0.97, y: 0.05, w: 0.46, up: 0.44, down: 0.44 }], (z) => (z > L * 0.96 ? DARK : GREY), x);
   detail.loft([{ z: -L * 0.72, y: 0.35, w: 0.05, up: 0.05, down: 0.2 }, { z: -L * 0.6, y: 0.45, w: 0.44, up: 0.55, down: 0.3 }, { z: -L * 0.45, y: 0.55, w: 0.55, up: 0.72, down: 0.3 }, { z: -L * 0.22, y: 0.65, w: 0.1, up: 0.15, down: 0.1 }], (_z, a) => (a > 0.14 && a < 0.36 ? GOLD : GLASS), 0, 16);
-  return { paint, detail, nozzleSize: 0.5, nozzles: ex.map((x) => [x, 0.05, L * 0.97]), wingtips: [[W, 0, L * 0.4], [-W, 0, L * 0.4]], hardpoints: [[W, 0, L * 0.3], [W * 0.7, -0.35, L * 0.22], [W * 0.45, -0.4, L * 0.15], [0.6, -1, 0]] };
+  return { paint, detail, nozzleSize: 0.5, nozzles: ex.map((x) => [x, 0.05, L * 0.97]), wingtips: [[W, 0, L * 0.4], [-W, 0, L * 0.4]], hardpoints: [[W, 0, L * 0.3], [W * 0.7, -0.35, L * 0.22], [W * 0.45, -0.4, L * 0.15], [0.6, -1, 0]], wheels: [[0, -0.6, -L * 0.5], [1.3, -0.6, L * 0.22], [-1.3, -0.6, L * 0.22]] };
 }
