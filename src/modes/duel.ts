@@ -126,6 +126,7 @@ export function createDuel(setup: MatchSetup): Mode {
       if (remote) { setScore(blue.id, e.blue); setScore(foe(blue.id), e.red); check(); }
       return;
     }
+    if (e.t === 'down') { wentDown(e, remote); return; }
     if (over) return;
     if (e.t === 'fire' && e.weapon === 'gun') { const t = tally[e.by]; if (t) t.shots++; }
     else if (e.t === 'hit' && e.weapon === 'gun') { const t = tally[e.by]; if (t && e.by !== e.target) t.hits++; }
@@ -134,17 +135,18 @@ export function createDuel(setup: MatchSetup): Mode {
       const n = near.get(e.id);
       if (n && e.why !== 'hit') tally[n.who].closest = Math.min(tally[n.who].closest, n.d);
       near.delete(e.id);
-    } else if (e.t === 'down') {
-      if (!fell(e.target)) return;
-      if (remote) { const s = jet(e.target); if (s) { s.alive = false; s.hull = 0; } }
-      killed(e);
-      // Fly into a hill and the point goes to the other side all the same.
-      if (g.isHost) {
-        points[foe(e.target)]++;
-        g.bus.emit({ t: 'score', blue: points[blue.id], red: points[foe(blue.id)] });
-        check();
-      }
     }
+  }
+  /** Runs after the end too: online the last score can overtake the last kill. */
+  function wentDown(e: Extract<GameEvent, { t: 'down' }>, remote: boolean) {
+    if (!fell(e.target)) return;
+    if (remote) { const s = jet(e.target); if (s) { s.alive = false; s.hull = 0; } }
+    killed(e);
+    // Fly into a hill and the point goes to the other side all the same.
+    if (!g.isHost || over) return;
+    points[foe(e.target)]++;
+    g.bus.emit({ t: 'score', blue: points[blue.id], red: points[foe(blue.id)] });
+    check();
   }
   function check() {
     if (over || ended || !Object.values(points).some((n) => n >= rule.goal)) return;
