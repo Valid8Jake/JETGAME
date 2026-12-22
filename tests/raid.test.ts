@@ -92,5 +92,11 @@ describe('two machines', () => {
     const back = b.wire.pack(false) as [string][];
     expect(back.map((r) => r[0])).toEqual(['p2-foot']);
   });
+  it('a friend whose line was down keeps their own soldier, and one who reloaded takes the host\'s copy', () => {
+    const a = side('p1-foot'), b = side('p2-foot'), s = b.soldiers.get('p2-foot')!, all = JSON.parse(JSON.stringify(a.wire.pack(true)));
+    s.pos.set(9, 20, 9); s.riding = 'p2';
+    b.wire.read(all, 0, true, false); expect(s.pos.x).toBe(9); expect(s.riding).toBe('p2');
+    b.wire.read(all, 0, true, true); expect(s.pos.x).toBe(0); expect(s.riding).toBe(null);
+  });
   it('ignores rubbish', () => { const b = side('p2-foot'); for (const x of [null, 5, [1], [['p1-foot', [1, 2], null, null]], [['p1-foot', Array(18).fill('x'), null, null]]]) b.wire.read(x, 0, false); expect(b.soldiers.get('p1-foot')!.pos.x).toBe(0); });
 });

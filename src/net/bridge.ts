@@ -223,7 +223,7 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         }
         tracks.clear();
         for (const row of m.jets) { const s = g.jets.get(row.id); if (s && !s.local && sound(row)) { const p = poseOf(row, 0); s.pos.copy(p.pos); s.quat.copy(p.quat); s.vel.copy(p.vel); unpack(row, s); } }
-        if (m.x) g.wire?.read(m.x, m.time, true);
+        if (m.x) g.wire?.read(m.x, m.time, true, !!m.seat);
         synced = true; fresh = false;
         replay();
       }

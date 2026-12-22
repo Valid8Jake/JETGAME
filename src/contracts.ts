@@ -340,7 +340,7 @@ export interface Game {
   /** [raid] What this machine's player is pressing on foot, refreshed every tick while mode.onFoot. */
   footInput: FootInput;
   /** [raid] Extra state a mode wants sent 20 times a second to the other machine, and whole to a player who rejoins. Plain JSON; single updates may get lost. Set it in start(). */
-  wire?: { pack(whole: boolean): unknown; read(data: unknown, time: number, whole: boolean): void };
+  wire?: { pack(whole: boolean): unknown; read(data: unknown, time: number, whole: boolean, /** With whole: this machine also takes its own people from the host, after a reload or when a bot had the seat. */ own?: boolean): void };
   /** [stage 1] Damage the world. Works on any machine; the host puts it in order. */
   boom(b: Omit<Boom, 'seq'>): void;
   /** [stage 1] Every Boom applied so far, in order. Sent whole to a player who rejoins. */

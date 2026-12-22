@@ -8,10 +8,14 @@ const r = (v: number) => Math.round(v * 1000) / 1000, SIZE = 18;
 const pack = (s: Soldier): Row => [s.id, [r(s.pos.x), r(s.pos.y), r(s.pos.z), r(s.vel.x), r(s.vel.y), r(s.vel.z), r(s.yaw), r(s.pitch), r(s.health), GUNS.indexOf(s.weapon),
   (s.crouch ? 1 : 0) | (s.aiming ? 2 : 0) | (s.alive ? 4 : 0) | (s.onGround ? 8 : 0), s.mood, r(s.down), r(s.reload), s.ammo, s.spare, s.grenades, s.charges], s.riding, s.inside];
 interface Seen { x: number; y: number; z: number; yaw: number; at: number }
-export interface Wire { pack(whole: boolean): unknown; read(data: unknown, time: number, whole: boolean): void; tick(dt: number): void }
+export interface Wire { pack(whole: boolean): unknown; read(data: unknown, time: number, whole: boolean, own?: boolean): void; tick(dt: number): void }
+
+/** Numbers about the mission itself that a machine joining late needs. null when there is nothing to tell. */
+export interface Extra { pack(): number[] | null; read(n: number[]): void }
+const EXTRA = '#';
 
 /** `mine` is called when the host hands this machine its own soldier back after a reload of the page. */
-export function createWire(g: Game, me: string, mine: (id: string) => Soldier): Wire {
+export function createWire(g: Game, me: string, mine: (id: string) => Soldier, extra?: Extra): Wire {
   const seen = new Map<string, Seen>();
   let n = 0;
   const put = (s: Soldier, [, v, riding, inside]: Row, snap: boolean) => {
@@ -31,14 +35,17 @@ export function createWire(g: Game, me: string, mine: (id: string) => Soldier): 
         // Players 20 times a second, everyone else every other time.
         if (whole || (s.local && (s.kind === 'player' || n % 2 === 0))) rows.push(pack(s));
       }
+      const more = whole ? extra?.pack() : null;
+      if (more) rows.push([EXTRA, more, null, null]);
       return rows.length ? rows : null;
     },
-    read(data, _time, whole) {
+    read(data, _time, whole, own = false) {
       if (!Array.isArray(data)) return;
       for (const row of data as Row[]) {
+        if (whole && Array.isArray(row) && row[0] === EXTRA) { if (Array.isArray(row[1]) && row[1].every(Number.isFinite)) extra?.read(row[1]); continue; }
         if (!Array.isArray(row) || !Array.isArray(row[1]) || row[1].length !== SIZE || !row[1].every(Number.isFinite)) continue;
         let s = g.soldiers.get(row[0]);
-        if (row[0] === me) { if (!whole) continue; s = mine(me); }
+        if (row[0] === me) { if (!whole || !own) continue; s = mine(me); }
         if (s && (whole || !s.local)) put(s, row, whole);
       }
     },

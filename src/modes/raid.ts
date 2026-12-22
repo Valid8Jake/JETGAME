@@ -402,7 +402,9 @@ const def: ModeDef = {
         guards = createGuards(g, { site: SITE, seed: setup.seed, skill: g.settings.difficulty, mates: seats.map((s) => s.s.id) });
         bodies = createSoldierViews(g);
         g.world.scene.add(bodies.root);
-        wire = createWire(g, footOf(me.id), (id) => { if (me.s.riding) { me.s = foot.spawn(id, doorstep(me)); said.add('out'); me.s.riding = null; foot.active = true; } return me.s; });
+        wire = createWire(g, footOf(me.id), (id) => { if (me.s.riding) { me.s = foot.spawn(id, doorstep(me)); said.add('out'); me.s.riding = null; foot.active = true; } return me.s; },
+          // When the jets come, and how many bombs have gone: they may have been called early.
+          { pack: () => (strikeAt < Infinity ? [strikeAt, bombed] : null), read: ([at, n]) => { strikeAt = at; if (n > bombed) { bombed = n; radio.cut(); } } });
         g.wire = wire;
         const stageEl = typeof document === 'undefined' ? null : document.querySelector('#stage');
         if (stageEl) { panel = createPanel(); stageEl.prepend(panel.root, foot.hud); foot.hud.style.display = 'none'; }
