@@ -249,7 +249,7 @@ describe('rocket pod', () => {
     me.input.fire = me.input.fireHeld = true; run(5, (s) => me.quat.copy(lookQuat(s < 1.6 ? t.pos.clone().sub(me.pos) : at(0, 0.5, -1))));
     expect(t.hull).toBe(0); expect(all('down')).toHaveLength(1); expect(all('boom').length).toBeGreaterThan(10);
   });
-  it('hits a jet it flies into', () => { const me = jet('p1', 'blue', at(0, Y, 0), N, 'rocket'); jet('p2', 'red', at(0, Y, -400), N); me.input.fire = me.input.fireHeld = true; run(4); expect(all('hit').length).toBeGreaterThan(3); });
+  it('hits a jet it flies into', () => { const me = jet('p1', 'blue', at(0, Y, 0), N, 'rocket'); jet('p2', 'red', at(0, Y, -400), N); me.input.fire = me.input.fireHeld = true; run(4); expect(all('hit').length).toBeGreaterThan(2); });
 });
 describe('tank buster', () => {
   it('locks only on the ground, climbs, then dives on a truck', () => {

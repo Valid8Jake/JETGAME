@@ -191,7 +191,7 @@ export function createMissiles(g: Game, damage: Damage, laser: Laser) {
       const id = s.loadout.stations[station], w = WEAPONS[id], left = (side ?? s.ammo[station]) % 2 === 1 ? -1 : 1;
       const span = SPECS[s.loadout.jet].halfSpan * [1, 0.7, 0.46, 0.12][station];
       // Wider against jets, or one held burst wins every dogfight.
-      const loose = id === 'rocket' && gunTarget(g, s, w.range)?.jet ? 1.3 : 0.7;
+      const loose = id === 'rocket' && gunTarget(g, s, w.range)?.jet ? 1 : 0.7;
       const pos = s.pos.clone().addScaledVector(rightOf(s.quat, a), span * left).addScaledVector(upOf(s.quat, a), -1.2), dir = id === 'rocket' ? scatter(sight(g, s, pos, w.speed, w.range, 0.5), loose * DEG * Math.sqrt(hash2(n, 1, 6)), hash2(n, 2, 6) * 6.283) : forwardOf(s.quat);
       const locked = w.lock > 0 && s.lock.progress >= 1 && s.lock.targetId ? s.lock.targetId : undefined;
       if (id === 'swarm') {
