@@ -15,10 +15,10 @@ export default function f117(): Shape {
   flat(paint, PAINT, e2, back, deck, hip); flat(paint, PAINT, hip, deck, ridge, spine); flat(paint, PAINT, deck, back, notch); flat(paint, PAINT, deck, notch, tail, ridge);
   const k1: V3 = [0.7, -0.75, -6.4], k2: V3 = [1.2, -0.85, -1.8], k3: V3 = [1.1, -0.5, 3.2], c1: V3 = [0, -0.75, -6.6], c2: V3 = [0, -0.85, -1.8], c3: V3 = [0, -0.5, 3.4];
   flat(paint, NOSE, nose, k1, e1); flat(paint, NOSE, nose, c1, k1); flat(paint, PAINT, e1, k1, k2, e2); flat(paint, PAINT, k1, c1, c2, k2); flat(paint, PAINT, e2, k2, k3, back); flat(paint, PAINT, k2, c2, c3, k3); flat(paint, PAINT, k3, notch, back); flat(paint, PAINT, k3, c3, tail, notch);
-  // Window panes lie on the cabin panels, gold on the top ones.
-  const lift = (a: V3, b: V3, c: V3, f: V3, o: V3): V3 => [0, 1, 2].map((i) => a[i] * f[0] + b[i] * f[1] + c[i] * f[2] + o[i]) as V3;
-  const pane = (a: V3, b: V3, c: V3, col: V3, o: V3) => flat(detail, col, lift(a, b, c, [0.8, 0.1, 0.1], o), lift(a, b, c, [0.1, 0.8, 0.1], o), lift(a, b, c, [0.1, 0.1, 0.8], o));
-  pane(top0, cab, peak, GOLD, [0.02, 0.04, -0.03]); pane(n0, cab, top0, GLASS, [0.01, 0.04, -0.02]); pane(cab, hip, peak, GLASS, [0.05, 0.04, 0]); pane(e1, hip, cab, DARK, [0.05, 0.03, 0]);
+  // The canopy is one faceted lid over the cabin, so it can hinge open whole. Gold runs along the top.
+  const A: V3 = [0, 0.43, -7.8], B: V3 = [0.57, 0.72, -6.2], C: V3 = [0.7, 1.06, -4.6], D: V3 = [0, 1.62, -3.8], Q: V3 = [0.2, 1.16, -6.1], P: V3 = [0.24, 1.78, -4.4];
+  flat(detail, GLASS, A, B, Q); detail.tri(A, Q, m(Q), GLASS); flat(detail, GLASS, B, C, P, Q); flat(detail, GLASS, C, D, P);
+  detail.quad(Q, P, m(P), m(Q), GOLD); detail.tri(P, D, m(P), GOLD);
   // Grilled intakes on the shoulders and slot exhausts along the back.
   flat(detail, DARK, [1.18, 0.66, -3.2], [1.72, 0.26, -2.9], [1.62, 0.4, -1.8], [1.16, 0.86, -2.05]);
   detail.loft([{ z: 3.7, y: 0.28, w: 0.8, up: 0.17, down: 0.08, box: 0.9 }, { z: 4.7, y: 0.12, w: 0.78, up: 0.1, down: 0.05, box: 0.9 }], DARK, 1.2, 8);

@@ -55,7 +55,7 @@ export function createHud(stage: HTMLElement): Hud {
       // The missile cam's small picture takes the top right corner, down to 380.
       parts.style.top = rig.missile ? '432px' : '32px';
       stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
-      p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
+      p1.style.display = inside || m.hideFlight ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons || m.hideFlight ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '36px'; hint.style.visibility = hint.textContent ? '' : 'hidden';
       set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); alert.style.top = m.meter ? '204px' : '168px'; set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');

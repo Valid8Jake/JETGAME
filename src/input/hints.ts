@@ -2,11 +2,14 @@ import type { Action, DeviceId, Input } from '@/contracts';
 import { at, CREAM, INK, MONO } from '@/ui/kit';
 import { extras, saveExtras } from './extras';
 import { host } from './host';
+/** The stick that steers, or the other one. Swapping them is for ordinary controllers only. */
+const side = (steer: boolean, d: DeviceId) => (steer !== (extras.swapSticks && d !== 'dji') ? 'Right' : 'Left');
+const steerHint = (d: DeviceId) => (d !== 'dji' && extras.padStyle === 'stick' ? `${side(true, d)} stick banks the jet. Pull back to turn and climb` : `${side(true, d)} stick steers. Pull back to climb`);
 /** The first flight teaches by doing: one hint at a time, gone as soon as you have done it. Off in Settings, Hints. */
 export function createHints(prompt: (a: Action) => string, device: () => DeviceId) {
   const lessons: [text: () => string, done: (i: Input) => boolean, ticks: number][] = [
-    [() => ({ mouse: 'Move the mouse to steer. Pull back to climb', touch: 'Slide your left thumb to steer. Pull down to climb' } as Record<string, string>)[device()] ?? 'Right stick steers. Pull back to climb', (i) => Math.hypot(i.aimX, i.aimY) > 0.35, 45],
-    [() => (device() === 'mouse' ? `Hold ${prompt('go')} to go, ${prompt('brake')} to brake` : 'Left stick forward to go, back to brake'), (i) => i.throttle > 0.7, 45],
+    [() => ({ mouse: 'Move the mouse to steer. Pull back to climb', touch: 'Slide your left thumb to steer. Pull down to climb' } as Record<string, string>)[device()] ?? steerHint(device()), (i) => Math.hypot(i.stick ? i.roll : i.aimX, i.aimY) > 0.35, 45],
+    [() => (device() === 'mouse' ? `Hold ${prompt('go')} to go, ${prompt('brake')} to brake` : `${side(false, device())} stick forward to go, back to brake`), (i) => i.throttle > 0.7, 45],
     [() => `Hold ${prompt('boost')} to boost`, (i) => i.boost, 30],
     [() => `${prompt('gun')} for the gun, ${prompt('fire')} for a missile`, (i) => i.gun || i.fire, 1],
   ];
