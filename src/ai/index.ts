@@ -31,7 +31,7 @@ export function createPilot(skill: Settings['difficulty'], cruiseOnly = false): 
   let brain: ReturnType<typeof createBrain> | null = null;
   return {
     think(g, me, dt, out) {
-      out.fire = out.gun = out.flare = out.swap = out.level = out.use = out.fireHeld = out.boost = false; out.pick = 0;
+      out.fire = out.gun = out.flare = out.swap = out.level = out.use = out.fireHeld = out.boost = out.stick = false; out.pick = 0;
       if (me.onDeck) { out.aimX = out.aimY = out.roll = 0; out.throttle = 0; return; }
       if (cruiseOnly) return cruise(g, me, out);
       (brain ??= createBrain(me, skill, cruise)).think(g, me, dt, out);
