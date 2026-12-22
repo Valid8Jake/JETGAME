@@ -1,5 +1,6 @@
 import type { App } from '@/contracts';
 import { screens } from '@/engine/content';
+import { codeName, FULL_KEY, fullKeyTaken, fullscreen } from '@/input';
 import { AMBER, at, button, CREAM, h, INK, mono, PANEL, title, WALL } from '@/ui/kit';
 /** Pieces the settings and control screens share, at the design's sizes. */
 export type Css = Parameters<typeof h>[1];
@@ -27,3 +28,15 @@ export const cap = (label: string, text: string) => h('div', { display: 'flex', 
   h('span', { flex: 'none', width: 104, height: 40, display: 'flex', alignItems: 'center', justifyContent: 'center', background: CREAM, color: INK, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontSize: label.length > 9 ? 21 : 27, whiteSpace: 'nowrap' }, label), mono(text, 29));
 export const axisRow = (k: string, v: string, d: string, colour: string, w: number) =>
   h('div', { display: 'flex', alignItems: 'center', gap: 16, height: 36, whiteSpace: 'nowrap' }, mono(k, 28, { width: 92 }), title(v, 34, { width: w, color: colour }), mono(d, 28));
+/** Top right on the main menu and the pause screen. Null where the browser has no full screen, such as an iPhone. */
+export function fullscreenButton(app: App): HTMLElement | null {
+  if (!fullscreen.can) return null;
+  const name = title('', 30), key = title(codeName({ code: FULL_KEY }, 'mouse'), 26, { padding: '2px 10px', background: CREAM, color: INK });
+  const b = button(name, async () => { if (!(await fullscreen.toggle())) name.textContent = 'Use the mouse or key'; }, { position: 'absolute', right: 40, top: 28, height: 54, gap: 14, padding: '0 16px' });
+  b.dataset.full = '';
+  if (!fullKeyTaken(app.profile.settings)) b.append(key);
+  const show = () => { if (!b.isConnected && name.textContent) { document.removeEventListener('fullscreenchange', show); return; } name.textContent = fullscreen.on ? 'Leave full screen' : 'Full screen'; };
+  document.addEventListener('fullscreenchange', show);
+  show();
+  return b;
+}
