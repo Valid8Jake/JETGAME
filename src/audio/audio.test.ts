@@ -1,8 +1,10 @@
+import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { bake, jobs, RECIPES, resample, takesOf } from './bank';
 import { peak, SR, type Buf } from './dsp';
 import { ALIAS, metaOf, SOUNDS, step } from './ids';
-import { stuff } from './listen';
+import type { Game, GameEvent } from '@/contracts';
+import { Ears, stuff } from './listen';
 import { moodOf } from './music/player';
 import { BATTLE, CALL, DRIVE, DRUMS, ROAD, TUNE } from './music/score';
 
@@ -55,5 +57,34 @@ describe('sound', () => {
     const block = (structure: string, color: string, size: [number, number, number]) => stuff({ structure, color, size, index: 0, pos: null as never, fell: false });
     expect(block('dam', '#8f8f98', [12, 8, 9])).toBe('concrete');
     expect(block('jetty-2', '#9a6b3f', [3, 0.4, 1])).toBe('wood');
+    expect(block('house', '#ffe08a', [1.2, 1.4, 0.12])).toBe('glass');
+  });
+  /** A desk that only writes down what it is asked to play. */
+  const listen = () => {
+    const played: { id: string; pos: boolean }[] = [];
+    let hear = (_: GameEvent) => {};
+    const desk = { now: 100, ear: new Vector3(), play: (id: string, o?: { pos?: Vector3 }) => void played.push({ id, pos: !!o?.pos }), hold() {}, duck() {}, duckBelow() {}, fade: () => 1, side: () => 0 };
+    const foot = { id: 'p1-foot', pos: new Vector3(), riding: null, alive: true, health: 100 };
+    const g = { me: { id: 'p1', pos: new Vector3() }, setup: { me: 'p1' }, jets: new Map(), targets: new Map(), shots: new Map(), soldiers: new Map([['p1-foot', foot]]), bus: { on: (f: typeof hear) => { hear = f; return () => {}; } } } as unknown as Game;
+    new Ears(desk as never, { lift() {}, stage() {}, set() {}, hush() {} } as never).attach(g);
+    return { say: (e: GameEvent) => { played.length = 0; hear(e); return played.map((x) => x.id); }, played };
+  };
+  const shot = (by: string, weapon: string, pos = [0, 0, 0], dir = [0, 0, -1]) => ({ t: 'fire', by, weapon, id: 'x', pos, dir }) as GameEvent;
+  it('plays each shot on foot once: guns here, grenades and charges by src/foot', () => {
+    const { say, played } = listen();
+    expect(say(shot('p1-foot', 'rifle'))).toEqual(['fire.rifle']); expect(played[0].pos).toBe(false);
+    expect(say(shot('p1-foot', 'grenade'))).toEqual([]); expect(say(shot('p1-foot', 'charge'))).toEqual([]);
+    // A guard's round: placed in the world, and heard going past only if it does.
+    expect(say(shot('guard-1', 'rifle', [0, 0, 30]))).toEqual(['fire.rifle', 'foot.snap']); expect(played[0].pos).toBe(true);
+    expect(say(shot('guard-1', 'rifle', [0, 0, 30], [1, 0, 0]))).toEqual(['fire.rifle']);
+    const boom = { t: 'broken', boom: { seq: 1, kind: 'blast', x: 0, y: 0, z: -9, radius: 3, dig: 0, power: 2, by: 'p1-foot' }, broken: { trees: [], blocks: [], ground: true, water: false } } as unknown as GameEvent;
+    expect(say(boom)).toEqual([]);
+  });
+  it('gives a missile its push and roll, and brings the dam down once', () => {
+    const { say } = listen();
+    expect(say(shot('p1', 'heat'))).toEqual(['fire.heat', 'launch.hit', 'launch.tail']);
+    const dam = { t: 'broken', boom: { seq: 1, kind: 'blast', x: 0, y: 0, z: -900, radius: 14, dig: 1, power: 5, by: 'p1' }, broken: { trees: [], blocks: Array.from({ length: 6 }, (_, index) => ({ structure: 'dam', index, pos: new Vector3(), size: [14, 14, 10], color: '#8f8f98', fell: true })), ground: false, water: false } } as unknown as GameEvent;
+    expect(say(dam)).toContain('dam.flood');
+    expect(say(dam)).not.toContain('dam.flood');
   });
 });

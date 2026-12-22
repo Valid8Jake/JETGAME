@@ -5,6 +5,7 @@
  *  - from the event bus: guns, launches, hits, kills, flares, explosions, falling trees and buildings, spawns, win and lose
  *  - from the jet's state: engines, wind, lock growl, missile warning, too low, low boost, low hull, air brake, G strain, sonic thump, catapult, arrestor hook
  *  - from the page: every <button>, slider, switch and Escape. Change one with `data-sound="menu.tab"`, or silence it with `data-sound="none"`
+ *  - on foot: rifle and pistol shots, rounds going past, other people's steps, glass, the siren and getting in and out of the helicopter
  *  - music, which follows menu, cruise, fight, bomb run and landing by itself. A mode can insist with play('music.fight'), and hand back with play('music.auto')
  *
  * CALL THESE YOURSELF (nothing else knows they happened):
@@ -44,6 +45,8 @@ export const SOUNDS = {
   'kill.break': s('kill', 0.65, 5, { jitter: 0.06, echo: 0.15 }), 'kill.chime': s('kill', 0.42, 1, { echo: 0.2 }), 'kill.roll': s('kill', 0.4, 5, { jitter: 0.06, echo: 1 }),
   'kill.secondBang': s('kill', 0.7, 3, { reach: 500, echo: 0.6 }),
 
+  'kill.suck': s('kill', 0.5, 3), 'kill.sub': s('kill', 0.5, 1), 'kill.debris': s('kill', 0.42, 4, { jitter: 0.06, echo: 0.4 }),
+
   /* The world breaking. */
   'boom.small': s('world', 0.5, 5, { reach: 90, echo: 0.2 }), 'boom.mid': s('world', 0.8, 5, { reach: 260, echo: 0.45 }), 'boom.big': s('world', 1, 4, { reach: 480, echo: 0.6 }),
   'boom.deep': s('world', 1.1, 3, { reach: 700, echo: 0.7, rank: 7 }), 'splash.small': s('world', 0.4, 4, { reach: 80 }), 'splash.big': s('world', 0.7, 4, { reach: 260, echo: 0.2 }),
@@ -51,19 +54,38 @@ export const SOUNDS = {
   'break.concrete': s('world', 0.95, 4, { reach: 380, echo: 0.4 }), 'break.metal': s('world', 0.7, 4, { reach: 260, echo: 0.35 }), 'break.dirt': s('world', 0.45, 4, { reach: 140 }),
   'break.ice': s('world', 0.8, 4, { reach: 350, echo: 0.4 }), 'wave': loop('world', 0.8, { reach: 500 }),
 
+  'break.glass': s('world', 0.6, 5, { reach: 60, jitter: 0.08, echo: 0.2 }),
+  /* Layers of the big ones, played by listen.ts. */
+  'boom.suck': s('world', 0.4, 2, { reach: 300 }), 'boom.debris': s('world', 0.5, 4, { reach: 170, jitter: 0.06, echo: 0.2 }), 'boom.tail': s('world', 0.6, 4, { reach: 900, jitter: 0.06, echo: 0.7 }),
+  'dam.crack': s('world', 0.9, 2, { reach: 1200, echo: 0.6, rank: 8 }), 'dam.groan': s('world', 0.5, 2, { reach: 1000, echo: 0.4, rank: 8 }), 'dam.slabs': s('world', 1.1, 2, { reach: 1300, echo: 0.6, rank: 8 }), 'dam.flood': s('world', 1, 1, { reach: 1500, echo: 0.3, rank: 8 }),
+
   /* Your jet. */
   'engine.rumble': loop('engine', 0.66), 'engine.body': loop('engine', 0.66), 'engine.whine': loop('engine', 0.66), 'engine.burner': loop('engine', 0.66), 'engine.rotor': loop('engine', 0.66),
   'jet.boost': s('engine', 0.8, 4), 'jet.boostEnd': s('engine', 0.35, 3), 'jet.brake': loop('engine', 0.5), 'jet.sonic': s('engine', 1, 3, { echo: 0.5, rank: 6 }),
   'jet.cobra': s('engine', 0.7, 3), 'jet.creak': s('engine', 0.35, 5, { jitter: 0.1 }), 'jet.breath': s('engine', 0.35, 4), 'jet.spawn': s('engine', 0.45, 2), 'jet.gear': s('engine', 0.5, 2),
   'wind.air': loop('wind', 1), 'wind.ground': loop('wind', 0.8), 'jet.pass': s('others', 0.9, 5, { reach: 130, jitter: 0.08, echo: 0.2 }),
 
+  'boost.rise': s('engine', 0.4, 2), 'boost.sub': s('engine', 0.8), 'boost.tail': s('engine', 0.55, 3, { echo: 0.5 }),
+  'engine.howl': loop('engine', 0.5), 'rotor.wash': loop('wind', 0.7), 'pass.wake': s('others', 0.9, 3, { reach: 160, jitter: 0.06, echo: 0.5 }),
+
   /* Weapons. */
+  'launch.hit': s('guns', 0.7, 3, { reach: 260, echo: 0.3 }), 'launch.tail': s('guns', 0.6, 3, { reach: 420, echo: 0.6 }),
+  'missile.motor': loop('guns', 0.5), 'cruise.motor': loop('guns', 0.45), 'bomb.fall': loop('guns', 0.5),
+  'gun.low': loop('guns', 0.34), 'gun.heavy': loop('guns', 0.6), 'gun.cannon': s('guns', 0.6, 5, { reach: 240, echo: 0.25 }), 'gun.tail': s('guns', 0.34, 3, { echo: 0.7 }),
   'gun.fire': loop('guns', 0.44), 'gun.burst': s('guns', 0.44), 'gun.start': s('guns', 0.4, 4), 'gun.stop': s('guns', 0.5, 4, { echo: 0.35 }), 'gun.far': loop('guns', 0.7, { reach: 220 }), 'gun.empty': s('guns', 0.4, 4), 'gun.cases': s('guns', 0.14, 4),
   'hit.tick': s('guns', 0.42, 4, { rank: 8, jitter: 0 }), 'hit.me': s('guns', 0.75, 5, { rank: 8 }), 'gun.ricochet': s('guns', 0.3, 5, { reach: 60, jitter: 0.1 }),
   'fire.heat': s('guns', 0.75, 4, { reach: 200, echo: 0.25 }), 'fire.radar': s('guns', 0.8, 4, { reach: 220, echo: 0.3 }), 'fire.long': s('guns', 0.85, 2, { reach: 260, echo: 0.35 }),
-  'fire.swarm': s('guns', 0.75, 2, { reach: 180, echo: 0.2 }), 'fire.rocket': s('guns', 0.6, 4, { reach: 150, echo: 0.2 }), 'fire.tank': s('guns', 0.8, 2, { reach: 200, echo: 0.25 }),
-  'fire.antirad': s('guns', 0.8, 2, { reach: 220, echo: 0.3 }), 'fire.cruise': s('guns', 0.8, 2, { reach: 220, echo: 0.3 }), 'fire.laser': s('guns', 0.75, 3, { reach: 120 }), 'fire.bunker': s('guns', 0.9, 3, { reach: 120 }),
+  'fire.swarm': s('guns', 0.75, 2, { reach: 180, echo: 0.2 }), 'fire.rocket': s('guns', 0.46, 5, { reach: 150, echo: 0.2 }), 'fire.tank': s('guns', 0.8, 2, { reach: 200, echo: 0.25 }),
+  'fire.antirad': s('guns', 0.8, 2, { reach: 220, echo: 0.3 }), 'fire.cruise': s('guns', 0.8, 2, { reach: 220, echo: 0.3 }), 'fire.laser': s('guns', 0.75, 3, { reach: 120 }), 'fire.bunker': s('guns', 0.65, 3, { reach: 120 }),
   'fire.sam': s('guns', 0.85, 3, { reach: 450, echo: 0.5 }), 'missile.pass': s('guns', 0.7, 4, { reach: 90, rank: 8 }), 'flare': s('guns', 0.6, 4, { reach: 110 }), 'lase': loop('warn', 0.18), 'weapon.swap': s('guns', 0.32, 3),
+
+  /* On foot. src/foot plays these; a rifle or pistol shot plays itself. */
+  'fire.rifle': s('guns', 0.6, 5, { reach: 70, echo: 0.3, rank: 7 }), 'fire.pistol': s('guns', 0.55, 5, { reach: 60, echo: 0.28, rank: 7 }), 'fire.grenade': s('guns', 0.4, 3, { reach: 20 }), 'fire.charge': s('guns', 0.5, 2, { reach: 25 }),
+  'foot.out': s('guns', 0.4, 3), 'foot.in': s('guns', 0.45, 3), 'foot.bolt': s('guns', 0.45, 3), 'foot.empty': s('guns', 0.4, 3), 'foot.draw': s('guns', 0.36, 3), 'foot.windup': s('guns', 0.3, 2),
+  'foot.bounce': s('guns', 0.45, 4, { reach: 18, echo: 0.2 }), 'foot.beep': s('guns', 0.35, 1, { reach: 25, rank: 8 }), 'foot.bang': s('world', 1.1, 4, { reach: 110, echo: 0.6, rank: 8 }),
+  'foot.hurt': s('guns', 0.6, 4, { rank: 8 }), 'foot.down': s('guns', 0.8, 2, { rank: 9 }), 'foot.up': s('guns', 0.5, 2, { rank: 7 }), 'foot.snap': s('guns', 0.5, 5, { reach: 30, jitter: 0.1 }),
+  'foot.step': s('guns', 0.22, 5, { reach: 9, jitter: 0.07, echo: 0.12, rank: 4 }), 'foot.step.sand': s('guns', 0.22, 5, { reach: 8, jitter: 0.07, rank: 4 }), 'foot.step.snow': s('guns', 0.24, 5, { reach: 8, jitter: 0.07, rank: 4 }),
+  'raid.alarm': s('world', 0.15, 1, { reach: 300, echo: 0.5, rank: 7 }), 'raid.file': s('guns', 0.4), 'raid.board': s('guns', 0.6, 2, { reach: 25 }),
 
   /* Cockpit. */
   'warn.lock': loop('warn', 0.3), 'warn.locked': loop('warn', 0.22), 'warn.sample': s('warn', 0.3), 'warn.missile': s('warn', 0.36), 'warn.low': s('warn', 0.32), 'warn.boost': s('warn', 0.3), 'warn.hull': s('warn', 0.36), 'warn.seen': s('warn', 0.34),

@@ -5,7 +5,7 @@ import type { Recipes } from './types';
 import { tear } from './bangs';
 const L = 4.5;
 /** The crackle of a real burner: slow noise with its rises sharpened into little shocks. */
-function crackle(r: Rng, sec: number): Buf {
+export function crackle(r: Rng, sec: number): Buf {
   const n = filt(noise(sec, r), 'lp', 520, 0.8), o = make(sec);
   let p = 0;
   for (let i = 0; i < n.length; i++) { const d = (n[i] - p) * 60; p = n[i]; o[i] = n[i] * 1.4 + (d > 0 ? d * d * 0.9 : d * 0.12); }
@@ -25,6 +25,7 @@ const pass = (r: Rng): [Buf, Buf] => {
   const b = shape(filt(crackle(r, sec), 'lp', (t) => 500 + 6000 * loud(t), 0.7), loud);
   add(b, shape(filt(noise(sec, r), 'bp', (t) => 1500 * dop(t), 1.2), loud), 1.2);
   add(b, shape(tone(sec, (t) => f * dop(t), 'tri'), (t) => loud(t) ** 1.5), 0.22);
+  add(b, shape(filt(noise(sec, r), 'bp', (t) => 600 + 2600 * Math.min(1, t / mid) ** 2, 2.2), (t) => (t < mid ? (t / mid) ** 3 : Math.exp(-(t - mid) * 14))), 0.7);
   return pan(b, (t) => side * 0.85 * Math.tanh((t - mid) * 5));
 };
 export const jet: Recipes = {
@@ -32,7 +33,16 @@ export const jet: Recipes = {
   'engine.body': (r) => wide(() => { const n = noise(L, r), b = make(L); for (const [f, q, a] of [[190, 2.2, 1.2], [340, 2.5, 1], [620, 2, 0.7], [1100, 1.4, 0.4]]) add(b, filt(n.slice(), 'bp', f, q), a); return drive(b, 1.8); }),
   'engine.whine': (r) => { const a = whine(r, L); return [a, add(gain(a.slice(), 0.75), whine(r, L), 0.4)]; },
   'engine.burner': (r) => wide(() => crackle(r, L)),
-  'engine.rotor': (r) => { const sec = L, b = make(sec); for (let t = 0; t < sec; t += 0.1) add(b, env(filt(noise(0.09, r), 'lp', 420), 0.004, 0.022), 1.4, t); return add(b, filt(noise(sec, r), 'bp', 1500, 1), 0.12); },
+  // Four blades, 13 slaps a second, 52 in the loop. Each blade has its own slap, so you hear the turn and not a drum machine.
+  'engine.rotor': (r) => {
+    const beat = 1 / 13, blade = [1, 0.86, 0.95, 0.8].map((g) => gain(add(add(env(tone(0.16, fall(118, 46, 26)), 0.005, 0.03), env(filt(noise(0.16, r), 'bp', 360, 1), 0.004, 0.018), 2.6), env(filt(noise(0.16, r), 'bp', 1300, 1.2), 0.003, 0.008), 1.3), g));
+    const b = make(L), pulse = (t: number) => 0.35 + 0.65 * Math.exp(-(t % beat) * 24);
+    for (let i = 0; i * beat < L; i++) add(b, blade[i % 4], 1.5, i * beat);
+    drive(b, 1.5);
+    // Tail rotor and gearbox, on whole cycles.
+    add(b, filt(add(tone(L, 94, 'saw'), tone(L, 188, 'saw'), 0.4), 'lp', 700), 0.16); add(b, add(tone(L, 1450), tone(L, 1452.5), 0.7), 0.035);
+    return spread(b, wide(() => shape(filt(noise(L, r), 'bp', 620, 0.6), pulse)), 0.4);
+  },
   'jet.boostEnd': (r) => finish(wide(() => shape(filt(noise(0.8, r), 'bp', fall(1300, 240, 6), 0.8), (t) => Math.min(1, t / 0.02) * Math.exp(-t * 6)))),
   'jet.brake': (r) => { const f = 13; return wide(() => shape(add(filt(noise(L, r), 'lp', 300), filt(noise(L, r), 'bp', 780, 1.2), 0.7), (t) => 0.6 + 0.4 * Math.sin(t * 6.2832 * f))); },
   'jet.cobra': (r) => finish(wide(() => shape(add(filt(noise(1.8, r), 'bp', (t) => 300 + 1500 * Math.sin(Math.min(1, t / 1.7) * Math.PI) ** 2, 0.9), filt(noise(1.8, r), 'lp', 180), 1.4), (t) => Math.sin(Math.min(1, t / 1.8) * Math.PI) * (0.7 + 0.3 * Math.sin(t * 70))))),
