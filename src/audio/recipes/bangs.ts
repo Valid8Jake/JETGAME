@@ -4,19 +4,19 @@ import type { Recipes } from './types';
 import type { Rng } from '@/core/noise';
 
 /** The thump: a falling sine with a mid layer that small speakers can still play. */
-function thump(sec: number, r: Rng, from: number, to: number, decay: number, mid = 0.5): Buf {
+export function thump(sec: number, r: Rng, from: number, to: number, decay: number, mid = 0.5): Buf {
   const b = env(tone(sec, fall(from, to, 9)), 0.002, decay);
   const m = env(filt(noise(sec, r), 'bp', fall(260, 120, 7), 1.1), 0.002, decay * 0.55);
   const knock = env(tone(sec, fall(from * 3.4, to * 3.2, 16), 'tri'), 0.001, decay * 0.3);
   return drive(add(add(b, m, mid * 2.2), knock, mid * 0.7), 2.2);
 }
 /** Fire and torn air: noise that starts bright and closes down, with a rough flutter. */
-function roar(sec: number, r: Rng, open: number, shut: number, decay: number): Buf {
+export function roar(sec: number, r: Rng, open: number, shut: number, decay: number): Buf {
   const f = r.range(11, 19), g = r.range(5, 9), n = filt(noise(sec, r), 'lp', fall(open, shut, 3.2 / decay), 0.6);
   shape(n, (t) => 1 + 0.35 * Math.sin(t * f * 6.28) * Math.sin(t * g * 6.28 + 1));
   return drive(env(filt(n, 'hp', 70), 0.004, decay), 2.6);
 }
-const crack = (r: Rng, sec = 0.16): Buf => {
+export const crack = (r: Rng, sec = 0.16): Buf => {
   const b = env(filt(noise(sec, r), 'hp', r.range(1300, 2000)), 0.0003, r.range(0.012, 0.02));
   add(b, env(filt(noise(sec, r), 'bp', r.range(2600, 4200), 1.4), 0.0003, 0.03), 0.9);
   add(b, env(tone(sec, fall(1900, 240, 90)), 0.0003, 0.02), 0.6);
@@ -39,18 +39,18 @@ export function tear(sec: number, r: Rng, base: number): Buf {
   return drive(b, 3);
 }
 /** A piece of the jet going past your ear. */
-function whistle(r: Rng, sec: number): [Buf, Buf] {
+export function whistle(r: Rng, sec: number): [Buf, Buf] {
   const f = r.range(700, 1500), mid = r.range(0.35, 0.55) * sec, w = r.range(16, 34), side = r.next() < 0.5 ? 1 : -1;
   const hz = (t: number) => f * (1 - 0.28 * Math.tanh((t - mid) * 9)) * (1 + 0.03 * Math.sin(t * w));
   const b = add(filt(noise(sec, r), 'bp', hz, 9), tone(sec, hz), 0.16);
   shape(b, (t) => (0.35 + 0.65 * Math.abs(Math.sin(t * w * 0.5))) / (1 + ((t - mid) * 7) ** 2));
   return pan(b, (t) => side * Math.tanh((t - mid) * 6));
 }
-function rubble(r: Rng, sec: number, busy: number, freq: [number, number], len: [number, number], swell = 0.12): Buf {
+export function rubble(r: Rng, sec: number, busy: number, freq: [number, number], len: [number, number], swell = 0.12): Buf {
   const b = grains(sec, r, (t) => busy * Math.min(1, t / swell + 0.15) * Math.exp(-Math.max(0, t - swell) * (3.4 / sec)), freq, len, 1.6);
   return shape(b, (t) => Math.min(1, t / swell + 0.3) * Math.exp(-Math.max(0, t - swell) * (2.2 / sec)));
 }
-const water = (r: Rng, sec: number, size: number) => {
+export const water = (r: Rng, sec: number, size: number) => {
   const mid = env(filt(noise(sec, r), 'lp', fall(3800, 500, 3), 0.7), 0.012, 0.18 + size * 0.3);
   add(mid, thump(sec, r, 80, 42, 0.12 + size * 0.2, 0.4), 0.4 + size * 0.3);
   // The column falling back down.

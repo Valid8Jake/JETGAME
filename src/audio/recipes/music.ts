@@ -36,5 +36,8 @@ export const music: Recipes = {
   'space.hall': (r) => space(r, 2.2, 0.55, 5200, []),
   'space.islands': (r) => space(r, 4, 1.05, 2600, [[0.55, 0.5], [1.1, 0.3]]),
   'space.canyon': (r) => space(r, 3, 0.5, 5200, [[0.13, 1.6], [0.27, 1.2], [0.44, 0.9], [0.7, 0.6], [1.05, 0.4]]),
+  // The compound: mud walls close by, then open desert.
+  'space.compound': (r) => space(r, 2.2, 0.4, 3600, [[0.05, 1.3], [0.11, 0.9], [0.62, 0.35]]),
+  'space.room': (r) => space(r, 0.6, 0.11, 4200, [[0.012, 1], [0.021, 0.8]]),
   'space.snow': (r) => space(r, 2.6, 0.7, 1300, [[0.6, 0.35]]),
 };

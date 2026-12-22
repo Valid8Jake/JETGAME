@@ -2,9 +2,9 @@
 import { add, drive, env, fall, filt, finish, gain, grains, make, metal, noise, ring, shape, spread, sweep, tone, wide, type Buf } from '../dsp';
 import type { Rng } from '@/core/noise';
 import type { Recipes } from './types';
-const clunk = (r: Rng, f: number, d = 0.05) => { const b = ring(0.4, metal(r, f, 7, d)); add(b, env(filt(noise(0.05, r), 'bp', 1900, 1), 0.0003, 0.006), 0.8); return drive(b, 2); };
+export const clunk = (r: Rng, f: number, d = 0.05) => { const b = ring(0.4, metal(r, f, 7, d)); add(b, env(filt(noise(0.05, r), 'bp', 1900, 1), 0.0003, 0.006), 0.8); return drive(b, 2); };
 /** The gun: rounds too close together to count, so it tears. */
-function burr(r: Rng, sec: number, rate: number): Buf {
+export function burr(r: Rng, sec: number, rate: number): Buf {
   const b = make(sec);
   const shots = Array.from({ length: 6 }, () => { const s = env(filt(noise(0.05, r), 'lp', r.range(2600, 4200)), 0.0003, 0.007); add(s, env(tone(0.05, fall(330, 95, 80)), 0.0003, 0.012), 1.2); return s; });
   for (let t = 0; t < sec; t += 1 / rate) add(b, shots[r.int(6)], r.range(0.75, 1), t + r.next() * 0.0011);
@@ -42,10 +42,10 @@ export const weapons: Recipes = {
   'fire.long': (r) => finish(whoosh(r, 2.6, { rail: 300, delay: 0.3, high: 3000, stay: 0.6, weight: 1 })),
   'fire.tank': (r) => finish(whoosh(r, 1.8, { rail: 520, delay: 0.1, high: 2600, stay: 0.4, weight: 0.7 })),
   'fire.antirad': (r) => finish(whoosh(r, 2, { rail: 470, delay: 0.12, high: 6200, stay: 0.32, weight: 0.8 })),
-  'fire.cruise': (r) => finish(spread(add(release(r, 0.6), shape(add(tone(2.6, (t) => 240 + 500 * (1 - Math.exp(-t * 2)), 'saw'), noise(2.6, r), 0.5), (t) => (t < 0.35 ? 0 : 0.1 * Math.exp(-(t - 0.35) * 1.2)))), whoosh(r, 2.6, { rail: 0, delay: 0.4, high: 1800, stay: 0.8, weight: 0.5 }), 0.9)),
+  'fire.cruise': (r) => finish(spread(add(gain(release(r, 0.6), 0.5), shape(add(tone(2.6, (t) => 240 + 500 * (1 - Math.exp(-t * 2)), 'saw'), noise(2.6, r), 0.5), (t) => (t < 0.35 ? 0 : 0.1 * Math.exp(-(t - 0.35) * 1.2)))), whoosh(r, 2.6, { rail: 0, delay: 0.4, high: 1800, stay: 0.8, weight: 0.5 }), 0.9)),
   'fire.rocket': (r) => finish(whoosh(r, 0.8, { rail: 0, delay: 0.002, high: 4600, stay: 0.12, weight: 0.5 })),
   'fire.swarm': (r) => { const o: [Buf, Buf] = [make(1.6), make(1.6)]; for (let i = 0; i < 7; i++) { const w = whoosh(r, 0.6, { rail: 900, delay: 0.004, high: r.range(3600, 6400), stay: 0.09, weight: 0.25 }), k = r.range(0.35, 1); add(o[0], w[0], k, i * 0.085); add(o[1], w[1], 1.35 - k, i * 0.085); } return finish(o); },
-  'fire.laser': (r) => { const sec = 1.4, b = make(sec); add(b, release(r, 0.3)); return finish(spread(b, wide(() => shape(filt(noise(sec, r), 'bp', fall(1500, 420, 2.4), 2), (t) => 0.5 * Math.min(1, t / 0.15) * Math.exp(-t * 2.4))))); },
+  'fire.laser': (r) => { const sec = 1.4, b = make(sec); add(b, release(r, 0.3), 0.5); return finish(spread(b, wide(() => shape(filt(noise(sec, r), 'bp', fall(1500, 420, 2.4), 2), (t) => 0.5 * Math.min(1, t / 0.15) * Math.exp(-t * 2.4))))); },
   'fire.bunker': (r) => { const sec = 1.8, b = make(sec); add(b, release(r, 1)); add(b, env(tone(0.8, fall(88, 38, 8)), 0.002, 0.16), 1.2, 0.07); add(b, env(filt(noise(1, r), 'lp', 300), 0.03, 0.25), 0.9, 0.09); return finish(drive(b, 1.6)); },
   'fire.sam': (r) => finish(whoosh(r, 2.4, { rail: 0, delay: 0.01, high: 2600, stay: 0.7, weight: 1.1 })),
   'missile.pass': (r) => { const sec = 1.1, m = 0.4, dop = (t: number) => 1 - 0.38 * Math.tanh((t - m) * 13), a = (t: number) => 1 / (1 + ((t - m) * 11) ** 2); return finish(wide(() => shape(add(filt(noise(sec, r), 'bp', (t) => 2300 * dop(t), 1.5), filt(noise(sec, r), 'lp', 500), 0.8), a))); },

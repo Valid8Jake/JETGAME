@@ -62,8 +62,9 @@ export class Mixer {
   }
   get now() { return this.ctx.currentTime; }
 
+  /** A map, or 'room' while you are indoors on foot. */
   setSpace(map: string) {
-    const id = map === 'canyon' ? 'space.canyon' : map === 'snow' ? 'space.snow' : 'space.islands';
+    const id = map === 'canyon' ? 'space.canyon' : map === 'snow' ? 'space.snow' : map === 'compound' ? 'space.compound' : map === 'room' ? 'space.room' : 'space.islands';
     if (id !== this.space) { this.space = id; this.echo.buffer = this.bank.echo(id, 0); }
   }
   /** Turn a group down by `by` dB for `sec` seconds. Overlapping ducks do not add up: the deepest wins. */
@@ -80,7 +81,7 @@ export class Mixer {
     if (!m || m.loop) return null;
     if (this.log.push(id) > 400) this.log.splice(0, 200);
     // Never the same take twice running.
-    const prev = this.last.get(id) ?? -1, take = m.takes < 2 ? 0 : (prev + 1 + this.rng.int(m.takes - 1)) % m.takes;
+    const prev = this.last.get(id) ?? -1, n = this.bank.takes(id), take = n < 2 ? 0 : (prev + 1 + this.rng.int(n - 1)) % n;
     this.last.set(id, take);
     const base = m.gain * (o.gain ?? 1), far = o.pos ? this.ear.distanceTo(o.pos) : 0;
     const heard = base * (o.pos ? this.fade(far, m.reach) : 1);

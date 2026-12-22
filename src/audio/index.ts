@@ -3,7 +3,7 @@ import type { Game, Settings, Sound } from '@/contracts';
 import { createBank } from './bank';
 import { Engines } from './engines';
 import { ALIAS, metaOf, step } from './ids';
-import { Ears } from './listen';
+import { Ears, walker } from './listen';
 import { listenToMenus } from './menus';
 import { Mixer, type Voice } from './mixer';
 import { Music } from './music/player';
@@ -61,6 +61,7 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
       if (name === 'music') return void mixer.play('win', { gain: 0.6 });
       if (metaOf(id)?.bus === 'menu' && !/^(ground|trial)\./.test(id)) return menu(mixer, id, o);
       if (id === 'radio.line') { mixer.duck('music', 5, 2.2, 0.08); mixer.duck('engine', 2.5, 2.2, 0.08); mixer.duck('wind', 3, 2.2, 0.08); }
+      if (id === 'foot.step' && game && !o?.pos) { const s = walker(game); if (s) return desk.ears.step(game, s, o?.gain); }
       mixer.play(id, o);
     },
     loop(name, on, o) {
@@ -88,14 +89,16 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
         time = g.time;
         cam.updateMatrixWorld();
         mixer.frame(cam, engines.update(dt, g, cam, still));
-        ears.frame(g, still);
+        ears.frame(g, dt, still);
+        const foot = walker(g);
+        mixer.setSpace(foot?.inside ? 'room' : g.world.map);
         if (ears.heat > danger) danger = ears.heat;
         const me = g.me;
-        if (me.alive && (me.threat || me.lock.progress > 0.05)) danger = mixer.now;
-        if (me.alive) for (const j of g.jets.values()) if (j.team !== me.team && j.alive && j.pos.distanceToSquared(me.pos) < 2600 ** 2) danger = mixer.now;
+        if (!foot && me.alive && (me.threat || me.lock.progress > 0.05)) danger = mixer.now;
+        if (me.alive && !foot) for (const j of g.jets.values()) if (j.team !== me.team && j.alive && j.pos.distanceToSquared(me.pos) < 2600 ** 2) danger = mixer.now;
         const agl = me.pos.y - g.world.height(me.pos.x, me.pos.z);
         music.drive += ((me.alive ? Math.min(1, me.speed / 330) * 0.6 + Math.max(0, 1 - agl / 150) * 0.4 : 0) - music.drive) * Math.min(1, dt * 0.8);
-        music.follow(g.setup.mode, g.setup.mode !== 'trial' && mixer.now - danger < 8);
+        music.follow(foot ? 'foot' : g.setup.mode, g.setup.mode !== 'trial' && mixer.now - danger < 8);
         mixer.musicTone.frequency.setTargetAtTime(still ? 500 : 20000, mixer.now, 0.08);
       } else {
         mixer.frame(cam, 0);
