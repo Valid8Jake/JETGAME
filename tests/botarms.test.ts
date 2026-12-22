@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createPilot, createSim, giveOrder, plainLoadout } from '@/ai';
-import { createCombat } from '@/combat';
+import { combatRules, createCombat } from '@/combat';
 import type { Target, WeaponId } from '@/contracts';
 import { lookQuat, Vector3 } from '@/core/math';
 
@@ -31,6 +31,16 @@ function duel(w: WeaponId, seed: number, secs = 90) {
   for (let i = 0; i < secs * 60; i++) { sim.tick(() => c.tick(DT)); for (const [id, at] of back) if (g.time > at) { back.delete(id); put(id); } }
   return { shots, hits, kills };
 }
+/** Two bots with this and no gun, already going round each other close in. Seconds until one is down. */
+function cramped(w: WeaponId, seed: number, secs = 150) {
+  const sim = createSim({ map: 'islands', seed: 7 }), g = sim.game, x = 300 * seed, z = 900, y = g.world.height(x, z) + 500;
+  sim.add({ id: 'b', team: 'blue', loadout: armed(w) }, createPilot('normal')); sim.add({ id: 'r', team: 'red', loadout: armed(w) }, createPilot('normal'));
+  g.respawn('b', new Vector3(x, y, z), lookQuat(new Vector3(0, 0, -1)), 200); g.respawn('r', new Vector3(x + 190, y + 20, z), lookQuat(new Vector3(0, 0, 1)), 200);
+  const c = createCombat(g); combatRules(g).noGun.add('b').add('r');
+  let end = Infinity; g.bus.on((e) => { if (e.t === 'down') end = Math.min(end, g.time); });
+  for (let i = 0; i < secs * 60 && end === Infinity; i++) sim.tick(() => { c.tick(DT); for (const j of g.jets.values()) j.flares = 0; });
+  sim.dispose(); return end;
+}
 describe('bots and the other weapons', () => {
   it.each([['tank', 'truck'], ['antirad', 'radar'], ['cruise', 'ship'], ['rocket', 'truck'], ['swarm', 'truck']] as [WeaponId, Target['kind']][])('%s against a %s', (w, kind) => {
     const r = raid(w, kind);
@@ -39,5 +49,9 @@ describe('bots and the other weapons', () => {
   it.each(['long', 'swarm', 'rocket'] as WeaponId[])('%s in a dogfight', (w) => {
     const r = [1, 2, 3, 4].map((seed) => duel(w, seed)), sum = (f: (x: ReturnType<typeof duel>) => number) => r.reduce((n, x) => n + f(x), 0);
     expect(sum((x) => x.shots)).toBeGreaterThan(0); expect(sum((x) => x.hits)).toBeGreaterThan(0); expect(sum((x) => x.kills)).toBeGreaterThan(0);
+  }, 60000);
+  // The weapon ladder. With long lances they used to circle for ever, too close to shoot.
+  it.each(['long', 'radar', 'heat', 'swarm', 'rocket'] as WeaponId[])('%s and nothing else, starting too close', (w) => {
+    for (const seed of [0, 1, 2]) expect(cramped(w, seed)).toBeLessThan(150);
   }, 60000);
 });

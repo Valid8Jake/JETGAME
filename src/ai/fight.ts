@@ -1,5 +1,6 @@
 /** Dogfighting: patrol, chase, attack, evade. "Avoid ground" lives in steer.ts and applies to all of them. */
 import type { Game, Input, JetState, Shot, Target } from '@/contracts';
+import { combatRules } from '@/combat/rules';
 import { WEAPONS } from '@/combat/weapons';
 import { clamp, forwardOf, Vector3 } from '@/core/math';
 import { hash2, noise2 } from '@/core/noise';
@@ -19,6 +20,8 @@ const AIR: Record<string, (dist: number) => number> = {
   // The swarm needs room to fan out, and is spent before it gets far.
   swarm: (d) => (d > 300 && d < 1050 ? 2.2 : 0.8), rocket: (d) => (d < 700 ? 0.7 : 0.1),
 };
+/** With nothing else to shoot, not even the gun: closer than the first it leaves, out to the second, and comes back in to shoot. */
+const ROOM: Record<string, [number, number]> = { long: [1500, 4300], radar: [450, 2000], heat: [330, 1300], swarm: [300, 1150], rocket: [90, 700] };
 const HARD: Record<string, number> = { bunker: 3, cruise: 2.8, laser: 2, tank: 1.2, rocket: 1 }, SOFT: Record<string, number> = { tank: 3, radar: 1.8, rocket: 1.6, swarm: 1.5, cruise: 1.3, laser: 1, bunker: 0.5 };
 /** Fired from far off, so there is no reason to fly over the target behind them. */
 const STANDOFF = new Set(['tank', 'antirad', 'cruise']);
@@ -26,7 +29,7 @@ const STANDOFF = new Set(['tank', 'antirad', 'cruise']);
 export function createFighter(id: string, skill: SkillSpec) {
   const seed = seedOf(id), dodge = newDodge(), noticed = new Map<string, number>();
   const f = new Vector3(), d = new Vector3(), los = new Vector3(), rel = new Vector3(), a = new Vector3();
-  let state: State = 'patrol', shotAt = -99, stationAt = -99, flareAt = -99, circling = 0, extendTo = -1, jink = 0, jinkAt = -99, cobraAt = -99, cobraUntil = -1, passing = 0;
+  let state: State = 'patrol', shotAt = -99, stationAt = -99, flareAt = -99, circling = 0, extendTo = -1, jink = 0, jinkAt = -99, cobraAt = -99, cobraUntil = -1, passing = 0, cramped = 0, leaving = 0;
   const roll = (n: number) => hash2(n, Math.floor(jinkAt * 7), seed);
 
   /** Fly along `d`, round whatever is in the way. */
@@ -128,6 +131,21 @@ export function createFighter(id: string, skill: SkillSpec) {
         go(g, me, d, spec.boost, out);
         return;
       }
+      // One kind of weapon and no gun: fight at the range where that weapon works.
+      const only = combatRules(g).noGun.has(me.id) && !joust ? me.loadout.stations.find((w) => AIR[w]) : undefined;
+      const room = only && me.loadout.stations.every((w) => w === only || !AIR[w]) ? ROOM[only] : null;
+      if (room) {
+        cramped = dist < room[0] && off > 20 * DEG ? cramped + 1 / 60 : Math.max(0, cramped - 1 / 30);
+        // Someone just as fast on its tail means no more room is coming: turn and fight, then try again.
+        if (leaving && (dist > room[1] || now > leaving)) { leaving = 0; cramped = -5; }
+        else if (!leaving && cramped > (only === 'long' ? 0.5 : 3 + 3 * hash2(1, 2, seed))) leaving = now + 14;
+        if (leaving) {
+          state = 'extend';
+          d.copy(los).multiplyScalar(-1).setY(0).normalize().add(f); d.y = clamp((g.world.height(me.pos.x, me.pos.z) + 450 - me.pos.y) / 600, -0.3, 0.4);
+          go(g, me, d, spec.boost, out);
+          return;
+        }
+      }
       // Going round and round without a shot: leave, climb, and come back from somewhere else.
       circling = dist < 1300 && off > 35 * DEG ? circling + 1 / 60 : Math.max(0, circling - 1 / 20);
       if (circling > 9 + 5 * hash2(1, 1, seed)) { circling = 0; extendTo = now + 3; }
@@ -153,7 +171,7 @@ export function createFighter(id: string, skill: SkillSpec) {
       let want: number;
       if (dist > 1600) want = me.boost > 30 || out.boost ? spec.boost : spec.cruise;
       else if (off > 50 * DEG) want = spec.cruise * 0.62;
-      else want = clamp(t.vel.length() + (dist - 280) * 0.35, spec.cruise * 0.45, me.boost > 25 && dist > 500 ? spec.boost : spec.cruise);
+      else want = clamp(t.vel.length() + (dist - (only === 'rocket' ? 150 : 280)) * 0.35, spec.cruise * 0.45, me.boost > 25 && dist > 500 ? spec.boost : spec.cruise);
       const clear = go(g, me, d, want, out);
       if (!t.seen || t.jet.safe > 0) return;
 
@@ -163,7 +181,7 @@ export function createFighter(id: string, skill: SkillSpec) {
         // Close in the gun is better; at the edge of its range a missile runs out of puff.
         // Joust: whoever dares to shoot from further off usually wins, but nobody does it the same way every pass.
         if (joust) { if (dist > 180 && dist < 450 + 500 * hash2(joust.round, 12, seed) + 1100 * (skill.nerve - 0.5)) launch(g, me, t.id, out); }
-        else if (w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 650 && off < 2.5 * DEG;
+        else if (w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 650 && off < 1.5 * DEG + Math.atan((SPECS[t.jet.loadout.jet].halfSpan * 1.6) / dist);
         else if (dist > 260 && dist < w.range * (closing > 0 ? 0.92 : 0.62)) launch(g, me, t.id, out);
       }
       const real = a.subVectors(t.pos, me.pos).normalize().dot(f), width = Math.atan(SPECS[t.jet.loadout.jet].halfSpan / dist);
