@@ -8,7 +8,7 @@ import { TICK } from './aim';
 import type { Guns } from './guns';
 import type { Laser } from './laser';
 import { kindOf, type Missile, type Missiles } from './missiles';
-import { isGun } from './rules';
+import { combatRules, isGun } from './rules';
 
 type Part = [BufferGeometry, string];
 /** Glue painted parts into one shape. */
@@ -80,7 +80,7 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
   const done = (mesh: InstancedMesh, count: number) => { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; };
   const sites = (dt: number) => {
     for (const t of g.targets.values()) {
-      if (t.structure || t.hull <= 0 || models.has(t.id)) continue;
+      if (t.structure || t.hull <= 0 || models.has(t.id) || combatRules(g).drawn?.(t)) continue;
       const v = vehicle(t), r = new Group(), turn = v.turn && new Mesh(v.turn, skin);
       r.add(new Mesh(v.base, skin)); if (turn) { turn.position.set(0, v.at, 1.2); r.add(turn); }
       root.add(r); models.set(t.id, { root: r, turn, spin: v.spin, parts: v.turn ? [v.base, v.turn] : [v.base] });

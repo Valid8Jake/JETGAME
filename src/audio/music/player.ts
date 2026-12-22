@@ -9,10 +9,10 @@ const LOUD: Record<Mood, number> = { menu: 1.35, cruise: 0.95, race: 0.85, fight
 /** Stage names that say what the music should do, for the strike mission and anything like it. */
 export function moodOf(stage: string): Mood | null {
   const s = stage.toLowerCase();
-  if (/dam|hall|bomb|attack run|target/.test(s)) return 'hold';
-  if (/break|escape|weather|outrun|fight|intercept/.test(s)) return 'fight';
-  if (/home|land|trap|deck|carrier/.test(s)) return 'home';
-  if (/launch|coast|river|cruise|canyon/.test(s)) return 'cruise';
+  if (/dam|hall|bomb|attack run|target|sisters/.test(s)) return 'hold';
+  if (/break|escape|weather|outrun|fight|intercept|door|kite/.test(s)) return 'fight';
+  if (/home|land|trap|deck|carrier|harbour/.test(s)) return 'home';
+  if (/launch|coast|river|cruise|canyon|swell|floes/.test(s)) return 'cruise';
   return null;
 }
 export class Music {

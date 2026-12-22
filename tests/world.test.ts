@@ -5,7 +5,7 @@ import { createWorld } from '@/world';
 const boom = (seq: number, x: number, z: number, y: number, o: Partial<Boom> = {}): Boom => ({ seq, kind: 'blast', x, y, z, radius: 16, dig: 1, power: 3, by: 't', ...o });
 /** Somewhere dry. */
 const land = (w: ReturnType<typeof createWorld>) => { for (let i = 0; i < 4000; i++) { const x = (i % 63) * 90 - 2800, z = Math.floor(i / 63) * 90 - 2800; if (w.ground(x, z) > 25) return [x, z]; } throw new Error('no land'); };
-describe.each(['islands', 'canyon', 'snow'] as MapId[])('%s', (map) => {
+describe.each(['islands', 'canyon', 'snow', 'strait'] as MapId[])('%s', (map) => {
   it('gives the same world and the same damage twice', () => {
     const run = () => {
       const w = createWorld({ map, seed: 7 }), [x, z] = land(w), out: unknown[] = [];

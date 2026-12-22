@@ -10,7 +10,7 @@ const FALLERS = 48;
 const BLOCK_FALL = 14;
 const EARTH: Record<MapId, { dust: string; pale: string; clod: string }> = {
   islands: { dust: '#a98f63', pale: '#cdb98c', clod: '#6b4a45' }, canyon: { dust: '#c8693f', pale: '#e8a06c', clod: '#7a3426' },
-  snow: { dust: '#dfe6f4', pale: '#ffffff', clod: '#7d86a6' }, compound: { dust: '#b39a78', pale: '#d8c4a0', clod: '#5d4a4a' },
+  snow: { dust: '#dfe6f4', pale: '#ffffff', clod: '#7d86a6' }, strait: { dust: '#8c948f', pale: '#dcebea', clod: '#3b3f4c' }, compound: { dust: '#b39a78', pale: '#d8c4a0', clod: '#5d4a4a' },
 };
 /** Tree 1 m tall that can topple: crown takes the instance colour, trunk stays dark. */
 function treeShape(pine: boolean): BufferGeometry {

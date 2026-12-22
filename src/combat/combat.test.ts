@@ -301,6 +301,10 @@ describe('things on the ground', () => {
   it('but does not see one below it', () => { const s = site(60); hover(s, 5); expect(s.threat).toBe(false); expect(all('fire')).toHaveLength(0); });
   it('and a jet on the deck is left alone', () => { const s = site(300); s.onDeck = true; hover(s, 5); expect(all('fire')).toHaveLength(0); });
   it('rim guns shoot whatever comes close', () => { const p = flat(); target('gun-1', 'truck', p.clone().setY(p.y + 2)); const s = jet('p1', 'blue', p.clone().add(at(0, 120, 700)), N); run(5); expect(all('fire').length).toBeGreaterThan(5); expect(s.hull).toBeGreaterThan(40); });
+  it('a mode may say what a gun can see; if it says nothing, guns see every jet', () => {
+    const shots = (sight?: () => boolean) => { start(); expect(combatRules(g).sight).toBeUndefined(); if (sight) combatRules(g).sight = sight; const p = flat(); target('gun-1', 'truck', p.clone().setY(p.y + 2)); jet('p1', 'blue', p.clone().add(at(0, 120, 700)), N); run(5); return all('fire').length; };
+    const free = shots(); expect(free).toBeGreaterThan(5); expect(shots(() => true)).toBe(free); expect(shots(() => false)).toBe(0);
+  });
   it('only the host shoots', () => { start({ host: false }); const s = site(300); hover(s, 3); expect(s.threat).toBe(true); expect(all('fire')).toHaveLength(0); });
 });
 describe('online', () => {

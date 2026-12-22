@@ -22,6 +22,7 @@ const LAND: Record<MapId, [number, string][]> = {
   islands: [[-34, '#1d3f78'], [0, '#2b5c9c'], [9, '#e0b87c'], [55, '#4f9a55'], [130, '#e07a3c'], [Infinity, '#9a78b4']],
   canyon: [[8, '#4a2f52'], [40, '#a8483c'], [90, '#d9713e'], [150, '#eda35a'], [Infinity, '#f5cf8e']],
   snow: [[-1, '#2b5c9c'], [12, '#9cc4dc'], [90, '#c9d6ea'], [220, '#a99cc8'], [Infinity, '#f4f0fa']],
+  strait: [[-1, '#174a5c'], [12, '#8fb3a8'], [90, '#5d7a5a'], [220, '#7a7568'], [Infinity, '#dfe6e6']],
   compound: [[8, '#c98f5a'], [40, '#dcae74'], [120, '#b06c4c'], [Infinity, '#7d5470']],
 };
 const MAP_M = 5000, COLS = 74, ROWS = 68, CELL_M = MAP_M / COLS, WRAP = 128;
