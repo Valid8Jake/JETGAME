@@ -3,7 +3,8 @@ import type { App, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from
 import { screens } from '@/engine/content';
 import { JET_ORDER, SPECS } from '@/flight';
 import { SKINS } from '@/jets/skins';
-import { callsigns, RULES } from '@/modes/duel';
+import { callsigns, link, RULES } from '@/modes/duel';
+import { alreadyFlying, bothHere, inviteLink } from '@/net';
 import { AMBER, at, button, CREAM, css, h, INK, LILAC, MINT, MONO, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
 
 const MAPS: [MapId, string][] = [['islands', 'Islands'], ['canyon', 'Canyon'], ['snow', 'Snow']];
@@ -33,6 +34,7 @@ const walks = (app: App) => screens.has('walkout') && app.profile.settings.walk 
  */
 export function createLobby(app: App, onChange: () => void) {
   const s = app.session;
+  link.together = (g) => bothHere(g, s);
   let phase: 'lobby' | 'walk' = 'lobby', ready = false, quick = false, setup: MatchSetup | null = null;
   /** The mate's last "ready" was for the round before, so wait to see it drop first. */
   let fresh = true, seated: Loadout | null = null, timer: ReturnType<typeof setTimeout> | undefined;
@@ -41,11 +43,15 @@ export function createLobby(app: App, onChange: () => void) {
     if (!s.mate || s.role !== 'host') return;
     s.start(phase === 'lobby' ? makeSetup(own, s.mate.loadout, false) : { ...setup!, players: [{ ...setup!.players[0], loadout: own }, { ...setup!.players[1], loadout: matched(s.mate.loadout, own) }] });
   };
+  /** Tell the mate who we are and what we fly, as soon as there is someone to tell. */
+  let told = false;
+  const tell = () => { if (!told && s.state === 'connected') { told = true; s.setReady(mine(), false); } };
   const check = () => {
-    if (s.state !== 'connected' || !s.mate) {
-      ready = false;
-      if (phase === 'walk') { stop(); app.go('duel', { message: 'Your mate left. Get a new code, or fight a bot.' }); return; }
-    } else {
+    if (s.state !== 'connected') {
+      if (phase === 'lobby') ready = told = false;
+      // A lost line gets its 10 seconds. After that, or after a goodbye, it is over.
+      else if (s.state !== 'lost') { stop(); app.go('duel', { message: 'Your mate left. Get a new code, or fight a bot.' }); return; }
+    } else if (!told && phase === 'lobby') { tell(); return; } else if (s.mate) {
       if (!s.mate.ready) fresh = true;
       const both = fresh && s.mate.ready;
       if (s.role === 'host' && phase === 'lobby' && ready && both) { begin(mine()); return; }
@@ -58,11 +64,12 @@ export function createLobby(app: App, onChange: () => void) {
     onChange();
   };
   const sit = (l: Loadout) => { if (phase !== 'walk' || seated) return; seated = l; s.setReady(l, true); check(); };
+  tell();
   const offStart = s.onStart((given) => {
     const all: MatchSetup = { ...given, me: s.me }, own = all.players.find((p) => p.id === s.me)!.loadout;
     clearTimeout(timer); timer = undefined;
     if (all.mode !== 'duel') return;
-    if (phase === 'walk') { stop(); s.setReady(own, false); void app.play(all); return; }
+    if (phase === 'walk' || alreadyFlying(s)) { stop(); s.setReady(own, false); void app.play(all); return; }
     phase = 'walk'; setup = all; fresh = !s.mate?.ready; ready = false;
     s.setReady(own, false);
     if (!quick && walks(app)) app.go('walkout', { setup: all, done: sit });
@@ -85,7 +92,7 @@ const def: ScreenDef = {
     used.add(given);
     const s = app.session, setup = params.setup as MatchSetup | undefined;
     // A rematch with a bot is the same fight again, at once.
-    if (params.rematch && setup && s.role === 'solo') { let on = true; queueMicrotask(() => { if (on) void app.play(setup); }); return () => { on = false; }; }
+    if (params.rematch && setup?.players.some((p) => p.bot)) { let on = true; queueMicrotask(() => { if (on) void app.play(setup); }); return () => { on = false; }; }
 
     let note = String(params.message ?? ''), busy = false, gone = false;
     if (s.role !== 'solo') pick.against = 'mate';
@@ -118,8 +125,8 @@ const def: ScreenDef = {
     }
     function leave() { s.leave(); note = ''; draw(); }
     async function copy() {
-      const link = `${location.origin}${location.pathname}?join=${s.code}`;
-      try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your mate.'); } catch { say(link); }
+      const url = inviteLink(s.code!, 'duel');
+      try { await navigator.clipboard.writeText(url); say('Link copied. Send it to your mate.'); } catch { say(url); }
     }
     function fight() {
       if (pick.against === 'mate') {
@@ -187,7 +194,7 @@ const def: ScreenDef = {
       picture('duel'), h('h1', { position: 'absolute', left: 48, top: 30, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 96, lineHeight: 1, color: CREAM, textShadow: `6px 6px 0 ${INK}` }, '1v1'),
       mePlate, youPlate, side, bottom, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),
     );
-    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 250, height: 46, fontSize: 26 })));
+    if (screens.has('hangar')) root.append(key('jet', button('Change jet', () => app.go('hangar', { pick: true }), { position: 'absolute', left: 250, top: 264, height: 46, fontSize: 26 })));
     draw();
     root.querySelector<HTMLElement>('[data-k="fight"]')?.focus({ preventScroll: true });
     const keys = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.defaultPrevented) { e.preventDefault(); menu(); } };

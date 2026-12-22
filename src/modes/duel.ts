@@ -37,6 +37,9 @@ export interface DuelResults extends ResultsParams {
   again: { label: string; screen: string; params: Record<string, unknown> };
 }
 
+/** Online, levels finish loading at different times. The 1v1 screen says here how to tell that both are in. */
+export const link = { together: (_g: Game) => true };
+
 type Place = { pos: Vector3; quat: Quaternion };
 /** OUTRO leaves room for the replay of the winning kill, which starts from `end`. */
 const START_GAP = 7200, EDGE = 7600, OUTRO = 4.6;
@@ -95,6 +98,9 @@ export function createDuel(setup: MatchSetup): Mode {
   /** Nearest each shot has come to the player it is not from. Counted only if it did not hit. */
   const near = new Map<string, { who: string; d: number }>();
   let g: Game, off = () => {}, best: Moment | null = null, over = 0, ended = false, lastKill = -99, pass = Infinity;
+  /** When both were in and the fight began. */
+  let began = -1;
+  const places: Record<string, Place> = {};
   const jet = (id: string): JetState | undefined => g.jets.get(id);
   const foe = (id: string) => (id === mine.id ? other.id : mine.id);
   const remember = (score: number, text: string) => { if (!best || score > best.score) best = { score, text }; };
@@ -195,15 +201,23 @@ export function createDuel(setup: MatchSetup): Mode {
   return {
     start(game) {
       g = game;
-      const places = headOn(g.world);
+      const [near, far] = headOn(g.world);
       for (const p of setup.players) g.addJet({ id: p.id, team: p.team, loadout: p.loadout, bot: p.bot });
-      for (const p of setup.players) { const at = places[p === blue ? 0 : 1]; g.respawn(p.id, at.pos, at.quat, speedOf(jet(p.id)!)); }
+      for (const p of setup.players) { const at = (places[p.id] = p === blue ? near : far); g.respawn(p.id, at.pos, at.quat, speedOf(jet(p.id)!)); }
       // After the opening spawns, so nobody starts protected.
       off = g.bus.on(onEvent);
     },
     tick(dt) {
       if (ended) return;
       if (over) { over -= dt; if (over <= 0) { over = 0; finish(); } return; }
+      if (began < 0) {
+        if (link.together(g)) began = g.time;
+        else {
+          // Nobody gets a head start on a slower computer.
+          for (const p of setup.players) { const s = jet(p.id); if (s?.local && s.alive) { s.pos.copy(places[p.id].pos); s.quat.copy(places[p.id].quat); } }
+          return;
+        }
+      }
       closeCalls();
       for (const p of setup.players) {
         const s = jet(p.id);
@@ -237,7 +251,7 @@ export function createDuel(setup: MatchSetup): Mode {
       else if (back !== undefined) m.alert = `BACK IN ${Math.max(1, Math.ceil(back))}`;
       else if (me.threat) m.alert = 'MISSILE';
       else if (lost) m.alert = 'TURN BACK';
-      else if (g.time < 2) m.alert = 'FIGHT';
+      else if (began >= 0 && g.time - began < 2) m.alert = 'FIGHT';
       if (!over && back === undefined && me.safe > 0) m.hint = `PROTECTED ${Math.ceil(me.safe)}`;
       return m;
     },

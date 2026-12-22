@@ -17,9 +17,8 @@ function pair() {
   };
   const a = side('host', load('Ann')), b = side('guest', load('Bo', 'su35'));
   for (const [x, y] of [[a, b], [b, a]] as const) {
-    y.s.mate = { id: x.s.me, callsign: x.l.callsign, loadout: x.l, ready: false };
     Object.assign(x.s, {
-      setReady(l: Loadout, ready: boolean) { wire.push(() => { if (y.s.mate) { y.s.mate = { ...y.s.mate, loadout: l, ready }; y.fire(); } }); },
+      setReady(l: Loadout, ready: boolean) { wire.push(() => { y.s.mate = { id: x.s.me, callsign: l.callsign, loadout: l, ready }; y.fire(); }); },
       start(m: MatchSetup) { wire.push(() => [...y.starts].forEach((f) => f({ ...m, me: 'p2' }))); [...x.starts].forEach((f) => f(m)); },
     });
   }
@@ -33,6 +32,8 @@ describe('1v1 lobby', () => {
   it('flies only when both have pressed Fight, and again for the rematch', () => {
     const { a, b, flush } = pair();
     let la = createLobby(a.app, () => {}), lb = createLobby(b.app, () => {});
+    // Neither knows the other until a first word arrives, and pressing before that still counts.
+    expect(a.s.mate).toBeNull();
     la.press(); flush(); expect(a.played).toHaveLength(0);
     lb.press(); flush();
     expect([a.played.length, b.played.length]).toEqual([1, 1]);
