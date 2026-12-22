@@ -1,5 +1,5 @@
 /** design/screens/Duel.dc.html: pick a rule and a map, a bot or your mate, then fight. Rematch comes back through here. */
-import type { App, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
+import type { App, DuelRule, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
 import { screens } from '@/engine/content';
 import { fly, myLoadout } from '../hangar/flow';
 import { JET_ORDER, SPECS } from '@/flight';
@@ -13,7 +13,7 @@ const SKILLS: [Settings['difficulty'], string][] = [['easy', 'Easy'], ['normal',
 const SEED = 7;
 
 /** What was picked, kept while you visit the hangar and between matches. */
-const pick = { map: 'islands' as MapId, against: 'bot' as 'bot' | 'mate', same: false, bot: null as JetId | null };
+const pick = { rule: 'classic' as DuelRule, map: 'islands' as MapId, against: 'bot' as 'bot' | 'mate', same: false, bot: null as JetId | null };
 /** Coming back from the hangar opens this screen with its old params. Act on each only once. */
 const used = new WeakSet<object>();
 
@@ -22,7 +22,7 @@ const botLoadout = (jet: JetId): Loadout => ({ jet, callsign: 'Bot', skin: { ...
 /** The same jet and weapons for a fair fight, each in their own colours. */
 const matched = (theirs: Loadout, mine: Loadout): Loadout => (pick.same ? { ...theirs, jet: mine.jet, stations: [...mine.stations] } : theirs);
 function makeSetup(me: Loadout, them: Loadout, bot: boolean): MatchSetup {
-  return { mode: 'duel', rule: 'classic', map: pick.map, seed: SEED, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: me, bot: false }, { id: 'p2', team: 'red', loadout: matched(them, me), bot }] };
+  return { mode: 'duel', rule: pick.rule, map: pick.map, seed: SEED, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: me, bot: false }, { id: 'p2', team: 'red', loadout: matched(them, me), bot }] };
 }
 
 /**
@@ -154,10 +154,18 @@ const def: ScreenDef = {
 
       // The design's bottom panel.
       const rules = h('div', { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }, ...RULES.map((x) => {
-        const b = small(x.id, x.name, () => { rule.textContent = x.stage1 ? x.blurb : `${x.blurb} Coming later.`; }, x.stage1, { height: 62, padding: '0 6px', fontSize: 30 });
+        const b = small(x.id, x.name, () => {
+          if (guest) { say('Your mate picks the rule.'); return; }
+          if (!x.stage1) { rule.textContent = `${x.blurb} Coming later.`; return; }
+          // The chase was made for the canyon. Any other map still works.
+          if (x.id === 'catmouse' && pick.rule !== 'catmouse') pick.map = 'canyon';
+          pick.rule = x.id; draw();
+        }, pick.rule === x.id && !guest, { height: 62, padding: '0 6px', fontSize: 30 });
         if (!x.stage1) { b.style.color = LILAC; b.style.borderColor = '#5a5288'; b.setAttribute('aria-disabled', 'true'); }
         return b;
       }));
+      const line2 = guest ? 'Your mate picks the rule and the map.' : RULES.find((x) => x.id === pick.rule)!.blurb;
+      if (rule.textContent !== line2) rule.textContent = line2;
       const maps = MAPS.map(([id, n]) => {
         const on = pick.map === id && !guest;
         const b = small(id, n, () => { if (guest) say('Your mate picks the map.'); else { pick.map = id; draw(); } }, on, { height: 56, width: 116, padding: 0, ...(on ? { background: MINT } : {}) });
@@ -167,7 +175,7 @@ const def: ScreenDef = {
       bottom.replaceChildren(rules, h('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 24 }, rule, h('div', { display: 'flex', gap: 8 }, ...maps, go)));
       if (focus) root.querySelector<HTMLElement>(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
     }
-    const status = mono('', 26, { minHeight: 26, color: CREAM }), rule = mono(RULES[0].blurb, 32);
+    const status = mono('', 26, { minHeight: 26, color: CREAM }), rule = mono('', 32);
     for (const el of [status, rule]) el.setAttribute('aria-live', 'polite');
 
     const menu = () => { lobby.stop(); s.leave(); app.go('main'); };
