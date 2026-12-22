@@ -70,6 +70,8 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
       return blocks.sweep(a, b, radius, best ? far : Infinity) ?? trees.sweep(a, b, radius, far) ?? best;
     },
     apply(b: Boom): Broken {
+      // A broken message from the other machine must not hang the page.
+      if (![b.x, b.y, b.z, b.radius, b.dig, b.power].every(Number.isFinite) || b.radius > 500) return { trees: [], blocks: [], ground: false, water: false };
       const g = ground(b.x, b.z), wet = w !== null && g < w - 0.5, out: Broken = { trees: [], blocks: [], ground: false, water: wet && b.y < w! + b.radius };
       if (b.kind === 'blast' && b.dig > 0 && b.y - g < b.radius) {
         const c = { x: b.x, y: b.y, z: b.z, r: b.radius, dig: Math.min(2, b.dig) * 0.62 }, e = b.radius * 1.5;
