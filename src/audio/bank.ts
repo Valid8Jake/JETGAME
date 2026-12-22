@@ -12,6 +12,9 @@ import { ui } from './recipes/ui';
 import { weapons } from './recipes/weapons';
 
 export const RECIPES: Recipes = { ...ui, ...weapons, ...bangs, ...jet, ...big, ...foot, ...music };
+/** Recorded layers, about a third of a megabyte in all. Their licence ships with them. */
+const FILES = import.meta.glob('./real/*', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+export const fileOf = (id: string): string | undefined => { const f = metaOf(id)?.file; return f && FILES[`./real/${f}.mp3`]; };
 /** `most` is lower on phones, which have less memory to spare. */
 export const takesOf = (id: string, most = 9) => Math.min(most, metaOf(id)?.takes ?? 1);
 const seedOf = (id: string) => { let h = 2166136261; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -27,7 +30,7 @@ export function bake(id: string, take: number): Take {
 export const jobs = (most?: number): [string, number][] => {
   const late = (id: string) => (id.startsWith('menu') ? 0 : id.startsWith('mus') ? 1 : /^(kill|gun|hit|engine|space|warn|wind)/.test(id) ? 2 : /^(foot|raid|dam|fire\.(rifle|pistol|grenade|charge))/.test(id) ? 4 : 3);
   const all: [string, number][] = [];
-  const ids = [...Object.keys(SOUNDS), ...Object.keys(music)].sort((a, b) => late(a) - late(b));
+  const ids = [...Object.keys(SOUNDS).filter((id) => !metaOf(id)!.file), ...Object.keys(music)].sort((a, b) => late(a) - late(b));
   for (let k = 0; k < 5; k++) for (const id of ids) if (k < takesOf(id, most)) all.push([id, k]);
   return all.sort((a, b) => late(a[0]) - late(b[0]) || a[1] - b[1]);
 };
@@ -42,7 +45,18 @@ export function resample(d: Float32Array, from: number, to: number): Float32Arra
 export function createBank(ctx: () => BaseAudioContext | null, most = globalThis.matchMedia?.('(pointer: coarse)').matches ? 3 : 9): Bank {
   const raw = new Map<string, Take>(), buffers = new Map<string, AudioBuffer>(), list = jobs(most), echoes = new Map<string, AudioBuffer>();
   let done = 0, finished = () => {};
-  const all = new Promise<void>((r) => (finished = r));
+  /** Recordings come last, so they never hold up the start. Decoded without the speakers, which may not be allowed yet. */
+  const fetchAll = async () => {
+    if (typeof OfflineAudioContext === 'undefined') return;
+    const ids = Object.keys(SOUNDS).filter(fileOf), had = new Map<string, Promise<AudioBuffer>>(), c = new OfflineAudioContext(1, 1, SR);
+    await Promise.all(ids.map(async (id) => {
+      const url = fileOf(id)!;
+      if (!had.has(url)) had.set(url, fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.arrayBuffer(); }).then((b) => c.decodeAudioData(b)));
+      // Without it our own sound plays alone.
+      try { buffers.set(`${id}#0`, await had.get(url)!); } catch { /* offline, or a browser that cannot read it */ }
+    }));
+  };
+  const all = new Promise<void>((r) => (finished = r)).then(fetchAll);
   const take = (id: string, k: number, t: Take) => {
     const key = `${id}#${k}`;
     if (!buffers.has(key)) raw.set(key, t);

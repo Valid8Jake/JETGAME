@@ -34,6 +34,8 @@ export interface SoundMeta {
   /** How much is sent to the map's echo, 0..1. */
   echo: number;
   loop?: boolean;
+  /** A file in real/ instead of a recipe. Silent until it has loaded. */
+  file?: string;
 }
 const s = (bus: BusName, gain: number, takes = 1, o: Partial<SoundMeta> = {}): SoundMeta =>
   ({ bus, gain, takes, rank: RANK[bus], jitter: takes > 1 ? 0.04 : 0, reach: 150, echo: 0, ...o });
@@ -57,6 +59,10 @@ export const SOUNDS = {
   'break.glass': s('world', 0.6, 5, { reach: 60, jitter: 0.08, echo: 0.2 }),
   /* Layers of the big ones, played by listen.ts. */
   'boom.suck': s('world', 0.4, 2, { reach: 300 }), 'boom.debris': s('world', 0.5, 4, { reach: 170, jitter: 0.06, echo: 0.2 }), 'boom.tail': s('world', 0.6, 4, { reach: 900, jitter: 0.06, echo: 0.7 }),
+  /* Made from real recordings (see CREDITS.md). Always under one of our own, so nothing is missing if a file fails to load. */
+  'real.kill': s('kill', 0.6, 1, { file: 'blast', jitter: 0.08, echo: 0.2 }), 'real.blast': s('world', 0.75, 1, { file: 'blast', jitter: 0.1, reach: 480, echo: 0.4 }), 'real.near': s('world', 0.65, 1, { file: 'near', jitter: 0.12, reach: 220, echo: 0.3 }),
+  'real.far': s('world', 0.8, 1, { file: 'far', jitter: 0.1, reach: 1100, echo: 0.4 }), 'real.thunder': s('world', 0.8, 1, { file: 'thunder', jitter: 0.08, reach: 1600, echo: 0.3 }), 'real.crack': s('world', 0.9, 1, { file: 'crack', jitter: 0.08, reach: 1300, echo: 0.3 }),
+  'real.rocket': s('guns', 0.55, 1, { file: 'rocket', jitter: 0.08, reach: 380, echo: 0.4 }), 'real.rifle': s('guns', 0.5, 1, { file: 'rifle', jitter: 0.06, reach: 120, echo: 0.3 }),
   'dam.crack': s('world', 0.9, 2, { reach: 1200, echo: 0.6, rank: 8 }), 'dam.groan': s('world', 0.5, 2, { reach: 1000, echo: 0.4, rank: 8 }), 'dam.slabs': s('world', 1.1, 2, { reach: 1300, echo: 0.6, rank: 8 }), 'dam.flood': s('world', 1, 1, { reach: 1500, echo: 0.3, rank: 8 }),
 
   /* Your jet. */

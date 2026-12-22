@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { bake, jobs, RECIPES, resample, takesOf } from './bank';
+import { bake, fileOf, jobs, RECIPES, resample, takesOf } from './bank';
 import { peak, SR, type Buf } from './dsp';
 import { ALIAS, metaOf, SOUNDS, step } from './ids';
 import type { Game, GameEvent } from '@/contracts';
@@ -11,7 +11,7 @@ import { BATTLE, CALL, DRIVE, DRUMS, ROAD, TUNE } from './music/score';
 const chans = (id: string, k = 0) => { const t = bake(id, k); return (Array.isArray(t) ? t : [t]) as Buf[]; };
 describe('sound', () => {
   it('has a recipe for every id, and every alias leads somewhere', () => {
-    for (const id of Object.keys(SOUNDS)) expect(RECIPES[id], id).toBeTypeOf('function');
+    for (const id of Object.keys(SOUNDS)) { if (metaOf(id)!.file) expect(fileOf(id), id).toBeTypeOf('string'); else expect(RECIPES[id], id).toBeTypeOf('function'); }
     for (const to of Object.values(ALIAS)) expect(metaOf(to), to).toBeDefined();
   });
   it('bakes every take clean: no gaps in the maths, no clipping, no silence, no click at either end', () => {
@@ -72,17 +72,17 @@ describe('sound', () => {
   const shot = (by: string, weapon: string, pos = [0, 0, 0], dir = [0, 0, -1]) => ({ t: 'fire', by, weapon, id: 'x', pos, dir }) as GameEvent;
   it('plays each shot on foot once: guns here, grenades and charges by src/foot', () => {
     const { say, played } = listen();
-    expect(say(shot('p1-foot', 'rifle'))).toEqual(['fire.rifle']); expect(played[0].pos).toBe(false);
+    expect(say(shot('p1-foot', 'rifle'))).toEqual(['fire.rifle', 'real.rifle']); expect(played[0].pos).toBe(false);
     expect(say(shot('p1-foot', 'grenade'))).toEqual([]); expect(say(shot('p1-foot', 'charge'))).toEqual([]);
     // A guard's round: placed in the world, and heard going past only if it does.
-    expect(say(shot('guard-1', 'rifle', [0, 0, 30]))).toEqual(['fire.rifle', 'foot.snap']); expect(played[0].pos).toBe(true);
-    expect(say(shot('guard-1', 'rifle', [0, 0, 30], [1, 0, 0]))).toEqual(['fire.rifle']);
+    expect(say(shot('guard-1', 'rifle', [0, 0, 30]))).toEqual(['fire.rifle', 'real.rifle', 'foot.snap']); expect(played[0].pos).toBe(true);
+    expect(say(shot('guard-1', 'rifle', [0, 0, 30], [1, 0, 0]))).toEqual(['fire.rifle', 'real.rifle']);
     const boom = { t: 'broken', boom: { seq: 1, kind: 'blast', x: 0, y: 0, z: -9, radius: 3, dig: 0, power: 2, by: 'p1-foot' }, broken: { trees: [], blocks: [], ground: true, water: false } } as unknown as GameEvent;
     expect(say(boom)).toEqual([]);
   });
   it('gives a missile its push and roll, and brings the dam down once', () => {
     const { say } = listen();
-    expect(say(shot('p1', 'heat'))).toEqual(['fire.heat', 'launch.hit', 'launch.tail']);
+    expect(say(shot('p1', 'heat'))).toEqual(['fire.heat', 'launch.hit', 'launch.tail', 'real.rocket']);
     const dam = { t: 'broken', boom: { seq: 1, kind: 'blast', x: 0, y: 0, z: -900, radius: 14, dig: 1, power: 5, by: 'p1' }, broken: { trees: [], blocks: Array.from({ length: 6 }, (_, index) => ({ structure: 'dam', index, pos: new Vector3(), size: [14, 14, 10], color: '#8f8f98', fell: true })), ground: false, water: false } } as unknown as GameEvent;
     expect(say(dam)).toContain('dam.flood');
     expect(say(dam)).not.toContain('dam.flood');
