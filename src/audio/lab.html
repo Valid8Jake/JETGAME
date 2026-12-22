@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Low Level sound lab</title>
+<style>
+body{margin:0;background:#1c1730;color:#fff1d6;font:18px/1.35 'Trebuchet MS',sans-serif;padding:24px 16px 60px}
+main{max-width:1100px;margin:auto}h1{font-size:34px;margin:0 0 4px}h2{font-size:20px;margin:26px 0 8px;color:#ffb347}
+.row{display:flex;flex-wrap:wrap;gap:8px}button{font:inherit;font-size:16px;background:#2c2547;color:inherit;border:2px solid #fff1d6;padding:9px 13px;cursor:pointer}
+button:hover,button:focus-visible{background:#ffb347;color:#1c1730;outline:0}button.on{background:#ffb347;color:#1c1730}.big{font-size:24px;padding:14px 26px}
+label{display:inline-flex;gap:8px;align-items:center;margin-right:18px}#state{min-height:1.4em}
+</style>
+</head>
+<body><main>
+<h1>Low Level sound lab</h1>
+<div id="state" role="status">Press anything to turn the sound on.</div>
+<h2>Try these first</h2><div class="row" id="top"></div>
+<h2>Music</h2><div class="row" id="music"></div>
+<h2>Volume</h2><div id="volume"></div>
+<div id="all"></div>
+</main><script type="module" src="./lab.ts"></script></body>
+</html>
