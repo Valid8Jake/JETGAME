@@ -15,7 +15,7 @@ describe('loadouts', () => {
     for (let i = 0; i < 4; i++) { let id = choices(i)[0]; const seen = new Set([id]); for (let k = 1; k < choices(i).length; k++) seen.add((id = nextFor(id, i))); expect(seen.size).toBe(choices(i).length); expect(nextFor(id, i)).toBe(choices(i)[0]); }
   });
   it('says why a weapon cannot hang somewhere', () => {
-    expect(refusal('laser', 0)).toMatch(/Wingtips/); expect(refusal('bunker', 1)).toMatch(/belly/); expect(refusal('cruise', 3)).toMatch(/later/); expect(refusal('bunker', 3)).toBeNull();
+    expect(refusal('laser', 0)).toMatch(/Wingtips/); expect(refusal('bunker', 1)).toMatch(/belly/); expect(refusal('cruise', 0)).toMatch(/Wingtips/); expect(refusal('cruise', 3)).toBeNull(); expect(refusal('bunker', 3)).toBeNull();
   });
   it('mends locked jets and weapons from old saves', () => {
     const l = tidy(load({ jet: 'zeppelin' as JetId, stations: ['laser', 'bunker', 'swarm', 'cruise'] }));

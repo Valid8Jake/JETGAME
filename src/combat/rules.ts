@@ -11,11 +11,13 @@ export interface CombatRules {
   flak: number;
   /** False = nobody can shoot, drop or lase. */
   weapons: boolean;
+  /** Ids of jets whose gun is switched off. */
+  noGun: Set<string>;
 }
 const store = new WeakMap<Game, CombatRules>();
 export function combatRules(g: Game): CombatRules {
   let r = store.get(g);
-  if (!r) store.set(g, (r = { samFloor: 90, samRange: 2500, samWarn: 1.6, samReload: 7, radar: true, flak: 1, weapons: true }));
+  if (!r) store.set(g, (r = { samFloor: 90, samRange: 2500, samWarn: 1.6, samReload: 7, radar: true, flak: 1, weapons: true, noGun: new Set() }));
   return r;
 }
 /** Just respawned: weapons pass by and nothing can lock on. */

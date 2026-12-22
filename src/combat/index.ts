@@ -1,5 +1,5 @@
 import type { Combat, Game, JetState } from '@/contracts';
-import { roundsFor, WEAPONS } from './weapons';
+import { POD, roundsFor, WEAPONS } from './weapons';
 import { SPECS } from '@/flight/specs';
 import { forwardOf } from '@/core/math';
 import { DEG } from '@/core/units';
@@ -8,27 +8,33 @@ import { createDamage } from './damage';
 import { createGround } from './ground';
 import { createGuns } from './guns';
 import { createLaser } from './laser';
-import { createMissiles } from './missiles';
+import { createMissiles, wants } from './missiles';
 import { combatRules, isSafe } from './rules';
 import { createView } from './view';
 
-export { WEAPONS, WEAPON_ORDER, STATION_NAMES, fits, roundsFor, type WeaponSpec } from './weapons';
+export { WEAPONS, WEAPON_ORDER, STATION_NAMES, SWARM, POD, fits, roundsFor, type WeaponSpec } from './weapons';
 export { combatRules, isGun, isSafe, type CombatRules } from './rules';
 export { bombAim, gunHelp, gunSight, gunTarget, GUN, type Mark } from './aim';
 
 const RELOAD = 9, FLARE_REFILL = 12, FLARES = 3, BETWEEN = 0.3;
-interface Seat { reload: [number, number, number, number]; flare: number; wait: number; lost: number; slot: number; see: boolean; clock: number }
+/** Seconds between rockets, and how many a quick tap sends. */
+const RIPPLE = 0.07, TAP = 3;
+interface Seat { reload: [number, number, number, number]; flare: number; wait: number; lost: number; slot: string; see: boolean; clock: number;
+  /** Rockets left in the pod that is open at each station, and how many of this burst are still owed. */
+  pod: [number, number, number, number]; owed: number; ripple: boolean }
 
 export function createCombat(g: Game): Combat {
   const damage = createDamage(g), laser = createLaser(g), guns = createGuns(g), missiles = createMissiles(g, damage, laser), ground = createGround(g, missiles, guns);
   const view = createView(g, missiles, guns, laser);
   const seats = new Map<string, Seat>();
-  const fresh = (): Seat => ({ reload: [0, 0, 0, 0], flare: 0, wait: 0, lost: 0, slot: -1, see: false, clock: seats.size * 3 });
+  const fresh = (): Seat => ({ reload: [0, 0, 0, 0], flare: 0, wait: 0, lost: 0, slot: '', see: false, clock: seats.size * 3, pod: [0, 0, 0, 0], owed: 0, ripple: false });
   const off = g.bus.on((e) => { if (e.t === 'spawn' || e.t === 'down') { const id = e.t === 'spawn' ? e.id : e.target; seats.delete(id); } });
 
   const lock = (s: JetState, seat: Seat) => {
     const w = WEAPONS[s.loadout.stations[s.station]], r = combatRules(g);
-    if (seat.slot !== s.station) { seat.slot = s.station; s.lock = { targetId: null, progress: 0 }; }
+    // A mode may hang something else there in mid-flight, so the weapon counts as well as the station.
+    const slot = s.station + w.id;
+    if (seat.slot !== slot) { seat.slot = slot; if (w.id !== 'rocket') seat.pod[s.station] = 0; s.lock = { targetId: null, progress: 0 }; }
     if (!w.lock) {
       // Bombs: show what the laser could be put on, full once it is.
       const lit = markOf(g, laser.on.get(s.id));
@@ -43,14 +49,17 @@ export function createCombat(g: Game): Combat {
     let cur = markOf(g, s.lock.targetId);
     if (cur && cur.jet && cur.jet.cobra > 0 && radar) { cur = null; s.lock = { targetId: null, progress: 0 }; }
     // A little wider to keep a lock than to get one, so it does not flicker at the edge.
-    if (cur && (offAngle(f, s.pos, cur.pos) > LOCK_CONE + 2 * DEG || cur.pos.distanceTo(s.pos) > range * 1.05)) seat.lost += TICK;
+    if (cur && (offAngle(f, s.pos, cur.pos) > (w.id === 'antirad' ? 2 : 1) * LOCK_CONE + 2 * DEG || cur.pos.distanceTo(s.pos) > range * 1.05)) seat.lost += TICK;
     else if (cur) { if (seat.clock % 10 === 0) seat.see = clearLine(g, s.pos, cur.pos); seat.lost = seat.see ? 0 : seat.lost + TICK; }
     if (!cur || seat.lost > 0.35) {
       cur = null;
-      let best = LOCK_CONE;
+      const cone = w.id === 'antirad' ? 2 * LOCK_CONE : LOCK_CONE;
+      let best = 2 * cone;
       if (seat.clock % 5 === 0) for (const m of enemies(g, s.team, w.targets !== 'ground', w.targets !== 'air')) {
-        const a = offAngle(f, s.pos, m.pos);
-        if (a < best && m.pos.distanceTo(s.pos) < range && !(radar && m.jet && m.jet.cobra > 0) && clearLine(g, s.pos, m.pos)) { best = a; cur = m; }
+        const real = offAngle(f, s.pos, m.pos), soft = m.target?.kind === 'bunker';
+        // Each of these has a favourite that always wins: the tank buster is for vehicles, the cruise missile for buildings.
+        const a = m.target && ((w.id === 'tank' && soft) || (w.id === 'cruise' && !soft)) ? real + cone : real;
+        if (real < cone && a < best && wants(w.id, m) && m.pos.distanceTo(s.pos) < range && !(radar && m.jet && m.jet.cobra > 0) && clearLine(g, s.pos, m.pos)) { best = a; cur = m; }
       }
       seat.lost = 0; seat.see = !!cur;
       s.lock = { targetId: cur?.id ?? null, progress: 0 };
@@ -58,6 +67,17 @@ export function createCombat(g: Game): Combat {
     if (cur && seat.lost === 0) s.lock.progress = Math.min(1, s.lock.progress + TICK / (w.lock * (tr.lockTime ?? 1)));
   };
 
+  /** Hold to empty a pod, tap for a few. What is left in an open pod waits for the next press. */
+  const rockets = (s: JetState, seat: Seat) => {
+    const i = s.input, k = s.station;
+    if (i.fire) { seat.owed = Math.max(seat.owed, TAP); seat.ripple = true; }
+    if (!i.fireHeld) seat.ripple = false;
+    if (seat.wait > 0 || (!seat.ripple && seat.owed <= 0)) return;
+    if (seat.pod[k] <= 0) { if (s.ammo[k] <= 0) { seat.owed = 0; seat.ripple = false; return; } s.ammo[k]--; seat.pod[k] = POD; }
+    seat.wait = RIPPLE; seat.pod[k]--; seat.owed--;
+    missiles.fire(s, k, seat.pod[k]);
+    if (seat.pod[k] === 0) { seat.owed = 0; seat.ripple = false; }
+  };
   const fly = (s: JetState) => {
     let seat = seats.get(s.id);
     if (!seat) seats.set(s.id, (seat = fresh()));
@@ -80,7 +100,9 @@ export function createCombat(g: Game): Combat {
     laser.tick(s, ok && i.use && s.loadout.stations.some((w) => WEAPONS[w].drop));
     lock(s, seat);
     if (i.flare && s.flares > 0 && g.rule !== 'guns') { s.flares--; g.bus.emit({ t: 'flare', by: s.id }); }
-    guns.trigger(s, ok && i.gun);
+    guns.trigger(s, ok && i.gun && !combatRules(g).noGun.has(s.id));
+    if (WEAPONS[s.loadout.stations[s.station]].id === 'rocket') { if (ok && g.rule !== 'guns') rockets(s, seat); return; }
+    seat.owed = 0; seat.ripple = false;
     if (ok && i.fire && seat.wait === 0 && s.ammo[s.station] > 0 && g.rule !== 'guns') { seat.wait = BETWEEN; missiles.fire(s, s.station); s.ammo[s.station]--; }
   };
 
