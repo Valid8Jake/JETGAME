@@ -33,8 +33,9 @@ export function createTerrain(map: MapData, g: Ground, reach = 13000) {
           float glare = pow(max(0., dot(normalize(vec3(v.x, 0., v.z)), normalize(vec3(uSun.x, 0., uSun.z)))), 26.) * (1. - uNight * .6);
           float shade = sunlit(vW, vec3(0., 1., 0.));
           c *= mix(uShade * 1.1 + .35, vec3(1.), shade * .8 + .2);
-          c = mix(c, uGlint, step(1. - .012 - glare * .5 * shade, tw) * (.75 + .25 * glare));
-          c = mix(c, vec3(.96, .95, .9), step(shore, .28 + .3 * vnoise(p * .25 + t * .4)));
+          c *= mix(vec3(1.), vec3(.2, .22, .36), uNight);
+          c = mix(c, uGlint, step(1. - .012 - glare * .5 * shade, tw) * (.75 + .25 * glare) * (1. - uNight * .55));
+          c = mix(c, vec3(.96, .95, .9) * mix(vec3(1.), vec3(.3, .33, .5), uNight), step(shore, .28 + .3 * vnoise(p * .25 + t * .4)));
           c = addFog(c, vW);
         } else {
           vec3 n = normalize(vN);
