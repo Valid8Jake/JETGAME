@@ -67,7 +67,7 @@ export function createSight(g: () => Game | null) {
       show(plain, !armed); show(idle, armed && !s?.sure); show(hot, !!s?.sure); show(tick, hits > 0);
       // The cockpit has its own gauges, and the numbers would cover them.
       const outside = rig.view === 'chase';
-      show(left, outside); show(right, outside);
+      show(left, outside); show(right, outside && !rig.missile); // The missile window reaches this far in. The panel still has the height.
       if (!outside) return;
       put(kt, `${toKt(me.speed)} KT`); put(alt, `${fmtFt(me.pos.y - game.world.height(me.pos.x, me.pos.z))} FT`);
       (boost.firstChild as HTMLElement).style.width = `${me.boost}%`;
