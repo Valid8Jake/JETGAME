@@ -26,6 +26,13 @@ describe('Black Hawk', () => {
     expect(s.alive).toBe(true); expect(s.speed).toBeLessThan(1); expect(Math.abs(s.pos.y - y)).toBeLessThan(0.1);
     expect(new Vector3(0, 1, 0).applyQuaternion(s.quat).y).toBeGreaterThan(0.99);
   });
+  it('turns on the spot, right for right, at a useful rate', () => {
+    const { s, hand, run } = heli(40, 0), nose = () => { const f = new Vector3(0, 0, -1).applyQuaternion(s.quat); return Math.atan2(f.x, -f.z); };
+    run(1); hand.aimX = 1; run(1);
+    const from = nose(); run(1);
+    const degrees = (((nose() - from) * 180) / Math.PI + 360) % 360;
+    expect(degrees).toBeGreaterThan(50); expect(degrees).toBeLessThan(80); expect(s.speed).toBeLessThan(1);
+  });
   it('sinks, lands unhurt, stays put and takes off again', () => {
     const { sim, s, hand, run } = heli(25, 0);
     hand.aimY = -1; run(10);

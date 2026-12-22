@@ -38,7 +38,8 @@ export function hover(g: Game, s: JetState, i: Input, rate: number, dt: number):
   const up = m.lift > 0 ? CLIMB * 0.8 : i.aimY > 0 ? i.aimY * CLIMB : i.aimY * SINK;
   m.vy = damp(m.vy, Math.abs(up) < 0.3 ? 0 : up, 3, dt);
   m.yaw = damp(m.yaw, -clamp(i.aimX + (i.stick ? i.roll : 0), -1, 1) * rate * DEG * 0.6, 6, dt);
-  flat.applyQuaternion(turn.setFromAxisAngle(UP, m.yaw * dt));
+  // Turn the whole aircraft, then level it, so levelling never eats the turn.
+  turn.setFromAxisAngle(UP, m.yaw * dt); flat.applyQuaternion(turn); s.quat.premultiply(turn);
   s.quat.slerp(want.setFromUnitVectors(AHEAD, flat), 1 - Math.exp(-3 * dt)).normalize();
   if (m.lift > 0) s.speed = damp(s.speed, 0, 2, dt);
   s.vel.copy(flat).multiplyScalar(s.speed).setY(m.vy);
