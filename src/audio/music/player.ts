@@ -38,6 +38,8 @@ export class Music {
   leave() { this.forced = this.staged = null; }
   /** What the match calls for. The bomb run and a mode's own choice beat everything. */
   follow(mode: string, danger: boolean) {
+    // On foot it is quiet and tense until someone starts shooting, whatever the stage is called.
+    if (mode === 'foot') { const mood = this.forced ?? (danger ? 'fight' : 'hold'); if (mood !== this.want) this.set(mood, true); return; }
     const rest: Mood = mode === 'trial' ? 'race' : 'cruise', set = this.forced ?? this.staged;
     const mood = this.forced ?? (set === 'hold' || set === 'home' ? set : danger ? 'fight' : set ?? rest);
     if (mood !== this.want) this.set(mood, mood === 'fight' || mood === 'hold');
