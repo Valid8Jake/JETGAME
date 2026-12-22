@@ -17,7 +17,10 @@ export function createHud(stage: HTMLElement): Hud {
   const p2 = plate({ right: 32, alignItems: 'flex-end' }, h('div', { display: 'flex', alignItems: 'flex-end', gap: 16 }, weapon, pips), mono('HULL', 24), hull, alt);
   // The touch controls hide these and show their own.
   p1.dataset.plate = p2.dataset.plate = '';
-  root.append(marks, big, sub, alert, left, parts, meter, hint, p1, p2);
+  // Markers are pinned to the picture, so only the panel is resized by the HUD size setting and the goggles.
+  const panel = at({ inset: 0 }, big, sub, alert, left, parts, meter, hint, p1, p2);
+  panel.dataset.panel = '';
+  root.append(marks, panel);
   stage.prepend(root);
   const set = (el: HTMLElement, t: string | undefined, colour: string) => { if (el.textContent !== (t ?? '')) el.textContent = t ?? ''; if (el.style.color !== colour) el.style.color = colour; };
   const v = new Vector3();
@@ -29,8 +32,8 @@ export function createHud(stage: HTMLElement): Hud {
       const me = g.me;
       root.style.display = rig.missile?.full ? 'none' : '';
       const busy = stage.dataset.moment ? 'none' : ''; big.style.display = sub.style.display = alert.style.display = busy;
-      root.style.zoom = String([0.85, 1, 1.15][g.settings.hudSize] / 1);
-      root.style.width = root.style.height = `${100 / [0.85, 1, 1.15][g.settings.hudSize]}%`;
+      panel.style.zoom = String([0.85, 1, 1.15][g.settings.hudSize] / 1);
+      panel.style.width = panel.style.height = `${100 / [0.85, 1, 1.15][g.settings.hudSize]}%`;
       kt.textContent = String(toKt(me.speed)); alt.textContent = `ALT ${fmtFt(me.pos.y - (g.world.water ?? 0))} FT`;
       (boost.firstChild as HTMLElement).style.width = `${me.boost}%`; (hull.firstChild as HTMLElement).style.width = `${Math.max(0, me.hull)}%`;
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);

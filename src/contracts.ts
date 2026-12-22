@@ -51,6 +51,17 @@ export type Bindings = Record<DeviceId, Record<'air' | 'foot', Partial<Record<Ac
 export interface Device { id: DeviceId; name: string; connected: boolean; lastUsed: number; read(out: Input, view: ViewInput): void; readFoot(out: FootInput): void }
 /** From the goggles. Moves the camera only, never the jet. */
 export interface HeadPose { live: boolean; yaw: number; pitch: number; roll: number }
+/** [stage 1] DJI goggles, made by src/goggles. The engine reads these every frame, so change them in place. */
+export interface Goggles {
+  /** Goggles picture: 960 x 540, cockpit view, read-outs in the middle 80%, no camera shake. */
+  on: boolean;
+  /** Keep the horizon steady instead of rolling with the jet. */
+  steady: boolean;
+  /** Radians. +yaw looks left, +pitch looks up, +roll tips left. live false eases the view back to the front. */
+  pose: HeadPose;
+  /** Called when the player presses re-centre. */
+  recentre(): void;
+}
 
 /* ------------------------------------------------------------------ jets */
 export interface JetState {
@@ -317,6 +328,8 @@ export interface Game {
   respawn(id: string, pos: Vector3, quat: Quaternion, speed: number): void;
   /** [stage 1] World speed for the kill moment. Ignored online. */
   timeScale: number;
+  /** [stage 1] Same object as app.goggles. Cameras check it for shake and the steady horizon. */
+  goggles?: Goggles;
   /** [stage 1] Rules a mode can change for everyone at any time. Wind is added to where jets go, m/s. */
   rules: { boostRefill: boolean; brake: boolean; groundAssist: boolean; wind: Vector3;
     /** Once rolled past 90 degrees the jet settles upside down instead of rolling upright. Aim is then relative to the jet: +X its right wing, +Y its canopy. */
@@ -408,6 +421,8 @@ export interface GameRenderer {
   /** Up to 8 coloured lamps for hangar, deck and night. */
   setLamps(lamps: { pos: Vector3; colour: string; range: number; power: number }[]): void;
   flash(amount: number): void;
+  /** [stage 1] 960 x 540 whatever the window, which doubles exactly on the goggles. */
+  setGoggles(on: boolean): void;
   /** Average frame time in ms and internal size. */
   stats(): { ms: number; w: number; h: number };
   dispose(): void;
@@ -464,7 +479,7 @@ export interface ResultsParams {
   next?: { label: string; screen: string; params?: Record<string, unknown> };
 }
 export interface App {
-  profile: Profile; session: Session; sound: Sound; input: InputHub; renderer: GameRenderer;
+  profile: Profile; session: Session; sound: Sound; input: InputHub; renderer: GameRenderer; goggles: Goggles;
   go(screen: string, params?: Record<string, unknown>): void;
   /** One step back. */
   back(): void;

@@ -11,7 +11,8 @@
 | One 1v1, online against a friend by 4-letter code or link, or against a bot | |
 | Six jets: F-22, F-15, F-16, F/A-18, Typhoon, Su-35 | The other eight show as locked in the hangar |
 | Four weapons and the gun: heat seeker, radar missile, laser bomb, bunker buster | The other six show as locked |
-| Keys and mouse, PS5 controller, DJI controller, touch, key binding | Goggles |
+| Keys and mouse, PS5 controller, DJI controller, touch, key binding | |
+| **DJI goggles** as a full-screen picture with head look, asked for by Jake for stage one. Spec section 5c | |
 
 **Nicer pictures than the mock-up:** real woods of round trees, 720 x 405 picture instead of 480 x 270, sun shadows, shore foam, glitter on the water, puffy clouds.
 **Everything breaks:** ground, trees, buildings, bridges, arches, the dam.

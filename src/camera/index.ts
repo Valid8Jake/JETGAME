@@ -115,7 +115,7 @@ export function createCameraRig(hub: InputHub): CameraRig {
       if (me.alive && !inside && Math.abs(head.yaw) + Math.abs(head.pitch) > 1e-3) camera.quaternion.multiply(q.setFromAxisAngle(Y, clamp(head.yaw, -60 * DEG, 60 * DEG))).multiply(q.setFromAxisAngle(X, clamp(head.pitch, -60 * DEG, 60 * DEG)));
 
       // Kick: a shove away from a blast that springs back. Runs in real time, so slow motion does not soften it.
-      const amount = live ? 0 : g.settings.shake / 7;
+      const amount = live || g.goggles?.on ? 0 : g.settings.shake / 7;
       for (let left = Math.min(real, 0.1); left > 0; left -= 1 / 120) { const h = Math.min(left, 1 / 120); kickV.addScaledVector(kick, -150 * h).multiplyScalar(Math.exp(-13 * h)); kick.addScaledVector(kickV, h); }
       if (inside) camera.quaternion.multiply(q.set(kick.y * 0.006 * amount, kick.dot(rightOf(me.viewQuat, r)) * 0.006 * amount, 0, 1).normalize());
       else { camera.position.addScaledVector(kick, amount); camera.position.y = Math.max(camera.position.y, g.world.height(camera.position.x, camera.position.z) + 1.5); }

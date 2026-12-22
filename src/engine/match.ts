@@ -40,7 +40,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   const game: Game = {
     phase: 'play', settings: app.profile.settings, sound: app.sound, shots: new Map(), rule: setup.rule, soldiers: new Map(),
     world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: host, setup, fx,
-    online: app.session.role !== 'solo', booms: [], timeScale: 1,
+    online: app.session.role !== 'solo', booms: [], timeScale: 1, goggles: app.goggles,
     rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
       if (host) bus.emit({ t: 'boom', boom: { ...b, seq: ++booms } });
@@ -137,7 +137,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   const scratchView = blankView();
 
   const leave = () => { if (leaving) { const l = leaving; app.quit(); app.go(l.screen, l.params); } };
-  let acc = 0;
+  let acc = 0, worn = false;
   const match: Match = {
     game, mode, paused: false,
     frame(dt, draw = true) {
@@ -160,7 +160,10 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
         const ammo = s.ammo.join();
         if (ammo !== d.ammo) { d.ammo = ammo; d.model.setStores?.(s.loadout.stations, s.ammo); }
       }
-      rig.update(sim, game, view, null);
+      if (app.goggles.on && !worn) { rig.view = 'cockpit'; rig.cut(); }
+      worn = app.goggles.on;
+      if (view.recentre) app.goggles.recentre();
+      rig.update(sim, game, view, app.goggles.pose);
       const eye = rig.camera.position;
       for (const [id, d] of drawn) { const s = game.jets.get(id)!; d.trails.show(d.model.root.visible); if (sim) d.trails.update(sim, eye, s.g > 2.2 || s.speed > 300 ? 1 : 0); }
       view.view = view.recentre = view.missileCam = false;

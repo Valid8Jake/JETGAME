@@ -1,6 +1,7 @@
 import { PerspectiveCamera } from 'three';
 import type { App, MatchSetup, MapId } from '@/contracts';
 import { createSound } from '@/audio';
+import { createGoggles } from '@/goggles';
 import { createInput } from '@/input';
 import { createSession } from '@/net';
 import { createRenderer } from '@/render';
@@ -30,6 +31,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
 
   const app: App & { freeFlight(map: string): MatchSetup } = {
     profile, session: createSession(), sound: createSound(profile.settings), input: createInput(canvas, profile.settings), renderer: createRenderer(canvas),
+    goggles: undefined as unknown as App['goggles'],
     get game() { return match?.game ?? null; },
     go(id, params = {}) { if (id === 'main') trail.length = 0; trail.push({ id, params }); open(id, params); },
     back() {
@@ -54,6 +56,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
     save() { saveProfile(profile); app.renderer.apply(profile.settings); app.input.apply(profile.settings); },
     freeFlight: (map) => ({ mode: 'free', map: map as MapId, seed: 7, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: profile.loadout, bot: false }] }),
   };
+  app.goggles = createGoggles(app);
   const openPause = () => { trail.length = 0; app.go('pause'); };
 
   const fit = () => {
@@ -66,10 +69,16 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   app.renderer.apply(profile.settings);
   fit();
 
-  let then = performance.now();
+  let then = performance.now(), worn = false;
   const step = (now: number, draw = true) => {
     const dt = Math.min(0.25, (now - then) / 1000);
     then = now;
+    if (app.goggles.on !== worn) {
+      worn = app.goggles.on;
+      app.renderer.setGoggles(worn);
+      // Style rule: the HUD keeps to the middle 80%, because the edges are hard to see in the goggles.
+      stage.toggleAttribute('data-goggles', worn);
+    }
     try { if (match) match.frame(dt, draw); else app.sound.update(dt, null, menuCam); }
     catch (e) { console.error(e); if (match) { try { app.quit(); } catch { match = null; } app.go('main', { message: 'The match stopped. Back at the menu.' }); } }
   };

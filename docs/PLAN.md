@@ -4,7 +4,7 @@ Read `docs/STAGE-1.md`, then your row here, then `src/contracts.ts`. Read `docs/
 
 Every row can start **now**, at the same time. Each has its own files, so nobody waits and nobody edits the same file. Where a row needs something another row is still building, a working stand-in is already in the repo.
 
-## Stage one: 15 chunks
+## Stage one: 16 chunks
 
 | # | Chunk | Owns (only you edit these) | Design screens | Uses | Done when |
 |---|---|---|---|---|---|
@@ -24,6 +24,7 @@ Every row can start **now**, at the same time. Each has its own files, so nobody
 | 13 | **Strike mission** | `src/modes/strike.ts`, `src/strike/` except `site.ts`, `src/menus/screens/briefing.ts` | Briefing, Strike, Climb, Main | `site.ts`, `standing()`, `HudModel` | Launch to landing solo, then co-op. Our own story only, see STAGE-1 |
 | 14 | **Hangar, loadout, walk-out** | `src/menus/screens/{hangar,loadout,walkout,board,seat}.ts`, `src/menus/hangar/` | Hangar, Loadout, Walkout, Board, Seat | `Profile.loadout`, `buildJet` | Matches the five screens; locked jets say so |
 | 15 | **Controls, settings, shared screens** | `src/input/`, `src/menus/screens/{settings,keys,controller,dji,results,downed}.ts`, `src/ui/screens/`, `src/engine/profile.ts` | Settings, Keys, Controller, DJI, Phone, Pause, Results, Main | `InputHub`, `Settings`, `ResultsParams` | Every setting does something; rebinding works at once; PS5, DJI and touch give the same `Input`; menus work by keys alone |
+| 18 | **DJI goggles** | `src/goggles/`, `bridge/`, `src/menus/screens/goggles.ts` | Goggles | `Goggles`, `HeadPose`, `App.goggles`, spec section 5c | Picture is exactly 960 x 540, doubled to 1920 x 1080; the fake head turns the view; stopping the bridge mid-flight does no harm; nothing shows when no goggles are used |
 
 **Net.dc.html** is mostly a landing net from strike part 2; only a plain lobby is needed now, styled like Duel.
 
@@ -40,7 +41,7 @@ Every row can start **now**, at the same time. Each has its own files, so nobody
 
 ## After stage one
 
-Can run in parallel once 0 to 15 are in: the other eight jets; the other six weapons; five more 1v1 rules (`rule` hook in `duel.ts`); bot fights; goggles (`src/goggles/`, `bridge/`, screen Goggles); compound map; on foot (`src/foot/`); guards (`src/ai/foot/`); raid mode (Raid1 to 6); strike part 2, rewritten as our own story (Downed, Steal, Bluff, Net screens for layout only); cruise missile steering.
+Can run in parallel once 0 to 15 are in: the other eight jets; the other six weapons; five more 1v1 rules (`rule` hook in `duel.ts`); bot fights; compound map; on foot (`src/foot/`); guards (`src/ai/foot/`); raid mode (Raid1 to 6); strike part 2, rewritten as our own story (Downed, Steal, Bluff, Net screens for layout only); cruise missile steering.
 
 ## Handy
 

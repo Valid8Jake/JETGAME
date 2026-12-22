@@ -8,3 +8,4 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 #stage button:focus-visible, #stage button:hover { outline: 4px solid var(--amber); outline-offset: 2px; }
 #stage button.on:hover, #stage button.on:focus-visible { outline-color: var(--cream); }
 @media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
+#stage[data-goggles] [data-panel] { transform: scale(.8); transform-origin: 50% 50%; }

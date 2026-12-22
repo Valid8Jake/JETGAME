@@ -57,10 +57,11 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
   });
   const quad = new Scene(); { const m = new Mesh(new PlaneGeometry(2, 2), post); m.frustumCulled = false; quad.add(m); }
 
-  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 };
+  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 }, goggles = false;
   const layout = () => {
     const portrait = css.h > css.w, ht = size === 'fine' ? 405 : 270, w = Math.max(2, Math.round((ht * css.w) / Math.max(1, css.h)));
-    const W = portrait ? ht : w, H = portrait ? Math.round((ht * css.h) / css.w) : ht;
+    let W = portrait ? ht : w, H = portrait ? Math.round((ht * css.h) / css.w) : ht;
+    if (goggles) { W = 960; H = 540; }
     gl.setPixelRatio(1); gl.setSize(W, H, false);
     main.setSize(W, H); // The missile cam is 512 x 288 at 32, 32 from the top right of the 1440 x 810 stage, which is centred in the window.
     const k = Math.min(css.w / 1440, css.h / 810), px = W / css.w, stageR = (css.w + 1440 * k) / 2, stageT = (css.h - 810 * k) / 2;
@@ -129,6 +130,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
     },
     resize(w, h) { css = { w, h }; layout(); },
     apply(s) { size = s.pixels; soft = s.flash === 'soft'; fpsCap = s.fps; shadowsOn = true; slow = 0; layout(); },
+    setGoggles(on) { goggles = on; layout(); },
     setLook(l, night) {
       sky.set(l);
       light.uSun.value.set(...l.sunDir).normalize(); light.uSunCol.value.set(l.sun).multiplyScalar(l.sunPower);
