@@ -125,6 +125,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       else if (s.id === setup.me) {
         app.input.read(s.input, scratchView);
         for (const k of Object.keys(view) as (keyof ViewInput)[]) view[k] = k === 'lookBehind' || k === 'lookTarget' ? scratchView[k] : view[k] || scratchView[k];
+        game.ride = rig.missile?.full && !match.paused ? { x: s.input.aimX, y: s.input.aimY } : null;
         if (match.paused || rig.missile?.full) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); scratch.fireHeld = s.input.fireHeld; Object.assign(s.input, scratch); }
       }
       if (s.alive) stepJet(game, s, s.input, TICK);

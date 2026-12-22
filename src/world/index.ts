@@ -96,7 +96,7 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
       for (const c of all) terrain.touch(c.x, c.z, c.r * 1.5);
       trees.regrow(); blocks.mend();
     },
-    standing: blocks.standing,
+    standing: blocks.standing, blocksNear: blocks.near,
     update(dt, cam: Camera) {
       // The first call builds everything in sight, behind the loading moment.
       let left = terrain.update(cam, first ? 4000 : 4);
