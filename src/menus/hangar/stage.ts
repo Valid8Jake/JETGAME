@@ -80,7 +80,7 @@ export function park(id: JetId, skin: Skin): Parked {
   const hung = new Group(); model.root.add(hung);
   return {
     root, model, cockpit: new Vector3(0, lift + sill, mid.z), canopyLen: len,
-    canopy(v) { hinge.rotation.x = v * 1.05; inside.visible = v > 0.02; },
+    canopy(v) { hinge.rotation.x = v * 0.85; inside.visible = v > 0.02; },
     hang(jet, s) {
       if (model.setStores) { model.setStores(s, s.map((w) => rounds(jet, w)) as [number, number, number, number]); return; }
       hung.clear();

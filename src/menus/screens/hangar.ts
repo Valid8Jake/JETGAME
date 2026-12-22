@@ -16,7 +16,7 @@ const def: ScreenDef = {
     const name = h('h1', { margin: 0, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontWeight: 400, fontSize: 42, lineHeight: 1 });
     const meters = ['Speed', 'Turn', 'Armour', 'Weapons'].map((n) => { const m = meter(136); return { m, el: h('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between' }, h('span', { fontSize: 26, lineHeight: 1 }, n), m.el) }; });
     const cobra = title('Can do the cobra', 26, { display: 'inline-block', padding: '5px 12px', background: RED, color: INK });
-    const known = h('div', { fontSize: 25, lineHeight: 1 });
+    const known = h('div', { fontSize: 21, whiteSpace: 'nowrap', lineHeight: 1 });
     const stats = at({ left: 32, top: 32, width: 300, boxSizing: 'border-box', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, background: GLASSY, border: FRAME }, name, ...meters.map((x) => x.el), h('div', { height: 36 }, cobra, known));
     const note = at({ left: 32, bottom: 146, padding: '6px 14px', background: INK, fontSize: 27, lineHeight: 1, visibility: 'hidden' });
     note.setAttribute('role', 'status');

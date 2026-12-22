@@ -71,7 +71,7 @@ const def: ScreenDef = {
       if (friend) {
         // Your mate keeps pace on your left, then peels off to their own jet.
         const m = stage.mate.root, peel = smoothstep(0.35, 1, s);
-        m.position.copy(pos).addScaledVector(side, -2.5 - off - peel * 5).addScaledVector(dir, 0.9 + peel * 6); m.rotation.y = yaw + peel * 0.5; stage.mate.walk(step * 0.97 + 0.4, run);
+        m.position.copy(pos).addScaledVector(side, -1.75 - off - peel * 3).addScaledVector(dir, 2.3 + peel * 6); m.rotation.y = yaw + peel * 0.5; stage.mate.walk(step * 0.97 + 0.4, run);
         const load = mateLoad(), now = JSON.stringify(load);
         if (now !== seen) { seen = now; stage.mateJet(load ?? null); }
       }

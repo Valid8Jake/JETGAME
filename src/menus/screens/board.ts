@@ -37,7 +37,7 @@ const def: ScreenDef = {
       if (v <= 0) pilot.stand(t); else pilot.climb(v * 9);
       if (v >= 1) { if (!shut) app.sound.play('canopy'); shut = Math.min(1, shut + dt / 0.9); stage.jet.canopy(1 - smoothstep(0, 1, shut)); }
       // Slow push in.
-      eye.set(8.3 - v * 0.6, c.y + 0.55, c.z + 1.35); aim.set(0, c.y - 0.35, c.z - 0.35);
+      eye.set(9 - v * 0.6, c.y + 0.55, c.z + 1.35); aim.set(0, c.y - 0.35, c.z - 0.35);
       stage.look(eye, aim);
       btn.textContent = v >= 1 ? 'Canopy closing' : `Hold ${app.input.prompt('use')} to climb in`;
       fill.style.width = `${v * 100}%`;
