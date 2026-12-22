@@ -24,7 +24,7 @@ export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').s
 /** Bump when messages change, so an old tab gets a clear answer instead of odd behaviour. */
 const VERSION = 1;
 const PREFIX = `low-level-${VERSION}-`;
-const FULL = 'That game already has two players.';
+export const FULL = 'That game already has two players.';
 const NO_ROOM = 'No game with that code. Check it with your friend.';
 const NO_SERVER = 'Cannot reach the matchmaking server. Check your connection.';
 const NO_PATH = 'Found your friend, but the two networks will not connect. Try another network or a phone hotspot.';

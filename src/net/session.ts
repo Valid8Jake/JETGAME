@@ -1,7 +1,7 @@
 /** Two players, one code. Outlives screens and matches; hands each running match to a Bridge. */
 import type { Loadout, MatchSetup, Session } from '@/contracts';
 import { createBridge, type Bridge, type BridgeMessage } from './bridge';
-import { defaultLink, type Link, type LinkMaker } from './link';
+import { defaultLink, FULL, type Link, type LinkMaker } from './link';
 
 /** Seconds a dropped friend has to come back before a bot takes the seat. */
 export const GRACE = 10;
@@ -10,6 +10,8 @@ const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const TWO_BUILDS = 'You and your friend have different versions of the game. Both reload the page, then make a new code.';
 /** Silence that counts as a lost line. Building a level blocks a slow computer for a while, so allow more then. */
 const BEAT = 1000, QUIET = 4000, LOADING = 30000;
+/** A closed tab cannot always say goodbye. Its seat looks taken until the host notices the silence, so knock for that long. */
+const KNOCK = QUIET + 4000;
 
 type Message =
   | { k: 'hi'; callsign: string; loadout: Loadout | null; ready: boolean; m: number; v?: string }
@@ -191,11 +193,20 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
       s.code = code.toUpperCase();
       changed();
       try {
-        await l.join(s.code);
-        // The host says hello, or says no.
-        const t = now();
-        while (l === link && !s.mate && !refused && now() - t < 8000) await new Promise((ok) => setTimeout(ok, 40));
-        if (l !== link) throw refused ?? new Error('Cancelled');
+        for (const since = now(); ; ) {
+          refused = null;
+          try {
+            await l.join(s.code);
+            // The host says hello, or says no.
+            const t = now();
+            while (l === link && !s.mate && !refused && now() - t < 8000) await new Promise((ok) => setTimeout(ok, 40));
+          } catch (e) { refused = e as Error; }
+          if (l !== link) throw refused ?? new Error('Cancelled');
+          if ((refused as Error | null)?.message !== FULL || now() - since > KNOCK) break;
+          clearInterval(beat); s.state = 'waiting';
+          await new Promise((ok) => setTimeout(ok, 900));
+          if (l !== link) throw new Error('Cancelled');
+        }
         if (refused) throw refused;
         if (!s.mate) throw new Error('Your friend did not answer. Try again.');
       } catch (e) { if (l === link) s.leave(); throw e; }
