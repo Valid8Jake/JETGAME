@@ -126,6 +126,8 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
         if (mode.onFoot) { Object.assign(s.input, blankInput(), { throttle: 0 }); app.input.readFoot(game.footInput, scratchView); if (match.paused) Object.assign(game.footInput, blankFoot()); }
         else app.input.read(s.input, scratchView);
         for (const k of Object.keys(view) as (keyof ViewInput)[]) view[k] = k === 'lookBehind' || k === 'lookTarget' ? scratchView[k] : view[k] || scratchView[k];
+        // With a stick controller left and right is on `roll`, see Input.stick.
+        game.ride = rig.missile?.full && !match.paused && !mode.onFoot ? { x: s.input.stick ? s.input.roll : s.input.aimX, y: s.input.aimY } : null;
         if (!mode.onFoot && (match.paused || rig.missile?.full)) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); scratch.fireHeld = s.input.fireHeld; Object.assign(s.input, scratch); }
       }
       if (s.alive && !mode.fly?.(s, TICK)) stepJet(game, s, s.input, TICK);

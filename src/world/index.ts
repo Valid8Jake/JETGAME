@@ -40,7 +40,7 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
   const scene = new Scene(), w = map.water;
   const terrain = createTerrain(map, { ground, scorch, version: () => 0 });
   const trees = createTrees(map, ground, spec.seed);
-  const blocks = createStructures([...map.structures, ...(spec.structures ?? [])], ground);
+  const blocks = createStructures([...map.structures, ...(spec.structures ?? [])], ground, map.look.blockGLSL);
   const clouds = createClouds(map.look, spec.seed);
   scene.add(terrain.root, trees.root, blocks.root, clouds.root);
   scene.matrixWorldAutoUpdate = true;
