@@ -38,3 +38,28 @@ it('stays upside down through a turn when the rule says so', () => {
   for (const aimX of [1, -1]) { go(60, { aimX }); expect(go(120, { aimX })).toBeLessThan(-0.3); }
   go(180, { level: true }); expect(up()).toBeGreaterThan(0.9);
 });
+describe('flying by stick', () => {
+  const D = Math.PI / 180, axis = (s: { quat: Quaternion }, x: number, y: number, z: number) => new Vector3(x, y, z).applyQuaternion(s.quat);
+  const bank = (s: { quat: Quaternion }) => Math.atan2(-axis(s, 1, 0, 0).y, axis(s, 0, 1, 0).y) / D;
+  const run = (steps: [number, Partial<Input>][], id: JetId = 'f22', each?: (b: number) => void) => { const g = sky(), s = jet(id); for (const [secs, o] of steps) for (let i = 0; i < secs * 60; i++) { stepJet(g.game, s, { ...blankInput(), throttle: 1, stick: true, ...o }, 1 / 60); each?.(bank(s)); } return s; };
+  it('keeps the bank and the climb you leave it in', () => {
+    const a = run([[0.4, { roll: 1 }], [0.8, {}]]), b = run([[0.4, { roll: 1 }], [4, {}]]);
+    expect(bank(a)).toBeGreaterThan(40); expect(Math.abs(bank(b) - bank(a))).toBeLessThan(5);
+    const c = run([[0.4, { aimY: 1 }], [0.8, {}]]), d = run([[0.4, { aimY: 1 }], [4, {}]]);
+    expect(axis(c, 0, 0, -1).y).toBeGreaterThan(0.35); expect(Math.abs(axis(d, 0, 0, -1).y - axis(c, 0, 0, -1).y)).toBeLessThan(0.05);
+  });
+  it('never rolls back past where the stick was let go', () => { let top = 0, back = 0; run([[0.4, { roll: 1 }], [2, {}]], 'f22', (b) => { top = Math.max(top, b); back = Math.max(back, top - b); }); expect(back).toBeLessThan(3); });
+  it('starts and stops rolling without a jerk', () => {
+    const at: number[] = [0]; run([[0.5, { roll: 1 }], [0.7, {}]], 'f22', (b) => at.push(b));
+    const rate = at.slice(1).map((b, i) => (b - at[i]) * 60), jump = rate.slice(1).map((r, i) => Math.abs(r - rate[i]));
+    expect(Math.max(...rate)).toBeGreaterThan(150); expect(Math.max(...jump)).toBeLessThan(26); expect(rate[0]).toBeLessThan(12);
+  });
+  it('turns toward the low wing, either way up', () => { for (const [secs, way] of [[0.4, 1], [0.8, 1], [0.4, -1]] as const) { const s = run([[secs, { roll: way }], [3, {}]]); expect(Math.sign(axis(s, 0, 0, -1).x)).toBe(way); } });
+  it.each(JET_ORDER.filter((j) => !SPECS[j].heli))('%s never turns faster than automatic steering', (id) => {
+    const g = sky(), s = jet(id), a = new Vector3(), b = new Vector3(); let most = 0;
+    for (let i = 0; i < 600; i++) { const p = i < 200 ? 1 : i < 400 ? 0.5 : 0; forwardOf(s.quat, a); stepJet(g.game, s, { ...blankInput(), throttle: 1, stick: true, roll: i < 30 ? 0.8 : 0, aimY: p }, 1 / 60); forwardOf(s.quat, b); most = Math.max(most, (a.angleTo(b) * 60) / D); }
+    expect(most / SPECS[id].turn).toBeLessThan(1.02); expect(most / SPECS[id].turn).toBeGreaterThan(0.95);
+  });
+  it('levels when asked, and trims out only a tiny bank', () => { expect(Math.abs(bank(run([[0.4, { roll: 1 }], [3, { level: true }]])))).toBeLessThan(3); expect(Math.abs(bank(run([[0.2, { roll: 0.15 }], [5, {}]])))).toBeLessThan(1); });
+  it('gives the same flight twice', () => { const go = () => run([[1, { roll: 0.7, aimY: 0.6, aimX: 0.3 }], [3, { aimY: 0.4 }]]).pos.toArray(); expect(go()).toEqual(go()); });
+});

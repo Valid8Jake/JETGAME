@@ -1,6 +1,7 @@
 import type { Action, Binding, DeviceId, Profile, Settings } from '@/contracts';
 import { WEAPONS } from '@/combat/weapons';
 import { SPECS } from '@/flight/specs';
+import { clash } from '@/input/codes';
 import { defaultBindings } from '@/input/defaults';
 import { SKINS } from '@/jets/skins';
 const KEY = 'low-level/1';
@@ -31,8 +32,13 @@ export function cleanSettings(raw: unknown): Settings {
   for (const dev of Object.keys(d.bindings) as DeviceId[]) for (const where of ['air', 'foot'] as const) {
     const saved = p.bindings?.[dev]?.[where];
     if (!saved || typeof saved !== 'object') continue;
+    // The grenade used to sit on weapon 3.
+    if (where === 'foot' && Array.isArray(saved.station3) && !saved.grenade) { const [a, b] = saved.station3; if (a?.code !== 'Digit3') saved.grenade = [a ?? null, b?.code === 'Digit3' ? null : b ?? null]; delete saved.station3; }
     // Actions added since it was saved keep their default.
     for (const [a, s] of Object.entries(saved)) if (Array.isArray(s) && s.length === 2 && s.every(isSlot)) d.bindings[dev][where][a as Action] = [s[0], s[1]];
+    // Unless the player already gave that key another job.
+    const row = d.bindings[dev][where];
+    for (const [a, s] of Object.entries(row) as [Action, [Binding | null, Binding | null]][]) if (!(a in saved)) for (const i of [0, 1] as const) if (s[i] && clash(row, a, s[i])) s[i] = null;
   }
   return d;
 }

@@ -1,6 +1,6 @@
 # Low Level
 
-Arcade jet game in the browser. Start with `docs/PLAN.md` (who owns what), `docs/STAGE-1.md` (what we build now) and `src/contracts.ts` (the shared interfaces).
+Arcade jet game in the browser. Start with `docs/STAGE-2.md` (what we build now and who owns what), `docs/PLAN.md` and `docs/STAGE-1.md` (what is already built) and `src/contracts.ts` (the shared interfaces).
 
 ## Rules
 - Edit only the files your chunk owns. Need a change elsewhere, above all in `src/contracts.ts`? Ask the engine thread and carry on with a local stand-in.

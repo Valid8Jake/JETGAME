@@ -13,7 +13,7 @@ export const PATIENCE = 30000;
 const HOST_ONLY = new Set<GameEvent['t']>(['score', 'stage', 'boom']);
 const NEVER = new Set<GameEvent['t']>(['broken', 'end']);
 /** Not worth replaying after a gap: the moment has gone. */
-const FLEETING = new Set<GameEvent['t']>(['fire', 'flare', 'lase', 'cobra', 'hit', 'gone']);
+const FLEETING = new Set<GameEvent['t']>(['fire', 'flare', 'lase', 'cobra', 'hit', 'gone', 'steer']);
 
 export type JetRow = number[];
 export interface Row { id: string; n: JetRow; lock: string | null }
