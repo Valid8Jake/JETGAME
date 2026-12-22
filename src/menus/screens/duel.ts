@@ -5,7 +5,7 @@ import { JET_ORDER, SPECS } from '@/flight';
 import { SKINS } from '@/jets/skins';
 import { callsigns, link, RULES } from '@/modes/duel';
 import { alreadyFlying, bothHere, inviteLink } from '@/net';
-import { AMBER, at, button, CREAM, css, h, INK, MINT, MONO, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
+import { AMBER, at, button, CREAM, css, h, INK, LILAC, MINT, MONO, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
 
 const MAPS: [MapId, string][] = [['islands', 'Islands'], ['canyon', 'Canyon'], ['snow', 'Snow']];
 const SKILLS: [Settings['difficulty'], string][] = [['easy', 'Easy'], ['normal', 'Normal'], ['ace', 'Ace']];
@@ -187,10 +187,12 @@ const def: ScreenDef = {
       const rules = h('div', { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 }, ...RULES.map((x) => {
         const b = small(x.id, x.name, () => {
           if (guest) { say('Your mate picks the rule.'); return; }
+          if (!x.stage1) { rule.textContent = `${x.blurb} Coming later.`; return; }
           // The chase was made for the canyon. Any other map still works.
           if (x.id === 'catmouse' && pick.rule !== 'catmouse') pick.map = 'canyon';
           pick.rule = x.id; draw();
         }, pick.rule === x.id && !guest, { height: 62, padding: '0 6px', fontSize: 30 });
+        if (!x.stage1) { b.style.color = LILAC; b.style.borderColor = '#5a5288'; b.setAttribute('aria-disabled', 'true'); }
         return b;
       }));
       const line2 = guest ? 'Your mate picks the rule and the map.' : RULES.find((x) => x.id === pick.rule)!.blurb;

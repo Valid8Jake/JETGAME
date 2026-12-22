@@ -81,10 +81,22 @@ describe('One life each', () => {
   it('gives the round to nobody when both go down', () => {
     for (const rule of ['joust', 'ring'] as DuelRule[]) {
       const r = pair(rule);
-      r.run(0.2); r.down(r.a); r.run(0.3); r.down(r.b); r.run(1);
+      r.run(0.2); r.down(r.a); r.run(0.1); r.down(r.b); r.run(1);
       expect(r.b.mode.hud()).toMatchObject({ title: '0 : 0', alert: expect.stringMatching(/BOTH DOWN/) });
       r.run(3); for (const m of [r.a, r.b]) expect(m.jet().alive).toBe(true);
     }
+  });
+  it('gives it to the first hit when the other comes later', () => {
+    const r = pair('joust');
+    r.run(0.2); r.down(r.a); r.run(0.4); r.down(r.b); r.run(1);
+    expect(r.b.mode.hud().title).toBe('1 : 0');
+  });
+  it('never ties more than twice in a row, and favours nobody', () => {
+    const r = pair('joust');
+    r.run(0.2);
+    for (let i = 0; i < 30 && !r.a.done; i++) { r.down(r.a); r.down(r.b); r.run(4); }
+    r.run(3);
+    expect(subs(r)).toEqual(['2 : 3', '3 : 2']);
   });
 });
 

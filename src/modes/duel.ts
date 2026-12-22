@@ -30,8 +30,9 @@ export const link = { together: (_g: Game) => true };
 const EDGE = 7600, CEILING = 6000, OUTRO = 4.6, BREAK = 3;
 /** Seconds outside the fight before the jet is lost and the point with it, so nobody can lead and leave. */
 const LEAVE = 12;
-/** One life each: how long a shot already in the air can still take the winner down too. */
-const JUDGE = 0.8;
+/** One life each: the first clean hit wins, unless both go down within this many seconds of each other.
+ *  Longer than news takes to cross the network, so being the host is no help. TIES in a row, then the earlier hit counts. */
+const JUDGE = 0.25, TIES = 2;
 /** Joust: seconds to turn round after a pass, and the longest a pass can take. */
 const TURN = 4.5, PASS = 40;
 
@@ -69,8 +70,8 @@ export function createDuel(setup: MatchSetup): Mode {
   /** The round being flown, when it started, and whether it still counts. Then the one to start next, and in how long. */
   let round = 0, t0 = 0, live = false, next = 0, pause = 0;
   /** One life each: who is down this round, and seconds until it is settled. */
-  const fallen = new Set<string>();
-  let judge = 0;
+  const fallen = new Map<string, number>();
+  let judge = 0, ties = 0;
   /** Joust: who has used their shot, whether the two have been far apart this pass, and when they passed. */
   const spent = new Set<string>();
   let apart = false, crossed = -1;
@@ -115,6 +116,8 @@ export function createDuel(setup: MatchSetup): Mode {
       if (!s) continue;
       if (s.local) safety(s, kind === 'joust' || (cat && p.id === mouse()));
       if (!s.local) continue;
+      // Same jet on both sides, so the hunter needs something to catch up with.
+      if (cat && p.id !== mouse()) s.boost = 100;
       if (kind === 'ladder' && !rung(p.id)) none(s);
       else if (cat && p.id === mouse()) none(s);
       else if (kind === 'joust') { none(s); s.flares = 0; s.station = 0; if (!spent.has(p.id) && live) s.ammo[0] = 1; }
@@ -143,12 +146,16 @@ export function createDuel(setup: MatchSetup): Mode {
     points[mouse()] = clamp(Math.floor(elapsed() * 10), 0, RUN * 10);
     stopRound(); tellScore(); check();
   }
-  /** On both machines, so that either can finish it: one down gives the other the round, both down gives it to nobody. */
+  /** On both machines, so that either can finish it: one down gives the other the round, both down at once gives it to nobody. */
   function settle(dt: number) {
     if (!judge || (judge -= dt) > 0) return;
     judge = 0; stopRound();
-    if (!g.isHost || fallen.size !== 1) return;
-    points[foe([...fallen][0])]++;
+    const [first, second] = [...fallen];
+    if (second && ties < TIES) { ties++; return; }
+    ties = 0;
+    if (!g.isHost) return;
+    // Down on the very same tick: take turns, so nobody's jet is always the unlucky one.
+    points[foe(second && second[1] === first[1] ? (round % 2 ? red.id : blue.id) : first[0])]++;
     tellScore();
     check();
   }
@@ -229,7 +236,7 @@ export function createDuel(setup: MatchSetup): Mode {
     killed(e);
     const counts = !over && (!rounds || live);
     if (cat) { if (e.target === mouse()) { if (g.isHost && counts) endRun(); else stopRound(); } return; }
-    if (oneLife) { if (counts) { fallen.add(e.target); judge ||= JUDGE; } return; }
+    if (oneLife) { if (counts) { fallen.set(e.target, g.time); judge ||= JUDGE; } return; }
     // Fly into a hill and the point goes to the other side all the same.
     if (!g.isHost || !counts) return;
     points[foe(e.target)]++;
@@ -386,7 +393,7 @@ export function createDuel(setup: MatchSetup): Mode {
         if (outside) { m.alert = 'GET BACK IN THE RING'; markers.push({ id: 'ring', pos: new Vector3(0, me.pos.y, 0), label: 'MIDDLE', colour: AMBER }); }
       }
       if (over || ended) { m.sub = drawn() ? 'A DRAW' : won() ? 'YOU WIN' : 'YOU LOSE'; m.subColour = won() ? MINT : RED; m.alert = undefined; }
-      else if (rounds && began >= 0 && !live) m.alert = pause > 0 ? `${cat ? (round % 2 ? 'RUN AGAIN' : 'SWAP') : fallen.size > 1 ? 'BOTH DOWN, AGAIN' : 'NEXT ROUND'} IN ${Math.max(1, Math.ceil(pause))}` : undefined;
+      else if (rounds && began >= 0 && !live) m.alert = pause > 0 ? `${cat ? (round % 2 ? 'RUN AGAIN' : 'SWAP') : ties ? 'BOTH DOWN, AGAIN' : 'NEXT ROUND'} IN ${Math.max(1, Math.ceil(pause))}` : undefined;
       else if (back !== undefined) m.alert = back === Infinity ? undefined : `BACK IN ${Math.max(1, Math.ceil(back))}`;
       else if (me.threat) m.alert = 'MISSILE';
       else if (bad) m.alert = `${bad.why}  ${Math.max(0, Math.ceil(bad.for - (away[mine.id] ?? 0)))}`;
