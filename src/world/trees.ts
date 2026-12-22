@@ -57,6 +57,8 @@ export function createTrees(map: MapData, ground: (x: number, z: number) => numb
         lo = Math.min(lo, t.y); hi = Math.max(hi, t.y + t.h);
       });
       me.boundingSphere = new Sphere(new Vector3(x + PATCH / 2, (lo + hi) / 2, z + PATCH / 2), Math.hypot(PATCH * 0.75, (hi - lo) / 2 + 10));
+      // Far woods cast no shadows: it halves the drawing and nobody can see it.
+      if (!pt.near) me.userData.marked = true;
       me.matrixAutoUpdate = false;
       root.add(me); pt.meshes.push(me);
     });

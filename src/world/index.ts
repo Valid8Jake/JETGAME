@@ -102,7 +102,7 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
       left += trees.update(cam, first ? 4000 : 2.5);
       world.busy = left; first = false;
       clouds.update(dt, cam);
-      blocks.update(dt, (q, s, c) => world.thud(q, s, c));
+      blocks.update(dt, p.setFromMatrixPosition(cam.matrixWorld), (q, s, c) => world.thud(q, s, c));
     },
     dispose() { terrain.dispose(); trees.dispose(); blocks.dispose(); clouds.dispose(); scene.clear(); },
   };

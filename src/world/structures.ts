@@ -123,7 +123,9 @@ export function createStructures(list: StructurePlacement[], ground: (x: number,
       }
     },
     /** Falling pieces are only for show: nothing in the simulation reads them. */
-    update(dt: number, thud: (p: Vector3, size: number, colour: string) => void) {
+    update(dt: number, eye: Vector3, thud: (p: Vector3, size: number, colour: string) => void) {
+      // Small things stop being drawn once they are under about a pixel.
+      for (const b of all) { const seen = Math.hypot(b.p.x - eye.x, b.p.z - eye.z) < b.r * 240; for (const me of b.meshes) me.visible = seen && b.left > 0; }
       for (let i = falling.length - 1; i >= 0; i--) {
         const f = falling[i];
         f.vel.y -= 14 * dt; f.pos.addScaledVector(f.vel, dt); f.life -= dt;
