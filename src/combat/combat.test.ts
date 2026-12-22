@@ -156,6 +156,12 @@ describe('bombs', () => {
   it('a laser bomb curves on to what you point at', () => { expect(drop('laser', true, 220).hull).toBe(0); expect(all('lase')[0]).toMatchObject({ target: 't', on: true }); });
   it('and on to what a wingman points at', () => expect(drop('laser', false, 220, () => { jet('p2', 'blue', flat().add(at(0, 600, 900)), N, 'heat', { local: false }).vel.set(0, 0, 0); g.bus.emit({ t: 'lase', by: 'p2', target: 't', on: true }, true); }).hull).toBe(0));
   it('but falls straight with no laser', () => { expect(drop('laser', false, 220).hull).toBe(100); expect(all('gone')[0].why).toBe('ground'); });
+  it('the laser prefers a bunker to a gun beside it', () => {
+    const me = jet('p1', 'blue', at(0, 500, 1800), at(0, -0.25, -1).normalize(), 'laser');
+    target('gun-1', 'truck', at(90, LAND, 0)); target('hall', 'bunker', at(-150, LAND, 0));
+    me.input.use = true; run(T);
+    expect(all('lase')[0]).toMatchObject({ target: 'hall', on: true });
+  });
   it('smashes through a treetop instead of going off up there', () => {
     start({ world: flatWorld([], { x: 0, z: 8, h: 20, r: 7 }) });
     expect(drop('laser', true, 60).hull).toBe(0);
