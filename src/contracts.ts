@@ -37,6 +37,8 @@ export interface Input {
   fireHeld: boolean;
   /** Choose a station directly, 0 = no change. */
   pick: 0 | 1 | 2 | 3 | 4;
+  /** Flying by stick, like a real jet: `roll` is how fast to roll and the bank stays where it is left, `aimY` pulls along the jet's own up, `aimX` is the rudder. Off = the jet banks and levels itself. */
+  stick?: boolean;
 }
 /** Stays on this machine, never sent online. */
 export interface ViewInput {
@@ -230,6 +232,8 @@ export interface TreeKind { id: string; geometry(): BufferGeometry; colors: stri
 export interface MapLook {
   /** GLSL body of `vec3 ground(vec3 p, vec3 n)`. Helpers: vnoise(vec2), fbm(vec2), hash(vec2). */
   groundGLSL: string;
+  /** [stage 2] Optional GLSL that paints whole blocks, such as blotchy plaster: change `col`, read `wp` (world), `lp` (-0.5..0.5 in the block), `n`. Same helpers. It runs on every unlit block on the map, so pick yours out by colour or place. */
+  blockGLSL?: string;
   water: { deep: string; mid: string; glint: string };
   /** Horizon first, overhead last; four colours. */
   sky: [string, string, string, string];
@@ -263,6 +267,8 @@ export type GameEvent =
   | { t: 'stage'; name: string; at?: number }
   | { t: 'spawn'; id: string; pos: number[]; quat: number[] }
   | { t: 'cobra'; by: string }
+  /** [stage 2] The owner says where a hand-steered missile is, about 5 times a second. */
+  | { t: 'steer'; id: string; pos: number[]; dir: number[] }
   | { t: 'score'; blue: number; red: number }
   /** [stage 1] A machine asks for damage to the world. Only the host acts on it. */
   | { t: 'boomAsk'; boom: Boom }
@@ -349,6 +355,8 @@ export interface Game {
   respawn(id: string, pos: Vector3, quat: Quaternion, speed: number): void;
   /** [stage 1] World speed for the kill moment. Ignored online. */
   timeScale: number;
+  /** [stage 2] This player's aim while they ride a missile full screen, otherwise null. The jet flies itself meanwhile. */
+  ride?: { x: number; y: number } | null;
   /** [stage 1] Same object as app.goggles. Cameras check it for shake and the steady horizon. */
   goggles?: Goggles;
   /** [stage 1] Rules a mode can change for everyone at any time. Wind is added to where jets go, m/s. */
@@ -456,7 +464,7 @@ export interface InputHub {
   devices: Device[]; active: DeviceId;
   /** Read this machine's player once per sim tick. One-tick flags are consumed. */
   read(out: Input, view: ViewInput): void;
-  /** [raid] The same on foot, with the foot bindings. Called instead of read(). lookX and lookY are radians to turn this tick, + is right and up. */
+  /** [raid] The same on foot, with the foot bindings. Called instead of read(). Call one or the other each tick. */
   readFoot(out: FootInput, view: ViewInput): void;
   /** Capture the mouse while flying, free it on pause. */
   capture(on: boolean): void;
@@ -522,11 +530,13 @@ export type FootWeapon = 'rifle' | 'pistol' | 'grenade' | 'charge';
 export interface FootInput {
   /** -1..1, + is right and forward. */
   moveX: number; moveY: number;
-  /** Radians to turn this tick. + is right and up. */
+  /** Stick, -1..1, + is right and up. The soldier turns this into a turning speed. */
   lookX: number; lookY: number;
+  /** Radians to turn this tick, from the mouse or a thumb, speed already in. + is right and up. Add it to what lookX and lookY give. */
+  turnX: number; turnY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
   /** True for one tick when pressed. */
-  jump: boolean; reload: boolean; swap: boolean;
+  jump: boolean; reload: boolean; swap: boolean; grenade: boolean;
   /** Held. */
   use: boolean;
   /** [raid] 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Input } from '@/contracts';
 import { clash, clearBinding, codeName, resetBinding, setBinding, swapBinding } from '@/input/codes';
-import { blankInput, blankView, defaultBindings } from '@/input/defaults';
+import { blankFoot, blankInput, blankView, defaultBindings } from '@/input/defaults';
 import { Calibrator, readDji, STEP_TEXT } from '@/input/dji';
 import { pickNext } from '@/input/nav';
-import { Reader, shape } from '@/input/reader';
+import { Reader, restAtCruise, shape, shapeStick } from '@/input/reader';
 import { cleanSettings, defaultSettings } from '@/engine/profile';
 
 /** Reads one tick the way the hub does for a controller. */
@@ -38,6 +38,35 @@ describe('PS5 controller', () => {
   it('ignores a button held since the menu until it is let go', () => {
     const r = reader(); r.settle(['Pad0']);
     expect(pad(r, ['Pad0']).out.use).toBe(false); pad(r, []); expect(pad(r, ['Pad0']).out.use).toBe(true);
+  });
+});
+
+describe('controller sticks', () => {
+  it('has a round dead zone and a round edge', () => {
+    expect(shapeStick(0.07, 0.06, 0.1)).toEqual([0, 0]);
+    const len = (v: number[]) => Math.hypot(v[0], v[1]), k = Math.SQRT1_2;
+    for (const m of [0.2, 0.5, 0.8, 1]) expect(len(shapeStick(m * k, m * k, 0.1))).toBeCloseTo(len(shapeStick(m, 0, 0.1)), 6);
+    expect(shapeStick(0, -1, 0.1)[1]).toBe(-1);
+  });
+  it('lets go of the speed stick into a cruise, with no jump on the way', () => {
+    expect([1, 0, -1].map(restAtCruise)).toEqual([1, 0.5, -1]);
+    for (let t = -1; t < 1; t += 0.01) { const d = restAtCruise(t + 0.01) - restAtCruise(t); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(0.02); }
+  });
+});
+
+describe('on foot', () => {
+  const foot = (r: Reader, down: string[], axes = [0, 0, 0, 0]) => { const out = blankFoot(); r.step({ down: new Set(down), axes }); r.foot(out); return out; };
+  const pad = () => reader(defaultBindings().ps5.foot);
+  it('walks with no curve on the stick', () => { expect(shapeStick(0.535, 0, 0.1, 1)[0]).toBeCloseTo(0.5, 6); expect(Math.hypot(...shapeStick(1, 1, 0.1, 1))).toBeCloseTo(1, 6); });
+  it('a tap of Square reloads, a hold uses, never both', () => {
+    let r = pad(), reload = 0, use = 0; const run = (n: number) => { for (let i = 0; i < 80; i++) { const o = foot(r, i < n ? ['Pad2'] : []); reload += +o.reload; use += +o.use; } };
+    run(8); expect([reload, use]).toEqual([1, 0]);
+    r = pad(); reload = use = 0; run(50); expect(reload).toBe(0); expect(use).toBeGreaterThan(20);
+  });
+  it('picks weapons on the D-pad and throws with R1, once each', () => {
+    const r = pad(); expect(foot(r, ['Pad12']).pick).toBe(1); expect(foot(r, ['Pad12']).pick).toBe(0); foot(r, []);
+    expect([['Pad15', 2], ['Pad13', 3], ['Pad14', 4]].map(([c]) => { const p = foot(r, [c as string]).pick; foot(r, []); return p; })).toEqual([2, 3, 4]);
+    expect(foot(r, ['Pad5']).grenade).toBe(true); expect(foot(r, ['Pad5']).grenade).toBe(false);
   });
 });
 
@@ -110,6 +139,10 @@ describe('changing keys', () => {
 
 describe('saved settings', () => {
   it('survives nonsense', () => { for (const bad of [null, 7, 'x', [], { volume: null, bindings: 5 }]) expect(cleanSettings(bad)).toEqual(defaultSettings()); });
+  it('moves an old grenade key off weapon 3 and never doubles a key', () => {
+    const { grenade: _g, station1: _s, ...old } = defaultBindings().mouse.foot, f = cleanSettings({ bindings: { mouse: { foot: { ...old, station3: [{ code: 'KeyH' }, { code: 'Digit3' }], reload: [{ code: 'Digit1' }, null] } } } }).bindings.mouse.foot;
+    expect([f.grenade![0]!.code, f.station3![0]!.code, f.reload![0]!.code, f.station1![0]]).toEqual(['KeyH', 'Digit3', 'Digit1', null]);
+  });
   it('keeps the good parts next to bad ones', () => {
     const s = cleanSettings({ difficulty: 'ace', fps: 'fast', shake: 99, volume: { all: 3, guns: 'loud' }, bindings: { mouse: { air: { flare: [{ code: 'KeyP' }, null], gun: ['bad'] } } } });
     expect([s.difficulty, s.fps, s.shake, s.volume.all, s.volume.guns, s.bindings.mouse.air.flare![0]!.code, s.bindings.mouse.air.gun![0]!.code]).toEqual(['ace', 0, 10, 3, 8, 'KeyP', 'Mouse0']);
