@@ -39,7 +39,8 @@ export const createGuards: CreateGuards = (g, { site, seed, skill: level, mates:
     shout(from, k) {
       loud();
       const where = k.pos.clone(), who = k.who, near = [...guards.values()].filter((q) => q.s !== from && q.s.alive && q.s.pos.distanceTo(from.pos) < 24);
-      late.push({ at: g.time + 0.5, run: () => { for (const q of near) if (q.s.alive && who.alive) q.me.sight.tell(who, where, true); } });
+      // Through a wall it is only a noise: those indoors get ready and watch their door.
+      late.push({ at: g.time + 0.5, run: () => { for (const q of near) if (q.s.alive && who.alive) { if (q.s.inside === from.inside) q.me.sight.tell(who, where, true); else q.hear(where); } } });
     },
     may(id, whom) {
       const had = firing.get(id);
