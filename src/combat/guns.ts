@@ -2,7 +2,8 @@ import type { Game, JetState, Team } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { forwardOf, Vector3 } from '@/core/math';
 import { SPECS } from '@/flight/specs';
-import { closest, enemies, GUN, sight, TICK } from './aim';
+import { closest, enemies, sight, TICK } from './aim';
+import { gunOf } from './weapons';
 
 export interface Round { id: string; by: string; team: Team; pos: Vector3; prev: Vector3; vel: Vector3; age: number; life: number; dmg: number; mine: boolean; dead: boolean }
 /** Rounds are real things that fly, so near misses go on to hit the hill behind. */
@@ -31,7 +32,8 @@ export function createGuns(g: Game) {
   const off = g.bus.on((e, remote) => {
     if (!remote || e.t !== 'fire' || e.weapon !== 'gun') return;
     const team = g.jets.get(e.by)?.team ?? g.targets.get(e.by)?.team;
-    if (team) add(e.id, e.by, team, p.fromArray(e.pos), c.fromArray(e.dir).multiplyScalar(GUN.speed), GUN.range / GUN.speed, 0, false);
+    const gun = gunOf(g.jets.get(e.by));
+    if (team) add(e.id, e.by, team, p.fromArray(e.pos), c.fromArray(e.dir).multiplyScalar(gun.speed), gun.range / gun.speed, 0, false);
   });
   return {
     rounds, shoot,
@@ -41,10 +43,11 @@ export function createGuns(g: Game) {
       if (!down) { heat.set(s.id, Math.max(0, h)); return; }
       if (h < 0) h = Math.max(h, -TICK);
       if (h <= 0) {
-        h += 1 / GUN.rate;
+        const gun = gunOf(s);
+        h += 1 / gun.rate;
         forwardOf(s.quat, f);
-        const from = aim.copy(s.pos).addScaledVector(f, 8).clone(), d = sight(g, s, from, GUN.speed, GUN.range);
-        shoot(s.id, s.team, from, d, GUN.speed, GUN.range, GUN.damage, GUN.spread);
+        const from = aim.copy(s.pos).addScaledVector(f, 8).clone(), d = sight(g, s, from, gun.speed, gun.range);
+        shoot(s.id, s.team, from, d, gun.speed, gun.range, gun.damage, gun.spread);
       }
       heat.set(s.id, h);
     },
