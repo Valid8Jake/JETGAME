@@ -37,9 +37,9 @@ const solo = (query, start) => async (ctx, errors) => { const p = await open(ctx
 /** A made-up controller. A DJI has few buttons and its Fire is the menus' Back. */
 const plug = (page, id, mapping, n) => page.evaluate(([id, mapping, n]) => { const pad = (window.fake = { id, mapping, index: 0, connected: true, timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: n }, () => ({ pressed: false, value: 0 })) }); navigator.getGamepads = () => [pad]; }, [id, mapping, n]);
 const button = (page, i, on) => page.evaluate(([i, on]) => { window.fake.buttons[i] = { pressed: on, value: on ? 1 : 0 }; }, [i, on]);
-/** Down for at least three pictures: the menus look at the controller once a picture, and this computer can take longer than a real thumb over the first ones. */
-const frames = (page) => page.evaluate(() => new Promise((r) => { let n = 3; const f = () => (n-- ? requestAnimationFrame(f) : r()); f(); }));
-const tap = async (page, i) => { await button(page, i, true); await page.waitForTimeout(120); await frames(page); await button(page, i, false); await page.waitForTimeout(120); await frames(page); };
+/** Down for two pictures, however long those take: the menus look at the controller once a picture, and start repeating a direction after 0.38 s. */
+const frames = (page) => page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r())); }));
+const tap = async (page, i) => { await button(page, i, true); await frames(page); await button(page, i, false); await frames(page); await page.waitForTimeout(60); };
 /** By controller alone. The way on is highlighted on each screen, so flying with the last loadout is one press on the loadout screen. */
 const byPad = (id, mapping, n, go, screen = true) => async (page) => { await plug(page, id, mapping, n); await page.waitForTimeout(400); if (screen) { await tap(page, go); await at(page, 'hangar'); await page.waitForTimeout(300); } await tap(page, go); };
 const DJI = ['DJI FPV Remote Controller', '', 4, 0], PS5 = ['DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)', 'standard', 17, 0];

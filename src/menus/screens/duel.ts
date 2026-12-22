@@ -20,7 +20,7 @@ const used = new WeakSet<object>();
 const nextBot = (not?: JetId | null): JetId => { const l = JET_ORDER.filter((j) => SPECS[j].stage1 && j !== not); return l[Math.floor(Math.random() * l.length)]; };
 const botLoadout = (jet: JetId): Loadout => ({ jet, callsign: 'Bot', skin: { ...SKINS.midnight }, stations: ['heat', 'radar', 'heat', 'radar'] });
 /** The same jet and weapons for a fair fight, each in their own colours. */
-const matched = (theirs: Loadout, mine: Loadout): Loadout => (pick.same ? { ...theirs, jet: mine.jet, stations: [...mine.stations] } : theirs);
+const matched = (theirs: Loadout, mine: Loadout): Loadout => (pick.same ? { ...theirs, jet: mine.jet, stations: [...mine.stations], gun: mine.gun } : theirs);
 function makeSetup(me: Loadout, them: Loadout, bot: boolean): MatchSetup {
   return { mode: 'duel', rule: pick.rule, map: pick.map, seed: SEED, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: me, bot: false }, { id: 'p2', team: 'red', loadout: matched(them, me), bot }] };
 }
@@ -117,7 +117,7 @@ const def: ScreenDef = {
       }
       const them = botLoadout(pick.bot!);
       pick.bot = nextBot(pick.bot);
-      outfit(app, { setup: (l) => makeSetup({ ...l, callsign: app.profile.callsign }, them, true) });
+      outfit(app, { setup: (l) => makeSetup({ ...l, callsign: app.profile.callsign }, them, true), note: () => (pick.rule === 'classic' ? null : RULES.find((r) => r.id === pick.rule)!.blurb) });
     }
 
     const key = <T extends HTMLElement>(k: string, el: T) => { el.dataset.k = k; return el; };
