@@ -18,6 +18,7 @@ export function createFeel(buzz: (strong: number, weak: number, ms: number) => v
       else if (e.t === 'down' && e.target === me) buzz(1, 1, 500);
       else if (e.t === 'down' && e.by === me) buzz(0.7, 0.5, 260);
       else if (e.t === 'cobra' && e.by === me) buzz(0.8, 0.6, 700);
+      else if (e.t === 'fire' && e.by === me && (e.weapon === 'rifle' || e.weapon === 'pistol')) buzz(0.12, 0.45, 60);
       else if (e.t === 'fire' && e.by === me && e.weapon !== 'gun') buzz(0.5, 0.3, 140);
     });
   };

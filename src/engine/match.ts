@@ -7,7 +7,7 @@ import { createCombat } from '@/combat';
 import { newJet, resetJet, stepJet } from '@/flight';
 import { createFx } from '@/fx';
 import { createTrails, type Trails } from '@/fx/trails';
-import { blankInput, blankView } from '@/input/defaults';
+import { blankFoot, blankInput, blankView } from '@/input/defaults';
 import { buildJet } from '@/jets';
 import { createHud } from '@/ui/hud';
 import { createWorld } from '@/world';
@@ -40,7 +40,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
 
   const game: Game = {
     phase: 'play', settings: app.profile.settings, sound: app.sound, shots: new Map(), rule: setup.rule, soldiers: new Map(),
-    world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: host, setup, fx,
+    world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, footInput: blankFoot(), isHost: host, setup, fx,
     online: pair, booms: [], timeScale: 1, goggles: app.goggles,
     rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
@@ -123,11 +123,14 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       const p = pilots.get(s.id);
       if (p) p.think(game, s, TICK, s.input);
       else if (s.id === setup.me) {
-        app.input.read(s.input, scratchView);
+        if (mode.onFoot) { Object.assign(s.input, blankInput(), { throttle: 0 }); app.input.readFoot(game.footInput, scratchView); if (match.paused) Object.assign(game.footInput, blankFoot()); }
+        else app.input.read(s.input, scratchView);
         for (const k of Object.keys(view) as (keyof ViewInput)[]) view[k] = k === 'lookBehind' || k === 'lookTarget' ? scratchView[k] : view[k] || scratchView[k];
-        if (match.paused || rig.missile?.full) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); scratch.fireHeld = s.input.fireHeld; Object.assign(s.input, scratch); }
+        // With a stick controller left and right is on `roll`, see Input.stick.
+        game.ride = rig.missile?.full && !match.paused && !mode.onFoot ? { x: s.input.stick ? s.input.roll : s.input.aimX, y: s.input.aimY } : null;
+        if (!mode.onFoot && (match.paused || rig.missile?.full)) { Object.assign(scratch, blankInput()); autoFly.think(game, s, TICK, scratch); scratch.fireHeld = s.input.fireHeld; Object.assign(s.input, scratch); }
       }
-      if (s.alive) stepJet(game, s, s.input, TICK);
+      if (s.alive && !mode.fly?.(s, TICK)) stepJet(game, s, s.input, TICK);
     }
     combat.tick(TICK);
     mode.tick(TICK);
@@ -165,11 +168,13 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       worn = app.goggles.on;
       if (view.recentre) app.goggles.recentre();
       rig.update(sim, game, view, app.goggles.pose);
+      const placed = !!mode.eye?.(rig.camera, sim);
+      if (placed) { rig.camera.updateMatrixWorld(); const own = drawn.get(setup.me); if (own) own.model.root.visible = game.me.alive; }
       const eye = rig.camera.position;
       for (const [id, d] of drawn) { const s = game.jets.get(id)!; d.trails.show(d.model.root.visible); if (sim) d.trails.update(sim, eye, s.g > 2.2 || s.speed > 300 ? 1 : 0); }
       view.view = view.recentre = view.missileCam = false;
       combat.frame(sim); mode.frame?.(sim); fx.update(sim, rig.camera); world.update(sim, rig.camera);
-      cockpit.root.visible = rig.view === 'cockpit' && game.me.alive && !rig.missile?.full;
+      cockpit.root.visible = !placed && rig.view === 'cockpit' && game.me.alive && !rig.missile?.full;
       if (cockpit.root.visible) cockpit.update(sim, game);
       const main = rig.missile?.full ? rig.missile.camera : rig.camera;
       if (!rig.hold) app.renderer.render({ scene, camera: main }, rig.missile && !rig.missile.full ? { scene, camera: rig.missile.camera } : null);
