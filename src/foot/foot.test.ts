@@ -119,6 +119,7 @@ describe('explosives', () => {
 });
 
 describe('health', () => {
+  it('takes rounds, but no more than it started with', () => { foot.rounds(30); expect(me.spare).toBe(120); me.ammo = 0; run(0.1, { shoot: true }); run(4); run(0.1, { reload: true }); run(3); const left = me.spare; expect(left).toBeLessThan(120); foot.rounds(5); expect(me.spare).toBe(Math.min(120, left + 5)); });
   const hurt = (dmg: number) => g.bus.emit({ t: 'hit', target: 'p1-foot', by: 'guard-1', dmg, pos: [0, LAND, -5], weapon: 'rifle' });
   it('refills after 5 s out of fire', () => { hurt(60); run(4.8); expect(me.health).toBe(40); run(2.4); expect(me.health).toBe(100); });
   it('goes down once, cannot act, and gets up when a partner helps', () => {

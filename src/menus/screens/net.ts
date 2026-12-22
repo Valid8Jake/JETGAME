@@ -35,7 +35,9 @@ function mount(root: HTMLElement, app: App, params: Record<string, unknown>) {
   input.oninput = () => { input.value = cleanCode(input.value); };
   input.onkeydown = (e) => { e.stopPropagation(); if (e.key === 'Enter') join(input.value); };
 
-  const loadout = () => ({ ...app.profile.loadout, callsign: app.profile.callsign || app.profile.loadout.callsign });
+  // The host's jet tells the guest, who only has a code, that this is the raid. The raid picks its own weapons.
+  const loadout = () => ({ ...app.profile.loadout, ...(id === 'raid' && s.role !== 'guest' ? { jet: 'uh60' as const } : {}), callsign: app.profile.callsign || app.profile.loadout.callsign });
+  const raid = () => id === 'raid' || (s.role === 'guest' && s.mate?.loadout.jet === 'uh60');
   const run = async (what: () => Promise<unknown>) => {
     busy = true; said = '';
     try { await what(); } catch (e) { const m = (e as Error).message; if (m !== 'Cancelled') said = m; }
@@ -74,13 +76,14 @@ function mount(root: HTMLElement, app: App, params: Record<string, unknown>) {
     const key = JSON.stringify([status, s.state, s.code, s.mate, ready, busy, copied]);
     if (key === drawn) return;
     drawn = key;
+    if (s.role === 'guest') heading.textContent = raid() ? MODES.raid!.name : 'Play together';
     const focus = (document.activeElement as HTMLElement | null)?.dataset?.id;
     line.textContent = status;
     const mine = first ? me : mate, theirs = first ? mate : me, ping = pingOf(s);
     mine.name.textContent = nameFor(loadout().callsign, s.me);
-    mine.line.textContent = `${id === 'raid' ? 'Black Hawk' : SPECS[app.profile.loadout.jet].name}, ${ready ? 'ready' : 'not ready'}`;
+    mine.line.textContent = `${raid() ? 'Black Hawk' : SPECS[app.profile.loadout.jet].name}, ${ready ? 'ready' : 'not ready'}`;
     theirs.name.textContent = s.mate?.callsign ?? (first ? 'Player 2' : 'Player 1');
-    theirs.line.textContent = s.mate ? `${id === 'raid' ? 'Black Hawk' : SPECS[s.mate.loadout.jet]?.name ?? 'Jet'}, ${s.mate.ready ? 'ready' : 'not ready'}` : 'Not here yet';
+    theirs.line.textContent = s.mate ? `${raid() ? 'Black Hawk' : SPECS[s.mate.loadout.jet]?.name ?? 'Jet'}, ${s.mate.ready ? 'ready' : 'not ready'}` : 'Not here yet';
     theirs.box.title = ping === null ? '' : `${ping} ms`;
     const b = (name: string, label: string, f: () => void, st: Parameters<typeof button>[2] = {}, on = false) => { const x = button(label, f, { height: 62, ...st }, on); x.dataset.id = name; return x; };
     if (s.state === 'idle') {

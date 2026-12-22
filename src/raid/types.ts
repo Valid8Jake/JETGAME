@@ -118,6 +118,8 @@ export interface Foot {
   active: boolean;
   /** Text at a usable or a partner on the ground: 'E Breach'. '' when there is nothing. */
   prompt(): string;
+  /** More rifle rounds, up to what you start with. */
+  rounds(n: number): void;
   /** Health, ammo, crosshair, hit marks from Raid3 to Raid5. Raid mode puts it on the stage. */
   hud: HTMLElement;
   dispose(): void;

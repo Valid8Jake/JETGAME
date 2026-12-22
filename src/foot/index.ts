@@ -11,7 +11,7 @@ import { hash2 } from '@/core/noise';
 import { host, setFootHelp } from '@/input';
 import type { CreateFoot, Foot, Usable } from '@/raid/types';
 import { newSoldier } from '@/raid/soldier';
-import { ammoOf, type Arms, CHARGE, type Did, EYE, GRENADE, gunOf, HEIGHT, hitPerson, newArms, spread, stepArms, take } from './arms';
+import { ammoOf, type Arms, CHARGE, type Did, EYE, GRENADE, gunOf, GUNS, HEIGHT, hitPerson, newArms, spread, stepArms, take } from './arms';
 import { createEffects, say } from './effects';
 import { createHands } from './hands';
 import { createFootHud, type Prompt } from './hud';
@@ -245,6 +245,7 @@ export const createFoot: CreateFoot = (g, o) => {
       hud.frame(dt, camera, { s: u.s, spread: spread(a, u.zoom, pace, !u.body.grounded, u.body.low), zoom: u.zoom, gun: !!gunOf(a), prompt, key: key(), yaw, mate });
     },
     eye() { const u = me; if (!u) return { pos: [0, 0, 0], yaw: 0, pitch: 0 }; eyeOf(u, eye); return { pos: [eye.x, eye.y, eye.z], yaw: u.look.yaw, pitch: u.look.pitch }; },
+    rounds(n) { if (me) { const r = me.arms.rounds.rifle; r.spare = Math.min(GUNS.rifle.spare, r.spare + n); share(me); } },
     prompt: () => (prompt ? `${key()} ${prompt.text}`.trim() : ''),
     dispose() { off(); fx.dispose(); thrown.dispose(); hands.dispose(); hud.root.remove(); setFootHelp(null); if (me) g.soldiers.delete(me.s.id); },
   };

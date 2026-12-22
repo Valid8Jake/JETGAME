@@ -24,6 +24,8 @@ const CLEAR = 240, GLIDE = 0.7, PICKUP = 20, NEW_HELI = 6;
 const ROTOR: Loadout['stations'] = ['rocket', 'rocket', 'rocket', 'rocket'];
 export const heliLoadout = (l: Loadout, second = false): Loadout => ({ jet: 'uh60', callsign: l.callsign, stations: [...ROTOR], skin: second ? { pattern: 'plain', main: '#7b83b8', second: '#565d94', tips: '#e0563a' } : { pattern: 'plain', main: '#2a2f5c', second: '#20244a', tips: '#2fb6c4' } });
 export const WREN: Loadout = { ...heliLoadout({ jet: 'uh60', callsign: 'Wren', stations: ROTOR, skin: { pattern: 'plain', main: '', second: '', tips: '' } }, true) };
+/** Rounds in a magazine taken off a guard. */
+const ROUNDS = 30;
 const FINCH: Loadout = { jet: 'f18', callsign: 'Finch', skin: { pattern: 'splinter', main: '#c3cbdc', second: '#5b6690', tips: '#ffb23e' }, stations: ['heat', 'heat', 'bunker', 'bunker'] };
 const ENDINGS = { won: 'Harrow is finished', down: 'Both down', late: 'Too late' };
 type Ending = keyof typeof ENDINGS;
@@ -72,6 +74,9 @@ const def: ModeDef = {
     let waiting = false, owned = -1;
     /** Doors with a charge ticking on them, and until when. */
     const charged = new Map<string, number>();
+    /** Guards whose rounds you have taken, and until when the read-out says so. */
+    const searched = new Set<string>();
+    let took = 0;
 
     const once = (key: string, f: () => void) => { if (!said.has(key)) { said.add(key); f(); } };
     const seatOf = (id: string) => seats.find((s) => s.id === id || footOf(s.id) === id);
@@ -152,6 +157,16 @@ const def: ModeDef = {
       else Object.assign(s.s, newSoldier({ id: s.s.id, team: 'blue', kind: s.s.kind, at, local: s.s.local }));
       s.s.down = 0; s.s.alive = true; s.s.health = 100; s.ordered = '';
       g.bus.emit({ t: 'raid', do: 'out', id: s.s.id, by: s.s.id, pos: [at.x, at.y, at.z], yaw: at.yaw });
+    }
+
+    /** Walk over a guard who is down and you take a magazine off them, if you have room for it. */
+    function search() {
+      if (!me.s.alive || me.s.spare > ROUNDS * 3) return;
+      for (const s of g.soldiers.values()) {
+        if (s.team !== 'red' || s.alive || searched.has(s.id) || s.pos.distanceTo(me.s.pos) > 1.8) continue;
+        searched.add(s.id); foot.rounds(ROUNDS); took = g.time + 2; g.sound.play('foot.bolt');
+        return;
+      }
     }
 
     function uses(): Usable[] {
@@ -413,7 +428,7 @@ const def: ModeDef = {
         for (const s of seats) seatTick(s);
         for (const s of g.soldiers.values()) if (s.team === 'red') s.local = g.isHost;
         if (glide) { glide.t += dt / GLIDE; if (glide.t >= 1) { foot.active = glide.out; glide = null; } }
-        if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); around(me.s.pos); }
+        if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); around(me.s.pos); search(); }
         else if (!me.j.input.use) let_go = true;
         // The other machine has gone: its people are this one's from here on.
         const mine = seats.filter((s) => s.s.local).length + (g.isHost ? 4 : 0);
@@ -482,6 +497,7 @@ const def: ModeDef = {
         }
       }
       if (!on) return m;
+      if (t < took) m.steps = `${ROUNDS} rounds taken`;
       if (!me.s.alive) {
         // The count and who can help are in the foot read-outs.
         return m;
