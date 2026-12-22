@@ -1,10 +1,8 @@
 import type { MapDef, StructurePlacement } from '@/contracts';
 import { clamp, lerp, smoothstep } from '@/core/math';
 import { fbm, hash2, noise2 } from '@/core/noise';
-import { CANYON, beside, blocksRoute, canyonAt, finder, hut, inShortCut, laneStrand, railBridge, roofed, spire, stoneBridge, tunnel, waterTower, type Near, type Strand } from '../kits/canyon';
+import { BAND, CANYON, beside, blocksRoute, canyonAt, finder, hut, inShortCut, laneStrand, railBridge, roofed, spire, stoneBridge, tunnel, waterTower, type Near, type Strand } from '../kits/canyon';
 import { bush, pineTree, roundTree } from '../kits/trees';
-/** Thickness of one stripe of rock. The ground shader paints the same stripes. */
-const BAND = 27;
 /**
  * Red canyon: 24 km of winding river canyon through a red plateau, matching design/art/canyon.png.
  * The layout and everything that breaks is in kits/canyon.ts. A route that leaves the canyon gets a channel of its own.
@@ -80,10 +78,10 @@ const def: MapDef = {
           float a = vnoise(p.xz * .012), b = vnoise(p.xz * .07), s = 1. - n.y;
           float y = p.y / ${BAND.toFixed(1)} + (a - .5) * .34 + (b - .5) * .12, i = floor(y), f = y - i, h = hash(vec2(i, 3.));
           // Broad stripes in two oranges, each pair parted by a thin dark one.
-          vec3 c = mix(vec3(.83, .33, .13), vec3(.93, .45, .17), step(.42 + .2 * h, f));
-          c = mix(c, vec3(.97, .55, .23), step(.72, h) * step(.7, f));
+          vec3 c = mix(vec3(.79, .34, .16), vec3(.89, .46, .20), step(.42 + .2 * h, f));
+          c = mix(c, vec3(.94, .56, .27), step(.72, h) * step(.7, f));
           float line = .11 + .07 * h + .05 * (vnoise(vec2((p.x + p.z) * .05, i * 9.)) - .5);
-          c = mix(c, vec3(.50, .18, .11), step(f, line));
+          c = mix(c, vec3(.47, .19, .13), step(f, line));
           // Flat tops: sunny dust with patches of dry grass.
           vec3 flat_ = mix(vec3(.93, .56, .29), vec3(.86, .47, .24), step(.5, vnoise(p.xz * .03)));
           flat_ = mix(flat_, vec3(.66, .55, .26), step(.6, fbm(p.xz * .009 + 5.)) * step(.42, b));
@@ -95,7 +93,7 @@ const def: MapDef = {
           c = mix(c, sand, step(.5, bank) * step(s, .2));
           return c;`,
         water: { deep: '#14727f', mid: '#25a09a', glint: '#e6f6f0' }, sky: ['#a5dbe0', '#7cc4dc', '#5ea3d6', '#4c88c8'], cloudLight: '#ffffff', cloudDark: '#a9c6dd', wisps: 0.42, bank: 0.22, puffs: 5,
-        sunDir: [0.62, 0.56, 0.3], sun: '#fff0d0', sunSize: 0.07, sunPower: 1.1, shade: '#8a4a72', fog: '#e8b795', fogNear: 2200, fogFar: 13000,
+        sunDir: [0.62, 0.56, 0.3], sun: '#fff0d0', sunSize: 0.07, sunPower: 1.1, shade: '#7c4a70', fog: '#e8b795', fogNear: 2200, fogFar: 13000,
       },
       trees: [roundTree('cottonwood', ['#7f9a3a', '#a3a83c', '#5f8640', '#d0a93a'], [8, 13]), pineTree('juniper', ['#4f6b45', '#3f5f4d', '#64753f'], [5, 9]), bush('scrub', ['#8f8a42', '#a5883f', '#6d7a45'], [2.5, 5])],
       treeCell: 13,

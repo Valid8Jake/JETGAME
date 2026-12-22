@@ -160,9 +160,17 @@ const roofFinders = (['main', 'cut'] as Lane[]).map((l) => finder({ ...laneStran
 export function inShortCut(x: number, z: number): boolean { return roofFinders[1](x, z, probe) && probe.d < 40 && probe.along > 400 && probe.along < cut.length - 400; }
 
 /* ------------------------------------------------------- things to break */
+/** Thickness of one stripe of rock. The ground shader paints the same stripes. */
+export const BAND = 27;
+/** Thin dark seam at the foot of each stripe. */
+const SEAM = 3.6;
 /** Rock by height, so blocks carry on the stripes of the cliffs. */
-const ROCK = ['#c9652f', '#b5532b', '#d67a3a', '#a84a2a', '#8a3626'];
-const rock = (y: number, h: number) => ROCK[h > 0.86 ? 4 : Math.floor(hash2(Math.floor(y / 13), 3, 5) * 3.99)];
+const rock = (y: number, h: number) => {
+  const i = Math.floor(y / BAND), f = y - i * BAND;
+  return f < SEAM ? '#7a2f1d' : hash2(i, Math.floor((f - SEAM) / 11.7), 5) > 0.45 ? (h > 0.7 ? '#e2702c' : '#dd6829') : h > 0.7 ? '#cf5826' : '#c85223';
+};
+/** Next level where the rock changes colour. */
+const nextSeam = (y: number) => { const i = Math.floor(y / BAND), f = y - i * BAND; return i * BAND + (f < SEAM - 0.01 ? SEAM : f < SEAM + 11.69 ? SEAM + 11.7 : BAND); };
 const yawOf = (d: Vector3) => Math.atan2(-d.x, -d.z);
 interface Frame { x: number; z: number; yaw: number; at(x: number, z: number): [number, number] }
 function frame(s: number, lane: Lane): Frame {
@@ -181,14 +189,13 @@ export function tunnel(id: string, lane: Lane, from: number, to: number, ground:
       for (let c = -9; c <= 9; c++) {
         const x = c * W, h0 = hash2(c, k, salt), inner = Math.max(0, Math.abs(x) - W / 2) / wide;
         const under = inner >= 1 ? -1e9 : Math.sqrt(1 - inner * inner) * CANYON.roof + h0 * 3;
-        const g = ground(...f.at(x, z)), top = 86 + 13 * noise2(x * 0.03 + salt, (r * RING + k) * 0.35, 11) + 4 * h0 - Math.abs(c) * 0.5;
+        const g = ground(...f.at(x, z)), top = 80 + 26 * noise2(x * 0.022 + from, (r * RING + k) * 0.4, 11) + 5 * h0;
         let y = Math.max(under, g - 7);
         if (y > top - 3) continue;
         while (y < top - 1) {
-          let h = Math.min(11 + 5 * hash2(c, Math.round(y), salt + 1), top - y);
-          if (top - y - h < 5) h = top - y;
+          const h = Math.min(nextSeam(y + 0.02) - y, top - y);
           const j = hash2(c * 31 + k, Math.round(y), salt + 2), mid = y + h / 2;
-          blocks.push({ pos: [x, mid, z + (j - 0.5) * 3], size: [W + 0.4 + j * 1.6, h + 0.1, len / RING + 5 + j * 3], color: rock(mid, j), strength: 2, anchor: g > y + 1 });
+          blocks.push({ pos: [x, mid, z + (j - 0.5) * 3], size: [W + 0.4 + j * 1.6, h + 0.1, len / RING + 4 + j * 5], color: rock(mid, j), strength: 2, anchor: g > y + 1 });
           y += h;
         }
       }
