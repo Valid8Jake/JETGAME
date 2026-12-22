@@ -31,4 +31,4 @@ export function defaultBindings(): Bindings {
 }
 export const blankInput = () => ({ aimX: 0, aimY: 0, roll: 0, throttle: 0.5, boost: false, gun: false, fire: false, swap: false, flare: false, level: false, use: false, fireHeld: false, pick: 0 as const });
 export const blankView = () => ({ view: false, pause: false, recentre: false, missileCam: false, lookBehind: false, lookTarget: false });
-export const blankFoot = (): FootInput => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, aim: false, shoot: false, jump: false, reload: false, swap: false, use: false });
+export const blankFoot = (): FootInput => ({ moveX: 0, moveY: 0, lookX: 0, lookY: 0, sprint: false, crouch: false, aim: false, shoot: false, jump: false, reload: false, swap: false, use: false, pick: 0 });

@@ -180,6 +180,8 @@ export interface LevelSpec {
   structures?: StructurePlacement[];
 }
 export interface Hit { pos: Vector3; normal: Vector3; what: 'ground' | 'water' | 'tree' | 'block'; dist: number; structure?: string }
+/** [raid] One standing block. Centre in the world, half sizes along its own axes, turned by yaw (cos, sin). World offset (x, z) to its own axes: (x * cos - z * sin, x * sin + z * cos). */
+export interface SolidBox { x: number; y: number; z: number; hx: number; hy: number; hz: number; cos: number; sin: number; strength: number; structure: string; index: number }
 export interface World {
   scene: Scene; map: MapId;
   /** [stage 1] */
@@ -196,6 +198,8 @@ export interface World {
   route: Vector3[];
   /** [stage 1] First thing a sphere of `radius` hits going from a to b. The one collision test everyone uses. */
   sweep(a: Vector3, b: Vector3, radius: number): Hit | null;
+  /** [raid] Every whole block that touches the ball at x, y, z. For walking: a capsule against boxes. Fast enough for 20 calls a tick. The box is reused, copy what you keep. */
+  near(x: number, y: number, z: number, radius: number, each: (b: SolidBox) => void): void;
   /** [stage 1] Apply one Boom. Only the engine calls this. Must be deterministic. */
   apply(b: Boom): Broken;
   /** [stage 1] Undo every Boom. Only the engine calls this: use game.resetWorld(). */
@@ -266,6 +270,10 @@ export type GameEvent =
   | { t: 'boom'; boom: Boom }
   /** [stage 1] This machine only, never sent: what the last boom broke. Effects and sound listen here. */
   | { t: 'broken'; boom: Boom; broken: Broken }
+  /** [raid] Someone on foot went down. Never `down`: that one plays the jet kill. */
+  | { t: 'fell'; target: string; by: string; weapon: string; head: boolean; pos: number[] }
+  /** [raid] The few things a raid needs besides stage, fire, hit, down and boom. Sent reliably to the other machine. */
+  | { t: 'raid'; do: RaidDeed; id: string; by: string; pos?: number[]; yaw?: number; at?: number }
   | { t: 'end'; result: 'win' | 'lose'; stats: Record<string, number> };
 /** `remote` is true for events that arrived from the other machine: apply them, never send them on. */
 export interface Bus { emit(e: GameEvent, remote?: boolean): void; on(f: (e: GameEvent, remote: boolean) => void): () => void }
@@ -283,6 +291,8 @@ export interface HudModel {
   parts?: { name: string; value: string; colour?: string }[];
   meter?: { label: string; value: number; colour: string };
   hint?: string;
+  /** [raid] Speed, boost, weapon and hull panels away: the player is on foot. */
+  hideFlight?: boolean;
   hideWeapons?: boolean;
 }
 export interface Mode {
@@ -292,6 +302,12 @@ export interface Mode {
   scenery?: Object3D;
   /** [stage 1] Every drawn frame, after the tick. */
   frame?(dt: number): void;
+  /** [raid] True while this machine's player is on foot. The engine then reads `game.footInput` instead of flying, and hides the cockpit. */
+  readonly onFoot?: boolean;
+  /** [raid] Move this local jet yourself for this tick, instead of src/flight. Return false to leave it to src/flight. */
+  fly?(s: JetState, dt: number): boolean;
+  /** [raid] Every drawn frame, after the camera rig. Return true if you placed the camera. */
+  eye?(camera: PerspectiveCamera, dt: number): boolean;
 }
 /** [stage 1] A file in src/modes/ or src/trials/ default-exports one of these. */
 export interface ModeDef {
@@ -314,6 +330,10 @@ export interface Game {
   bus: Bus; time: number; isHost: boolean;
   /** [stage 1] */
   setup: MatchSetup; fx: Fx; online: boolean;
+  /** [raid] What this machine's player is pressing on foot, refreshed every tick while mode.onFoot. */
+  footInput: FootInput;
+  /** [raid] Extra state a mode wants sent 20 times a second to the other machine, and whole to a player who rejoins. Plain JSON; single updates may get lost. Set it in start(). */
+  wire?: { pack(whole: boolean): unknown; read(data: unknown, time: number, whole: boolean): void };
   /** [stage 1] Damage the world. Works on any machine; the host puts it in order. */
   boom(b: Omit<Boom, 'seq'>): void;
   /** [stage 1] Every Boom applied so far, in order. Sent whole to a player who rejoins. */
@@ -436,6 +456,8 @@ export interface InputHub {
   devices: Device[]; active: DeviceId;
   /** Read this machine's player once per sim tick. One-tick flags are consumed. */
   read(out: Input, view: ViewInput): void;
+  /** [raid] The same on foot, with the foot bindings. Called instead of read(). lookX and lookY are radians to turn this tick, + is right and up. */
+  readFoot(out: FootInput, view: ViewInput): void;
   /** Capture the mouse while flying, free it on pause. */
   capture(on: boolean): void;
   apply(s: Settings): void;
@@ -495,14 +517,50 @@ export interface App {
   save(): void;
 }
 
-/* ------------------------------------------------- on foot (later build) */
+/* --------------------------------------------------------------- on foot */
 export type FootWeapon = 'rifle' | 'pistol' | 'grenade' | 'charge';
 export interface FootInput {
-  moveX: number; moveY: number; lookX: number; lookY: number;
+  /** -1..1, + is right and forward. */
+  moveX: number; moveY: number;
+  /** Radians to turn this tick. + is right and up. */
+  lookX: number; lookY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
-  jump: boolean; reload: boolean; swap: boolean; use: boolean;
+  /** True for one tick when pressed. */
+  jump: boolean; reload: boolean; swap: boolean;
+  /** Held. */
+  use: boolean;
+  /** [raid] 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */
+  pick: 0 | 1 | 2 | 3 | 4;
 }
+/** Everyone on foot, players, partner, guards and the target, lives in game.soldiers. */
 export interface Soldier {
-  id: string; team: Team; pos: Vector3; yaw: number; pitch: number; vel: Vector3;
-  health: number; weapon: FootWeapon; ammo: number; spare: number; grenades: number; charges: number; crouch: boolean; aiming: boolean; alive: boolean; inside: string | null;
+  /** Never the id of a jet or target: players are '<player id>-foot', the bot partner 'mate-foot'. */
+  id: string; team: Team;
+  /** Feet. */
+  pos: Vector3;
+  /** 0 looks along -Z, + turns left, as in three.js. pitch + is up. */
+  yaw: number; pitch: number; vel: Vector3;
+  /** 0..100 */
+  health: number; weapon: FootWeapon; ammo: number; spare: number; grenades: number; charges: number; crouch: boolean; aiming: boolean;
+  /** Standing and able to act. */
+  alive: boolean;
+  /** Room id, or null outdoors. */
+  inside: string | null;
+  /** [raid] */
+  kind: 'player' | 'mate' | 'guard' | 'tower' | 'target';
+  /** [raid] Moved and hurt by this machine. Guards, target and bot partner: the host. */
+  local: boolean;
+  /** [raid] For drawing: 0 calm, 1 looking for you, 2 fighting. */
+  mood: 0 | 1 | 2;
+  /** [raid] Seconds since they went down, 0 = up. A blue soldier can be picked up for 20 s. */
+  down: number;
+  /** [raid] Seconds of reload left, 0 = ready. */
+  reload: number;
+  onGround: boolean;
+  /** [raid] In a helicopter: its jet id. Not drawn, not hit, not stepped. */
+  riding: string | null;
+  /** [raid] Smoothed pose for drawing. src/raid writes it for everyone, every frame. */
+  viewPos: Vector3; viewYaw: number;
 }
+/** [raid] out/in: left or boarded a helicopter. alarm: the guards know. pickup: helped a partner up. file: took the papers. jets: called the air strike. */
+export type RaidDeed = 'out' | 'in' | 'alarm' | 'pickup' | 'file' | 'jets';
