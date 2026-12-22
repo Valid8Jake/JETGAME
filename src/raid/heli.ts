@@ -25,8 +25,10 @@ function airOf(s: JetState): Air {
 export const resetHeli = (s: JetState) => void airs.delete(s);
 export const yawOf = (s: JetState) => airOf(s).yaw;
 
-/** Speed the throttle asks for. The stick at rest reads 0.5, which means hover. */
-const wanted = (i: Input) => (i.throttle > 0.5 ? (i.throttle - 0.5) * 2 * (i.boost ? FAST : CRUISE) : i.throttle < 0 ? i.throttle * BACK : i.boost ? FAST * 0.6 : 0);
+/** What the keys read when nothing is held: a cruise for a jet, a hover here. Sticks at rest read 0. */
+const REST = 0.5;
+/** Speed the throttle asks for. */
+const wanted = (i: Input) => (i.throttle === REST || i.throttle === 0 ? (i.boost ? FAST * 0.6 : 0) : i.throttle > 0 ? i.throttle * (i.boost ? FAST : CRUISE) : i.throttle * BACK);
 
 export function flyHeli(g: Game, s: JetState, i: Input, dt: number): void {
   const a = airOf(s), stand = standHeight('uh60');
@@ -120,7 +122,8 @@ export function steerHeli(g: Game, s: JetState, to: { x: number; y: number; z: n
     out.aimX = clamp(Math.atan2(right, ahead) * 1.8, -1, 1); out.roll = 0;
     fwd = Math.min(top, far * 0.42) * clamp(ahead / far, 0, 1) ** 2;
   } else { out.aimX = 0; out.roll = clamp((right * 0.9) / SIDE - (a.side / SIDE) * 0.25, -1, 1); fwd = clamp(ahead * 0.8, -BACK, 12); }
-  out.throttle = fwd >= 0 ? 0.5 + Math.min(1, fwd / CRUISE) / 2 : fwd / BACK;
+  out.throttle = fwd >= 0 ? Math.min(1, fwd / CRUISE) : fwd / BACK;
+  if (out.throttle === REST) out.throttle = 0.51;
   if (fwd < a.ahead - 9) out.throttle = -0.4;
   let up = to.y;
   if (land && far < 2.5) up = -1e3;

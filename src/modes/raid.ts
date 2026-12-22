@@ -63,7 +63,7 @@ const def: ModeDef = {
     let stage: StageName = 'ride', since = 0, frame = 0, over: { how: Ending; at: number } | null = null, strikeAt = Infinity, bombed = 0, alarmed = false;
     /** The glide between the helicopter and your own eyes. k runs 0 to 1, out or in. */
     let glide: { t: number; out: boolean } | null = null;
-    const said = new Set<string>(), v = new Vector3(), w = new Vector3(), q = new Quaternion(), eyeQ = new Quaternion(), tags: Tag[] = [];
+    const said = new Set<string>(), v = new Vector3(), w = new Vector3(), eyeQ = new Quaternion(), tags: Tag[] = [];
     /** Pressing E both leaves a helicopter and opens doors, so it must be let go of in between. */
     let let_go = true;
 
@@ -229,7 +229,7 @@ const def: ModeDef = {
     /** Bot pilot for the second helicopter, and for a friend who left. */
     function autopilot(s: Seat) {
       const i = s.j.input, o = other(s), pad = SITE.pads[s.n], stand = standHeight('uh60');
-      if (!s.s.riding) { i.throttle = 0.5; i.aimX = i.aimY = i.roll = 0; i.boost = false; return; }
+      if (!s.s.riding) { i.throttle = 0; i.aimX = i.aimY = i.roll = 0; i.boost = false; return; }
       if (stage === 'jets' || said.has(`up-${s.id}`)) {
         // Wait for the other one, but not for ever.
         const wait = o.s.alive && !(o.s.riding && !o.j.onDeck) && g.time < strikeAt - 9;
@@ -341,7 +341,7 @@ const def: ModeDef = {
         const s = seats.find((x) => x.j === j);
         if (s) {
           if (s.bot) autopilot(s);
-          else if (!s.s.riding || glide) { j.input.throttle = 0.5; j.input.aimX = j.input.aimY = j.input.roll = 0; j.input.gun = j.input.fire = j.input.boost = false; }
+          else if (!s.s.riding || glide) { j.input.throttle = 0; j.input.aimX = j.input.aimY = j.input.roll = 0; j.input.gun = j.input.fire = j.input.boost = false; }
           flyHeli(g, j, j.input, DT);
           return true;
         }
