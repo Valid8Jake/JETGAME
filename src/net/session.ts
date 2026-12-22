@@ -5,10 +5,10 @@ import { defaultLink, type Link, type LinkMaker } from './link';
 
 /** Seconds a dropped friend has to come back before a bot takes the seat. */
 export const GRACE = 10;
-/** Silence that counts as a lost line. Building a level blocks a slow computer for a while, so allow more then. */
 /** Which build this page runs. Two different ones would drift apart. */
 const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
 const TWO_BUILDS = 'You and your friend have different versions of the game. Both reload the page, then make a new code.';
+/** Silence that counts as a lost line. Building a level blocks a slow computer for a while, so allow more then. */
 const BEAT = 1000, QUIET = 4000, LOADING = 30000;
 
 type Message =
@@ -65,7 +65,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
     else {
       undelivered = setup;
       // Still flying the old match when the host starts another: the lobby screen picks it up.
-      if (bridge && live) bridge.game.finish('net');
+      if (bridge && s.role === 'guest') bridge.game.finish('net');
     }
   };
 
@@ -145,7 +145,11 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
         return deliver(match.setup);
       }
       case 'in':
-        if (m.m !== match?.m) return;
+        if (m.m !== match?.m) {
+          // The friend is waiting in a match we are not in. Bring them over.
+          if (m.b.k === 'here' && s.role === 'host' && bridge && match) send({ k: 'start', m: match.m, setup: match.setup, live: true });
+          return;
+        }
         if (bridge) bridge.receive(m.b);
         // Our level is still loading. Positions go stale, the rest waits.
         else if (m.b.k !== 's' && !match.used) inbox.push(m.b);
@@ -216,6 +220,8 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
     },
     start(setup) {
       if (s.role === 'guest') return;
+      // Already flying and nobody here to fly another: a stray second start would strand the friend in a match of their own.
+      if (bridge && !starts.size) return;
       match = { m: ++count + visit * 1000, setup: { ...structuredClone(setup), me: 'p1' }, used: false }; live = false; inbox = [];
       send({ k: 'start', m: match.m, setup: match.setup, live: false });
       deliver(match.setup);
@@ -240,6 +246,10 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
       if (!here) { g.online = false; return () => {}; }
       const b = createBridge(g, {
         host, mate: seats.find((p) => p.id !== g.setup.me)!.id, fresh: true, now,
+        stuck: () => {
+          const name = s.mate?.callsign ?? 'Your friend', message = `The match did not start. ${name}'s game never got there. Both of you try again.`;
+          g.finish(g.setup.mode === 'duel' ? 'duel' : 'net', { mode: g.setup.mode, message });
+        },
         send: (m, reliable) => { if (match === here) send({ k: 'in', m: here.m, b: m }, reliable); },
       });
       here.used = true;

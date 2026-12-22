@@ -6,6 +6,9 @@ import { Clock, Track, type Sample } from './smooth';
 
 /** 20 updates a second for a player's jet, 10 for bots and targets, in 60 Hz ticks. */
 const EVERY = 3, SLOW = 6;
+/** Nobody hangs in the air for ever: ask again every RETRY ms, and give up after PATIENCE. */
+const RETRY = 4000;
+export const PATIENCE = 30000;
 /** Host only decides these, so the guest's copies are not sent. `end` is each machine's own business. */
 const HOST_ONLY = new Set<GameEvent['t']>(['score', 'stage', 'boom']);
 const NEVER = new Set<GameEvent['t']>(['broken', 'end']);
@@ -17,7 +20,7 @@ export interface Row { id: string; n: JetRow; lock: string | null }
 type TargetRow = [id: string, x: number, y: number, z: number, hull: number];
 export type BridgeMessage =
   | { k: 'here'; fresh: boolean }
-  | { k: 'sync'; booms: Boom[]; time: number; seat: Row | null; jets: Row[]; targets: TargetRow[]; keep: GameEvent[] }
+  | { k: 'sync'; fresh: boolean; booms: Boom[]; time: number; seat: Row | null; jets: Row[]; targets: TargetRow[]; keep: GameEvent[] }
   | { k: 'ev'; n: number; e: GameEvent; old?: boolean }
   | { k: 'got'; n: number }
   | { k: 's'; t: number; j: Row[]; g: TargetRow[] };
@@ -55,6 +58,8 @@ export interface BridgeOptions {
   fresh: boolean;
   send(m: BridgeMessage, reliable: boolean): void;
   now(): number;
+  /** The friend never turned up in the level. */
+  stuck(): void;
 }
 export interface Bridge {
   readonly game: Game;
@@ -81,6 +86,7 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
   let waiting: { n: number; e: GameEvent; at: number }[] = [];
   let sent = 0, got = 0, confirmed = 0, ticks = 0, booms = g.booms.length;
   let mateHere = false, synced = o.host, held = false, alone = false, fresh = o.fresh;
+  let asked = o.now(), since = o.now(), gaveUp = false;
   let score: GameEvent | null = null, stage: GameEvent | null = null;
   const track = (id: string) => { let t = tracks.get(id); if (!t) tracks.set(id, (t = new Track())); return t; };
   const lifeOf = (id: string) => lives.get(id) ?? 1;
@@ -128,6 +134,11 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
 
   const tick = (dt: number) => {
     ticks++;
+    if ((mateHere && synced) || held || alone) since = asked = o.now();
+    else if (!gaveUp) {
+      if (!o.host && o.now() - asked > RETRY) { asked = o.now(); send({ k: 'here', fresh }); }
+      if (o.now() - since > PATIENCE) { gaveUp = true; o.stuck(); return; }
+    }
     const play = clock.advance(g.time, dt);
     for (const s of g.jets.values()) {
       if (s.local) { pilots.get(s.id)?.think(g, s, dt, s.input); continue; }
@@ -189,11 +200,13 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         tracks.get(o.mate)?.clear();
         const jets = [...g.jets.values()].filter((s) => s.id !== o.mate).map((s) => pack(s, lifeOf(s.id)));
         const targets = [...g.targets.values()].filter((t) => t.kind !== 'jet').map((t): TargetRow => [t.id, t.pos.x, t.pos.y, t.pos.z, t.hull]);
-        send({ k: 'sync', booms: g.booms, time: g.time, seat, jets, targets, keep: [score, stage].filter((e) => e !== null) });
+        send({ k: 'sync', fresh: m.fresh, booms: g.booms, time: g.time, seat, jets, targets, keep: [score, stage].filter((e) => e !== null) });
         replay();
       } else if (m.k === 'sync') {
         if (o.host) return;
         mateHere = true; held = false;
+        // The host counts from the start again.
+        if (m.fresh) got = 0;
         for (const boom of m.booms) if (goodBoom(boom) && boom.seq > g.booms.length) g.bus.emit({ t: 'boom', boom }, true);
         // The time first: a stage counts from when it began.
         if (fresh && m.time > g.time) g.time = m.time;
