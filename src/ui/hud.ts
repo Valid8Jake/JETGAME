@@ -19,7 +19,7 @@ export function createHud(stage: HTMLElement): Hud {
   p1.dataset.plate = p2.dataset.plate = '';
   // Markers are pinned to the picture, so only the panel is resized by the HUD size setting and the goggles.
   const panel = at({ inset: 0 }, big, sub, alert, left, parts, meter, hint, p1, p2);
-  panel.dataset.panel = '';
+  panel.dataset.panel = left.dataset.corner = parts.dataset.corner = '';
   root.append(marks, panel);
   stage.prepend(root);
   const set = (el: HTMLElement, t: string | undefined, colour: string) => { if (el.textContent !== (t ?? '')) el.textContent = t ?? ''; if (el.style.color !== colour) el.style.color = colour; };
@@ -48,9 +48,10 @@ export function createHud(stage: HTMLElement): Hud {
       const inside = rig.view === 'cockpit';
       // The missile cam's small picture takes the top right corner, down to 380.
       parts.style.top = rig.missile ? '432px' : '32px';
+      stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
-      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints ? m.hint : '', CREAM);
+      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
       const pk = JSON.stringify(m.parts ?? []);
@@ -69,9 +70,10 @@ export function createHud(stage: HTMLElement): Hud {
         v.copy(k.pos).applyMatrix4(cam.matrixWorldInverse);
         const behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix);
         // The picture fills the window, which may be wider or taller than the stage.
-        const box = document.documentElement, scale = Math.min(box.clientWidth / 1440, box.clientHeight / 810), sx = box.clientWidth / scale / 1440, sy = box.clientHeight / scale / 810;
+        const box = document.querySelector('#view') ?? document.documentElement, scale = Math.min(box.clientWidth / 1440, box.clientHeight / 810), sx = box.clientWidth / scale / 1440, sy = box.clientHeight / scale / 810;
         let x = v.x * sx, y = v.y * sy;
-        if (behind || Math.abs(x) > 0.94 || Math.abs(y) > 0.86) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / 0.92, Math.abs(y) / 0.82, 1e-6); if (behind || e > 1) { x /= e; y /= e; } }
+        const rim = g.goggles?.on ? 0.84 : 1;
+        if (behind || Math.abs(x) > 0.94 * rim || Math.abs(y) > 0.86 * rim) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / (0.92 * rim), Math.abs(y) / (0.82 * rim), 1e-6); if (behind || e > 1) { x /= e; y /= e; } }
         q.el.style.display = ''; q.el.style.transform = `translate(${Math.round(720 + x * 720)}px, ${Math.round(405 - y * 405)}px)`;
       });
       for (let i = m.markers.length; i < pool.length; i++) pool[i].el.style.display = 'none';

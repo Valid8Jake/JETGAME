@@ -6,6 +6,13 @@ import { createDirector, type Director, type FxCore } from '@/fx';
 import { createMissileCam } from './missile';
 import { createReplay } from './replay';
 
+/** Half the cockpit's fixed view height, as an angle. In the goggles the world uses it too, so panel and world turn together. */
+const GOGGLES_FOV = 2 * Math.atan(0.7) / DEG;
+/** How far to roll a view about its own axis to level the horizon, and how much that means: 0 looking straight up or down, 1 at the horizon. */
+export function levelRoll(view: Quaternion): { angle: number; sure: number } {
+  const r = rightOf(view, new Vector3()).y, u = upOf(view, new Vector3()).y;
+  return { angle: Math.atan2(-r, u), sure: smoothstep(0.15, 0.45, Math.hypot(r, u)) };
+}
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
 /** The pilot's eye in the jet's own axes. src/cockpit builds round this point. */
 export const COCKPIT_EYE = { forward: 4.6, up: 1.25 };
@@ -35,7 +42,7 @@ export function createCameraRig(hub: InputHub): CameraRig {
   /** Where the camera would be without shake and kick. */
   const base = new Vector3(), baseQ = new Quaternion(), kick = new Vector3(), kickV = new Vector3(), path = new Vector3();
   const head = { yaw: 0, pitch: 0, roll: 0 };
-  let snap = true, shake = 0, t = 0, fov = 62, near = 1, tail = 0, standing = false, deadFor = 0;
+  let snap = true, shake = 0, t = 0, fov = 62, near = 1, tail = 0, level = 0, standing = false, deadFor = 0;
   let game: Game | null = null, director: Director | null = null, missiles: ReturnType<typeof createMissileCam> | null = null, replay: ReturnType<typeof createReplay> | null = null;
 
   const begin = (g: Game) => {
@@ -45,11 +52,18 @@ export function createCameraRig(hub: InputHub): CameraRig {
     missiles = createMissileCam(g); replay = createReplay(g, fx, director);
     fx.onDispose(() => { missiles?.dispose(); replay?.dispose(); });
   };
-  const cockpit = (g: Game, back: boolean) => {
+  const cockpit = (dt: number, g: Game, back: boolean) => {
     base.copy(g.me.viewPos).addScaledVector(f, COCKPIT_EYE.forward).addScaledVector(u, COCKPIT_EYE.up);
     baseQ.copy(g.me.viewQuat);
     if (back) baseQ.multiply(q.setFromAxisAngle(Y, Math.PI));
-    baseQ.multiply(q.setFromAxisAngle(Y, clamp(head.yaw, -150 * DEG, 150 * DEG))).multiply(q.setFromAxisAngle(X, head.pitch)).multiply(q.setFromAxisAngle(Z, head.roll));
+    baseQ.multiply(q.setFromAxisAngle(Y, clamp(head.yaw, -150 * DEG, 150 * DEG))).multiply(q.setFromAxisAngle(X, head.pitch));
+    if (g.goggles?.on && g.goggles.steady) {
+      // Ease the short way round, so going upside down swings the cockpit over instead of snapping it.
+      const { angle, sure } = levelRoll(baseQ), gap = angle - level;
+      level += Math.atan2(Math.sin(gap), Math.cos(gap)) * sure * (snap ? 1 : 1 - Math.exp(-14 * dt));
+      baseQ.multiply(q.setFromAxisAngle(Z, level));
+    } else level = 0;
+    baseQ.multiply(q.setFromAxisAngle(Z, head.roll));
   };
   const chase = (dt: number, g: Game, back: number, lookTarget: boolean) => {
     const me = g.me;
@@ -110,7 +124,7 @@ export function createCameraRig(hub: InputHub): CameraRig {
 
       const inside = me.alive && rig.view === 'cockpit';
       if (!me.alive) downed(dt, g);
-      else { deadFor = 0; if (inside) cockpit(g, view.lookBehind); else chase(dt, g, view.lookBehind ? -1 : 1, view.lookTarget); }
+      else { deadFor = 0; if (inside) cockpit(dt, g, view.lookBehind); else chase(dt, g, view.lookBehind ? -1 : 1, view.lookTarget); }
       camera.position.copy(base); camera.quaternion.copy(baseQ);
       if (me.alive && !inside && Math.abs(head.yaw) + Math.abs(head.pitch) > 1e-3) camera.quaternion.multiply(q.setFromAxisAngle(Y, clamp(head.yaw, -60 * DEG, 60 * DEG))).multiply(q.setFromAxisAngle(X, clamp(head.pitch, -60 * DEG, 60 * DEG)));
 
@@ -126,10 +140,12 @@ export function createCameraRig(hub: InputHub): CameraRig {
       camera.quaternion.multiply(q.set(Math.sin(t * 61) * a, Math.sin(t * 47 + 1) * a, Math.sin(t * 53 + 2) * a * 0.6, 1).normalize());
       const wide = me.alive ? lerp(58, 74, smoothstep(150, 340, me.speed)) : 58;
       fov = snap ? wide : damp(fov, wide, 4, dt);
-      camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+      camera.fov = inside && g.goggles?.on ? GOGGLES_FOV : fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
       snap = false;
 
-      const shown = missiles!.update(dt, real, view.missileCam);
+      const cam = missiles!.update(dt, real, view.missileCam);
+      // The small window sits where the goggles' edges blur. Holding fire still rides the missile.
+      const shown = g.goggles?.on && !cam?.full ? null : cam;
       const again = replay!.update(dt, real);
       rig.missile = again ? { camera: again, full: true } : shown;
       missiles!.draw(again ? null : rig.missile);

@@ -8,4 +8,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 #stage button:focus-visible, #stage button:hover { outline: 4px solid var(--amber); outline-offset: 2px; }
 #stage button.on:hover, #stage button.on:focus-visible { outline-color: var(--cream); }
 @media (prefers-reduced-motion: reduce) { #stage * { animation: none !important; } }
-#stage[data-goggles] [data-panel] { transform: scale(.8); transform-origin: 50% 50%; }
+/* Goggles: panels and menus keep to the middle 80%, because the edges are hard to see. The top corners make room for the big read-outs. */
+#stage[data-goggles] :is([data-panel], .screen) { transform: scale(.8); transform-origin: 50% 50%; }
+#stage[data-goggles] .screen:not([data-screen=pause], [data-screen=downed]) { box-shadow: 0 0 0 2000px var(--ink); }
+#stage[data-goggles][data-view=cockpit] [data-corner] { margin-top: 62px; }
