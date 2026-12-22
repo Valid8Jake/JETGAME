@@ -1,10 +1,14 @@
-import type { Game, ModeDef } from '@/contracts';
+import type { Action, App, Game, ModeDef } from '@/contracts';
+/** Set by main.ts. */
+const app = () => (window as unknown as { app?: App }).app;
 /** Free flight: the smallest complete mode. Copy it to start a new one. Fly with ?fly=islands. */
 const def: ModeDef = {
   id: 'free',
   level: (s) => ({ map: s.map, seed: s.seed }),
   create(setup) {
     let g: Game;
+    const key = (a: Action) => app()?.input.prompt(a).toUpperCase() ?? '';
+    const keys = () => ([['go', 'GO'], ['brake', 'BRAKE'], ['boost', 'BOOST'], ['view', 'VIEW'], ['pause', 'PAUSE']] as [Action, string][]).map(([a, t]) => `${key(a)} ${t}`).join('   ');
     let dead = 0;
     return {
       start(game) {
@@ -20,7 +24,7 @@ const def: ModeDef = {
         if (!me.alive && (dead += 1 / 60) > 2) { dead = 0; const s = g.world.spawn(me.team, 0); g.respawn(me.id, s.pos, s.quat, 210); }
       },
       stop() {},
-      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: g.time < 14 ? 'W GO   S BRAKE   SHIFT BOOST   A D ROLL   V VIEW   ESC PAUSE' : '' }),
+      hud: () => ({ markers: [], sub: 'FREE FLIGHT', hint: g.time < 14 ? keys() : '' }),
     };
   },
 };
