@@ -10,6 +10,7 @@ import { AMBER, at, button, CREAM, h, INK, MINT, MONO, PANEL, picture, RED, titl
  */
 const MODES: Partial<Record<ModeId, { name: string; line: string; setup: Pick<MatchSetup, 'map' | 'seed'> }>> = {
   strike: { name: 'Carrier strike', line: 'Two jets, one dam. Send your friend the code.', setup: { map: 'snow', seed: 7 } },
+  raid: { name: 'Compound raid', line: 'Two helicopters, one book. Send your friend the code.', setup: { map: 'compound', seed: 41 } },
   halla: { name: 'Light for Halla', line: 'Two jets, one ship. Send your friend the code.', setup: { map: 'strait', seed: 23 } },
   duel: { name: '1v1', line: 'Head-on start. First to 5.', setup: { map: 'islands', seed: 7 } },
   bots: { name: 'Bot fights', line: 'You two against five waves. Send your friend the code.', setup: { map: 'islands', seed: 7 } },
@@ -77,9 +78,9 @@ function mount(root: HTMLElement, app: App, params: Record<string, unknown>) {
     line.textContent = status;
     const mine = first ? me : mate, theirs = first ? mate : me, ping = pingOf(s);
     mine.name.textContent = nameFor(loadout().callsign, s.me);
-    mine.line.textContent = `${SPECS[app.profile.loadout.jet].name}, ${ready ? 'ready' : 'not ready'}`;
+    mine.line.textContent = `${id === 'raid' ? 'Black Hawk' : SPECS[app.profile.loadout.jet].name}, ${ready ? 'ready' : 'not ready'}`;
     theirs.name.textContent = s.mate?.callsign ?? (first ? 'Player 2' : 'Player 1');
-    theirs.line.textContent = s.mate ? `${SPECS[s.mate.loadout.jet]?.name ?? 'Jet'}, ${s.mate.ready ? 'ready' : 'not ready'}` : 'Not here yet';
+    theirs.line.textContent = s.mate ? `${id === 'raid' ? 'Black Hawk' : SPECS[s.mate.loadout.jet]?.name ?? 'Jet'}, ${s.mate.ready ? 'ready' : 'not ready'}` : 'Not here yet';
     theirs.box.title = ping === null ? '' : `${ping} ms`;
     const b = (name: string, label: string, f: () => void, st: Parameters<typeof button>[2] = {}, on = false) => { const x = button(label, f, { height: 62, ...st }, on); x.dataset.id = name; return x; };
     if (s.state === 'idle') {
