@@ -181,8 +181,6 @@ export interface LevelSpec {
   /** Placed on top of the map's own structures. */
   structures?: StructurePlacement[];
 }
-/** [stage 2] A whole block in world space: centre, half sizes, and cos and sin of its yaw. Local (u, w) is world (u * cos + w * sin, -u * sin + w * cos). */
-export interface NearBlock { x: number; y: number; z: number; hx: number; hy: number; hz: number; cos: number; sin: number; structure: string; index: number; strength: number }
 export interface Hit { pos: Vector3; normal: Vector3; what: 'ground' | 'water' | 'tree' | 'block'; dist: number; structure?: string }
 export interface World {
   scene: Scene; map: MapId;
@@ -206,8 +204,6 @@ export interface World {
   reset(): void;
   /** [stage 1] How much of a structure still stands, 0..1. 0 if it does not exist. */
   standing(structureId: string): number;
-  /** [stage 2] Every whole block within `radius` of a point, for walking and cover. Fills `out`, reusing the objects in it, so copy what you keep. */
-  blocksNear(x: number, y: number, z: number, radius: number, out: NearBlock[]): NearBlock[];
   update(dt: number, cam: Camera): void; dispose(): void;
 }
 /** [stage 1] One map. A file in src/world/maps/ default-exports it. */
@@ -446,8 +442,6 @@ export interface InputHub {
   devices: Device[]; active: DeviceId;
   /** Read this machine's player once per sim tick. One-tick flags are consumed. */
   read(out: Input, view: ViewInput): void;
-  /** [stage 2] The same for a player on foot. Call one or the other each tick, never both. */
-  readFoot?(out: FootInput, view: ViewInput): void;
   /** Capture the mouse while flying, free it on pause. */
   capture(on: boolean): void;
   apply(s: Settings): void;
@@ -513,12 +507,6 @@ export interface FootInput {
   moveX: number; moveY: number; lookX: number; lookY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
   jump: boolean; reload: boolean; swap: boolean; use: boolean;
-  /** [stage 2] Radians to turn this tick, sensitivity already applied. +X right, +Y up. Mouse, stick and touch all end up here. */
-  turnX: number; turnY: number;
-  /** [stage 2] Weapon slot picked this tick, 0 = none. */
-  pick: 0 | 1 | 2 | 3 | 4;
-  /** [stage 2] Throw, for one tick. */
-  grenade: boolean;
 }
 export interface Soldier {
   id: string; team: Team; pos: Vector3; yaw: number; pitch: number; vel: Vector3;

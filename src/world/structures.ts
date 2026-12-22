@@ -1,5 +1,5 @@
 import { BoxGeometry, Color, Euler, Group, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
-import type { Boom, Broken, Hit, NearBlock, StructureDef, StructurePlacement } from '@/contracts';
+import type { Boom, Broken, Hit, StructureDef, StructurePlacement } from '@/contracts';
 import { hash2 } from '@/core/noise';
 import { makeToon } from '@/render/toon';
 
@@ -51,26 +51,6 @@ export function createStructures(list: StructurePlacement[], ground: (x: number,
   return {
     root,
     standing(id: string) { const b = byId.get(id); return b ? b.left / b.whole.length : 0; },
-    near(x: number, y: number, z: number, radius: number, out: NearBlock[]): NearBlock[] {
-      let n = 0;
-      for (const b of all) {
-        const wx = x - b.p.x, wy = y - b.p.y, wz = z - b.p.z;
-        if (!b.left || Math.hypot(wx, wy - b.cy, wz) > b.r + radius) continue;
-        const lx = wx * b.cos - wz * b.sin, lz = wx * b.sin + wz * b.cos, blocks = b.p.def.blocks;
-        for (let i = 0; i < blocks.length; i++) {
-          if (!b.whole[i]) continue;
-          const k = blocks[i], hx = k.size[0] / 2, hy = k.size[1] / 2, hz = k.size[2] / 2;
-          const dx = Math.max(0, Math.abs(lx - k.pos[0]) - hx), dy = Math.max(0, Math.abs(wy - k.pos[1]) - hy), dz = Math.max(0, Math.abs(lz - k.pos[2]) - hz);
-          if (dx * dx + dy * dy + dz * dz > radius * radius) continue;
-          const o = (out[n++] ??= {} as NearBlock);
-          world(b, ...k.pos, v);
-          o.x = v.x; o.y = v.y; o.z = v.z; o.hx = hx; o.hy = hy; o.hz = hz; o.cos = b.cos; o.sin = b.sin;
-          o.structure = b.p.id; o.index = i; o.strength = k.strength;
-        }
-      }
-      out.length = n;
-      return out;
-    },
     sweep(a: Vector3, e: Vector3, radius: number, best: number): Hit | null {
       const dx = e.x - a.x, dy = e.y - a.y, dz = e.z - a.z, len = Math.hypot(dx, dy, dz) || 1e-6;
       let hit: Hit | null = null;
