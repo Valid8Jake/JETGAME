@@ -181,7 +181,7 @@ export function createScreens(family: Family): Screens {
       const [msg, tone] = s.threat ? ['MISSILE', RED] : tooLow ? ['TOO LOW', AMBER] : s.lock.progress >= 1 ? ['LOCKED', AMBER] : s.cobra > 0 ? ['COBRA', AMBER] : ['COM 1 243.0', MINT];
       on('com', BLACK, () => { if (msg.startsWith('COM') || blink) text(c, msg, 6, 4, tone); });
       // Missile, too low, hook, all well / low hull, low boost, wheels, gun range.
-      const lamps: [boolean, string][] = [[s.threat && blink, RED], [tooLow, AMBER], [s.hook && s.onDeck, AMBER], [!s.threat && !hurt && !tooLow, MINT], [hurt && blink, RED], [s.boost < 20, AMBER], [s.onDeck, MINT], [s.lock.progress > 0, AMBER]];
+      const lamps: [boolean, string][] = [[s.threat && blink, RED], [tooLow, AMBER], [s.hook && s.onDeck, AMBER], [!s.threat && !hurt && !tooLow, MINT], [hurt && blink, RED], [s.boost < 20, AMBER], [!!s.gear, MINT], [s.lock.progress > 0, AMBER]];
       on('lights', '#2b2742', () => lamps.forEach(([lit, k], i) => { c.fillStyle = lit ? k : '#4a4562'; c.fillRect((i % 4) * 33 + 1, i < 4 ? 1 : 26, 31, 23); if (lit) { c.fillStyle = CREAM; c.fillRect((i % 4) * 33 + 3, i < 4 ? 3 : 28, 10, 2); } }));
       big('kt', `${toKt(s.speed)} KT`); big('alt', `${fmtFt(alt).replace(',', '')} FT`);
       mirror(g, 'mirrorL', -0.45); mirror(g, 'mirrorC', 0); mirror(g, 'mirrorR', 0.45);
