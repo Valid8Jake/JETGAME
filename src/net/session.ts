@@ -27,7 +27,7 @@ export interface NetSession extends Session {
   readonly ping: number | null;
   /** When the friend's time to come back runs out, on performance.now(), or 0. */
   readonly until: number;
-  /** The setup last given to onStart belongs to a match that is already flying: play it at once, skip the walk-out. */
+  /** The setup last given to onStart belongs to a match that is already flying: play it at once. */
   readonly live: boolean;
   readonly bridge: Bridge | null;
   /** Why the friend could not stay, in words for the player. */

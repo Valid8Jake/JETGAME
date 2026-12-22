@@ -5,7 +5,9 @@ import { roundsFor } from '@/combat/weapons';
 import { clamp, damp, forwardOf, rightOf, smoothstep, upOf } from '@/core/math';
 import { DEG } from '@/core/units';
 import { blankInput } from '@/input/defaults';
+import { forgetHover, hover } from './hover';
 import { SPECS } from './specs';
+export { isLanded } from './hover';
 export { SPECS, JET_ORDER } from './specs';
 
 const roundsOf = (l: Loadout) => l.stations.map((w) => roundsFor(w, SPECS[l.jet].rounds)) as JetState['ammo'];
@@ -20,7 +22,7 @@ export function resetJet(s: JetState, pos: Vector3, quat: Quaternion, speed: num
   s.pos.copy(pos); s.quat.copy(quat); s.speed = speed; forwardOf(quat, s.vel).multiplyScalar(speed);
   s.g = 1; s.boost = 100; s.hull = 100; s.ammo = roundsOf(s.loadout); s.flares = 3; s.cobra = 0; s.lock = { targetId: null, progress: 0 };
   s.threat = false; s.alive = true; s.onDeck = false; s.safe = 0; s.gear = false;
-  extra.delete(s);
+  extra.delete(s); forgetHover(s);
 }
 
 /** Per-jet memory the rest of the game does not need. */
@@ -48,6 +50,8 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
 
   if (boosting) { s.boost = Math.max(0, s.boost - 28 * (tr.boostDrain ?? 1) * dt); e.idle = 0; }
   else if ((e.idle += dt) > 0.8 && g.rules.boostRefill) s.boost = Math.min(100, s.boost + 14 * (tr.boostRefill ?? 1) * (agl < 40 ? 2 : 1) * dt);
+
+  if (spec.heli && !s.onDeck && hover(g, s, i, spec.turn, dt)) return;
 
   // Cobra: full brake and full pull, below 240 m/s, in four jets only.
   e.cobraWait = Math.max(0, e.cobraWait - dt);

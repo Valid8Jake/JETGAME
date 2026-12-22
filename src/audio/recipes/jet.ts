@@ -49,14 +49,6 @@ export const jet: Recipes = {
   'wind.ground': (r) => wide(() => add(drive(filt(noise(L, r), 'lp', 260, 0.9), 2), filt(grains(L, r, 90, [700, 2600], [0.01, 0.04]), 'lp', 2400), 0.35)),
   'deck.wind': (r) => wide(() => shape(filt(noise(6.5, r), 'bp', (t) => 480 + 170 * Math.sin(t * 1.3) + 90 * Math.sin(t * 3.1), 0.8), (t) => 0.7 + 0.3 * Math.sin(t * 1.7))),
   'jet.pass': (r) => finish(pass(r)),
-  'ground.spool': (r) => {
-    // Six seconds from still to idle: starter whirr, light-off, two tones climbing.
-    const sec = 6, up = (t: number) => 0.12 + 0.88 * (1 - Math.exp(-t * 0.7)), b = make(sec);
-    for (const [f, a] of [[1180, 0.5], [1190, 0.35], [2370, 0.16]]) add(b, shape(tone(sec, (t) => f * up(t)), (t) => Math.min(1, t * 0.8)), a);
-    add(b, shape(filt(noise(sec, r), 'lp', (t) => 160 + 900 * up(t)), (t) => Math.min(1, (t / 3.2) ** 2)), 1.2);
-    add(b, env(filt(noise(1.2, r), 'lp', 260), 0.03, 0.3), 2.4, 1.7);
-    return finish(spread(shape(b, (t) => Math.min(1, (sec - t) * 1.2)), wide(() => shape(filt(noise(sec, r), 'bp', (t) => 500 + 800 * up(t), 0.8), (t) => 0.4 * Math.min(1, t / 3) * Math.min(1, (sec - t) * 1.2)))));
-  },
   'deck.catapult': (r) => {
     const sec = 3, b = make(sec);
     add(b, ring(1, metal(r, 74, 10, 0.2)), 1); add(b, env(tone(1.6, fall(70, 30, 5)), 0.002, 0.4), 1.4);

@@ -1,4 +1,5 @@
-import type { Action, Binding, FootInput, Input, ViewInput } from '@/contracts';
+import type { Action, Binding, FootInput, Input, JetState, ViewInput } from '@/contracts';
+import { SPECS } from '@/flight/specs';
 import type { Row } from './codes';
 /** Turns "what is pushed right now" on one device into actions, through its bindings. No DOM and no clock: every read is one 60 Hz tick. */
 export interface Snap {
@@ -24,6 +25,9 @@ export function shapeStick(x: number, y: number, dead: number, power = 1.5): [nu
 
 /** Speed stick, -1..1, that rests at an easy cruise (0.5) instead of idle, with no jump on the way to full or to the brake. */
 export const restAtCruise = (t: number) => (t >= 0 ? 0.5 + t / 2 : t > -0.3 ? 0.5 + t / 0.6 : (t + 0.3) / 0.7);
+
+/** What the speed stick asks for. A helicopter hovers when you let go, and with the wheels down for the carrier a jet settles at landing speed, because a cruise is too fast for the wires. */
+export const padThrottle = (t: number, me?: Pick<JetState, 'gear' | 'loadout'> | null) => (me && (me.gear || SPECS[me.loadout.jet].heli) ? t : restAtCruise(t));
 
 export class Reader {
   /** Seconds each code has been down. */
