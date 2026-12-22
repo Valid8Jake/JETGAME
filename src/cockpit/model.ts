@@ -1,10 +1,10 @@
-import { CatmullRomCurve3, Quaternion, Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import type { BufferGeometry } from 'three';
 import { P, Pile, PX } from './build';
 import type { Family } from './families';
 import { AREAS, SHEET, type AreaId } from './screens';
 
-export interface Part { geo: BufferGeometry; /** Neighbours with different numbers get an ink line between them. */ id: number; /** 0 lit by the sun, 1 lit from inside. */ lit?: number; joint?: 'throttle' | 'stick'; screens?: boolean; live?: 'warning'; /** Simple stand-in for the back of the cockpit, used when the goggles are off. */ plain?: boolean; /** Size of the paint wear, bigger number is finer. */ grain?: number }
+export interface Part { geo: BufferGeometry; /** Neighbours with different numbers get an ink line between them. */ id: number; /** 0 lit by the sun, 1 lit from inside. */ lit?: number; joint?: 'throttle' | 'stick'; screens?: boolean; live?: 'warning'; /** Size of the paint wear, bigger number is finer. */ grain?: number }
 export const PIVOT = { throttle: new Vector3(-0.62, -0.42, -0.62), stick: new Vector3(0.62, -0.42, -0.62) };
 
 export const WHITE = '#e9defc', LAMP = '#ffb23e', RED = '#ff5a3c', DARK = '#2a2540', BLACK = '#1f1b32', SLEEVE = '#6f7a45', GLOVE = '#7c6a44';
@@ -15,11 +15,14 @@ const range = (a: number, b: number, n: number) => Array.from({ length: n + 1 },
 const DIALS: [AreaId, number, number, number][] = [
   ['speed', 305, 550, 34], ['height', 1135, 550, 34], ['ball', 300, 640, 34], ['climb', 1140, 640, 34], ['g', 297, 745, 34], ['oil', 1150, 745, 34], ['compass', 594, 521, 20], ['clock', 847, 521, 20],
 ];
+/** The full panel sits this much lower than in the design, so looking ahead you see out over it. Metres. */
+export const DROP = 0.42;
 /** Flat screens: left, top on the design, and depth. */
 const FLATS: [AreaId, number, number, number][] = [
-  ['radar', 390, 514, 0.955], ['stores', 894, 514, 0.955], ['map', 646, 616, 0.915], ['bars', 398, 702, 0.97], ['com', 648, 490, 0.965], ['lights', 906, 708, 0.97], ['kt', 600, 392, 1.06], ['alt', 738, 392, 1.06],
+  ['radar', 390, 514, 0.955], ['stores', 894, 514, 0.955], ['map', 646, 616, 0.915], ['bars', 398, 702, 0.97], ['com', 648, 490, 0.965], ['lights', 906, 708, 0.97],
 ];
 
+/** The front of the full cockpit, for the goggles. Everything here is drawn DROP lower. */
 export function buildParts(f: Family): Part[] {
   const parts: Part[] = [], part = (p: Pile, id: number, o: Partial<Part> = {}) => parts.push({ geo: p.build(o.joint && PIVOT[o.joint]), id, ...o });
   const shade = mix(f.panel, DARK, 0.35), deep = mix(f.panel, BLACK, 0.7);
@@ -28,9 +31,7 @@ export function buildParts(f: Family): Part[] {
   const shell = new Pile(), sill = new Pile(), rail = new Pile(), knobs = new Pile();
   for (const s of [-1, 1]) {
     const X = (px: number) => 720 + s * px;
-    const far = P(X(500), 404, 1.35), near = P(X(930), 432, 0.6), mid = new Vector3(near.x, -0.19, -0.12), back = new Vector3(near.x, -0.33, 0.75);
-    // The sill drops beside your shoulders, so the wings show when you look round.
-    const run = [far, near, mid, back];
+    const far = P(X(500), 404, 1.35), near = P(X(930), 432, 0.6), back = new Vector3(near.x, near.y, 0.75), run = [far, near, back];
     const down = (v: Vector3, y = 0.95) => new Vector3(v.x * 0.96, v.y - y, v.z);
     shell.strip(run, run.map((v) => down(v)), f.wall);
     const lip = (v: Vector3, y: number, x: number) => new Vector3(v.x + s * x, v.y + y, v.z);
@@ -45,25 +46,12 @@ export function buildParts(f: Family): Part[] {
     for (const [x, z, k] of [[0.78, -0.98, WHITE], [0.84, -0.93, WHITE], [0.79, -0.85, WHITE]] as [number, number, string][]) knobs.rod(top(x, z), top(x, z).add(new Vector3(0, 0.055, 0.012)), 0.008, 0.013, k, 6);
     knobs.box(top(0.88, -1.0).add(new Vector3(0, 0.02, 0)), [0.07, 0.035, 0.045], s < 0 ? LAMP : '#8df5bd'); knobs.box(top(0.76, -0.76).add(new Vector3(0, 0.015, 0)), [0.05, 0.03, 0.04], s < 0 ? WHITE : RED);
   }
-  shell.quad(P(150, 470, 1.4), P(1290, 470, 1.4), P(1290, 1200, 1.4), P(150, 1200, 1.4), deep);
-  shell.quad(new Vector3(-1.1, -1.2, -1.4), new Vector3(1.1, -1.2, -1.4), new Vector3(1.1, -1.2, 0.8), new Vector3(-1.1, -1.2, 0.8), DARK);
-  const chair = new Pile();
-  chair.box(new Vector3(0, -0.72, 0.62), [1.9, 0.95, 0.12], shade).box(new Vector3(0, -0.4, 0.5), [0.34, 0.42, 0.1], DARK);
-  part(shell, 201); part(chair, 201, { plain: true }); part(sill, 202); part(rail, 203); part(knobs, 204, { lit: 0.55 });
-
-  // Your own jet: deck, wings and fins, seen when you look round. Metres from the eye.
-  const jet = new Pile();
-  jet.add(new Pile().box(new Vector3(0, -0.75, 3), [1.5, 0.5, 4.6], f.rail).build(), f.rail);
-  for (const s of [-1, 1]) {
-    jet.quad(new Vector3(s * 1.6, -1.2, 1.8), new Vector3(s * 1.6, -1.2, 9.4), new Vector3(s * 6.2, -1.2, 8), new Vector3(s * 6.2, -1.2, 6.2), f.rail);
-    if (f.fins === 2) jet.quad(new Vector3(s * 1.4, -0.7, 7.6), new Vector3(s * 1.4, -0.7, 11.4), new Vector3(s * 2.5, 1.7, 12), new Vector3(s * 2.5, 1.7, 10.5), f.panel);
-  }
-  if (f.fins === 1) jet.quad(new Vector3(0, -0.5, 7), new Vector3(0, -0.5, 11.4), new Vector3(0, 2.2, 12), new Vector3(0, 2.2, 10.3), f.panel);
-  part(jet, 205, { grain: 1.5, plain: true });
+  shell.quad(P(150, 540, 1.4), P(1290, 540, 1.4), P(1290, 1200, 1.4), P(150, 1200, 1.4), deep);
+  part(shell, 201); part(sill, 202); part(rail, 203); part(knobs, 204, { lit: 0.55 });
 
   // The hood over the panel: a curved top running away from you and a thick padded lip.
   const hood = new Pile(), hx = range(60, 1380, 28), lipTop = (x: number) => 462 + 93 * ((x - 720) / 658) ** 2, k = (x: number) => (x - 720) / 658;
-  const near = hx.map((x) => P(x, lipTop(x), 0.8)), backs = hx.map((x) => P(720 + k(x) * 500, 425 + 62 * k(x) ** 2, 1.32));
+  const near = hx.map((x) => P(x, lipTop(x), 0.8)), backs = hx.map((x) => P(720 + k(x) * 500, 425 + 62 * k(x) ** 2, 0.95));
   const mid = hx.map((_, i) => near[i].clone().lerp(backs[i], 0.4).add(new Vector3(0, 0.012, 0)));
   hood.strip(backs, mid, mix(f.hood, f.panel, 0.4)).strip(mid, near, f.panel);
   const under = hx.map((x) => P(x, lipTop(x) + 27, 0.8)), lip = new Pile();
@@ -110,29 +98,7 @@ export function buildParts(f: Family): Part[] {
   for (const [a, x, y, d] of FLATS) { const q = AREAS[a]; live.face(P(x, y, d), P(x + q.w, y, d), P(x + q.w, y + q.h, d), P(x, y + q.h, d), uv(a, P(x, y, d), P(x + q.w, y + q.h, d))); }
   for (const [a, x, y, r] of DIALS) { const d = r > 30 ? 0.898 : 0.958; live.face(P(x - r, y - r, d), P(x + r, y - r, d), P(x + r, y + r, d), P(x - r, y + r, d), uv(a, P(x - r, y - r, d), P(x + r, y + r, d))); }
 
-  // Canopy bow and the three mirrors on it.
-  const bow = new Pile(), D = 1.12, arc = range(-0.02, Math.PI + 0.02, 26).map((t) => P(720 + 480 * Math.cos(t), 500 - 443 * Math.sin(t), D)).reverse();
-  arc.unshift(P(238, 640, D), P(238, 570, D)); arc.push(P(1202, 570, D), P(1202, 640, D));
-  const heart = P(720, 480, D);
-  bow.tube(new CatmullRomCurve3(arc), 21 * PX * D, 60, (p, n) => { const o = p.clone().sub(heart).setZ(0).normalize().dot(n); return o > 0.5 ? mix(f.trim, '#ffffff', 0.12) : o > -0.2 ? mix(f.trim, f.hood, 0.6) : mix(f.hood, BLACK, 0.4); });
-  part(bow, 211);
-  const glass = new Pile();
-  for (const [a, x, y, turn] of [['mirrorL', 489, 104, 0.47], ['mirrorC', 720, 50, 0], ['mirrorR', 959, 104, -0.47]] as [AreaId, number, number, number][]) {
-    const m = 1.05, q = new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), turn), c = P(x, y, m), w = AREAS[a].w / 2 * PX * m, h = AREAS[a].h / 2 * PX * m;
-    glass.box(P(x, y, m + 0.026), [w * 2 + 0.006, h * 2 + 0.007, 0.05], BLACK, q);
-    const corner = (i: number, j: number) => new Vector3(i * w, j * h, 0).applyQuaternion(q).add(c), area = AREAS[a], back = q.clone().invert();
-    live.face(corner(-1, 1), corner(1, 1), corner(1, -1), corner(-1, -1), (p) => { const l = p.clone().sub(c).applyQuaternion(back); return { u: (area.x + (l.x / w + 1) / 2 * area.w) / SHEET.w, v: 1 - (area.y + (1 - l.y / h) / 2 * area.h) / SHEET.h }; });
-  }
-  part(glass, 212);
   part(live, 209, { screens: true });
-
-  // Gunsight frame on the hood.
-  const sight = new Pile(), G = 1.1;
-  for (const x of [598, 842]) sight.slab(x - 3, 242, x + 3, 446, G, 0.02, BLACK);
-  const hoop = [...range(0, 1, 12)].map((t) => P(598 + 244 * t, 242 - 24 * Math.sin(Math.PI * t) ** 0.6, G + 0.01));
-  sight.tube(new CatmullRomCurve3(hoop), 1.2 * PX * G, 30, BLACK);
-  sight.slab(584, 443, 856, 458, G, 0.03, mix(f.hood, BLACK, 0.3));
-  part(sight, 213);
 
   // Left hand on the throttle.
   const lever = new Pile(), left = new Pile(), T = 'throttle' as const;
@@ -157,4 +123,16 @@ export function buildParts(f: Family): Part[] {
   // Yellow handle by the left knee.
   part(new Pile().ring(P(315, 762, 0.86), 0.029, 0.0095, '#ffc93e'), 218, { lit: 0.35 });
   return parts;
+}
+
+/** Plain wings and tail for the look-behind key. Metres from the eye. */
+export function buildTail(f: Family): Part {
+  const jet = new Pile();
+  jet.add(new Pile().box(new Vector3(0, -0.75, 3), [1.5, 0.5, 4.6], f.rail).build(), f.rail);
+  for (const s of [-1, 1]) {
+    jet.quad(new Vector3(s * 1.6, -1.2, 1.8), new Vector3(s * 1.6, -1.2, 9.4), new Vector3(s * 6.2, -1.2, 8), new Vector3(s * 6.2, -1.2, 6.2), f.rail);
+    if (f.fins === 2) jet.quad(new Vector3(s * 1.4, -0.7, 7.6), new Vector3(s * 1.4, -0.7, 11.4), new Vector3(s * 2.5, 1.7, 12), new Vector3(s * 2.5, 1.7, 10.5), f.panel);
+  }
+  if (f.fins === 1) jet.quad(new Vector3(0, -0.5, 7), new Vector3(0, -0.5, 11.4), new Vector3(0, 2.2, 12), new Vector3(0, 2.2, 10.3), f.panel);
+  return { geo: jet.build(), id: 205, grain: 1.5 };
 }
