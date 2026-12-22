@@ -29,7 +29,7 @@ const def: ScreenDef = {
       table);
     if (p.best) root.append(at({ left: 48, top: 548, width: 664, boxSizing: 'border-box', padding: '14px 20px', border: `3px solid ${MINT}` }, title('Best moment', 32, { color: MINT }), mono(p.best, 28, { marginTop: 6 })));
     root.append(buttons);
-    app.sound.play(p.won === false ? 'menu.lose' : 'menu.win');
+    app.sound.play(p.won === false ? 'ui-lose' : 'ui-win');
     again.focus({ preventScroll: true });
     // Back from here is the menu, and lets go of the friend the same way the button does.
     const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); app.session.leave(); app.go('main'); } };

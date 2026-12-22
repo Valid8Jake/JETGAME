@@ -102,7 +102,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       out.throttle = r.amount('go') - r.amount('brake');
       if (id === 'dji') {
         const middle = out.throttle === 0;
-        if (middle && !wasMiddle && armed) host()?.sound.play('menu.tick', { gain: 0.6 });
+        if (middle && !wasMiddle && armed) host()?.sound.play('ui-tick', { gain: 0.6 });
         wasMiddle = middle; armed ||= middle;
         // The left stick may have been left anywhere, so it does nothing until it has been through the middle.
         if (!armed) out.throttle = 0;

@@ -28,13 +28,13 @@ const def: ScreenDef = {
       if (gone || stop !== me) return;
       // A long press is still that button: jobs here never need a hold.
       b = { code: b.code }; stop = null;
-      if (/^Axis[0-3][+-]$/.test(b.code)) { note = 'That was a stick. Press a button or flip a switch.'; app.sound.play('menu.no'); const keep = note; void ask(a, all); note = keep; draw(); return; }
+      if (/^Axis[0-3][+-]$/.test(b.code)) { note = 'That was a stick. Press a button or flip a switch.'; app.sound.play('ui-no'); const keep = note; void ask(a, all); note = keep; draw(); return; }
       const c = clash(row(), a, b);
-      if (c && !swapBinding(row(), a, 0, b)) { app.sound.play('menu.clash'); const keep = `${codeName(b, 'dji')} is already ${actionName(c.action)}. Press another one.`; void ask(a, all); note = keep; draw(); return; }
+      if (c && !swapBinding(row(), a, 0, b)) { app.sound.play('ui-clash'); const keep = `${codeName(b, 'dji')} is already ${actionName(c.action)}. Press another one.`; void ask(a, all); note = keep; draw(); return; }
       if (!c) setBinding(row(), a, 0, b);
       // Holding the fire button rides the missile, wherever that button is.
       if (a === 'fire') row().missileCam = [{ code: b.code, hold: true }, null];
-      app.save(); app.sound.play(c ? 'menu.swapped' : 'menu.bound');
+      app.save(); app.sound.play(c ? 'ui-swapped' : 'ui-bound');
       next(a, all, c ? `Swapped with ${actionName(c.action)}.` : '');
     };
     const next = (a: Action, all: boolean, text = '') => {
@@ -79,7 +79,7 @@ const def: ScreenDef = {
         const p = pads.find((x) => x.index === at0), was = cal.step;
         if (p) cal.feed(p.axes);
         else if (at0 >= 0) { cal = null; note = 'The controller dropped out. Plug it back in and start again.'; draw(); return; }
-        if (cal.step !== was) app.sound.play('menu.bound');
+        if (cal.step !== was) app.sound.play('ui-bound');
         const map = p && cal.result(style);
         if (map) { extras.dji[p.id] = map; saveExtras(); cal = null; void ask(JOBS[0], true); }
       }

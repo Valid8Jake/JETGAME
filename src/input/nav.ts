@@ -61,7 +61,7 @@ export function createNav(pads: () => PadState[], used: (id: PadState['kind'] | 
     if (!c) { ensure(); return; }
     const l = list(s).filter((e) => e !== c), i = pickNext(c.getBoundingClientRect(), l.map((e) => e.getBoundingClientRect()), d);
     lastScreen = s;
-    if (i >= 0) { focus(l[i]); sound('menu.move'); }
+    if (i >= 0) { focus(l[i]); sound('ui-move'); }
   };
   /** Escape first goes to the screen. If it did nothing with it, go one step back. */
   const back = (send: boolean) => {
@@ -74,7 +74,7 @@ export function createNav(pads: () => PadState[], used: (id: PadState['kind'] | 
   const after = (s: HTMLElement, e: Event | null) => {
     if (e?.defaultPrevented || screen() !== s || !on) return;
     if (s.dataset.screen === 'main') return;
-    sound('menu.back'); host()?.back();
+    sound('ui-back'); host()?.back();
   };
   const kd = (e: KeyboardEvent) => {
     if (!on || quiet || (e as unknown as { nav?: boolean }).nav) return;
@@ -86,7 +86,8 @@ export function createNav(pads: () => PadState[], used: (id: PadState['kind'] | 
     e.preventDefault(); used('mouse'); move(d);
   };
   const pm = (e: PointerEvent) => { if (on && keyed && (Math.abs(e.movementX) + Math.abs(e.movementY) > 3 || e.type === 'pointerdown')) show(false); };
-  const click = (e: MouseEvent) => { if (on && !quiet && (e.target as Element)?.closest?.('#stage button')) sound('menu.pick'); };
+  // A part marked data-sounds makes its own.
+  const click = (e: MouseEvent) => { if (on && !quiet && (e.target as Element)?.closest?.('#stage button') && !(e.target as Element).closest('[data-sounds]')) sound('ui-pick'); };
   const wake = () => { void host()?.sound.unlock(); };
   const look = (now: number) => {
     raf = requestAnimationFrame(look);

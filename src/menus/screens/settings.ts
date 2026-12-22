@@ -15,8 +15,8 @@ const ROWS: Record<string, Opt[]> = {
     pick('Walk to the jet', 'walk', ['Always', 'First match', 'Skip'], ['always', 'first', 'skip']), onOff('Hints', 'hints'),
   ],
   Sound: [
-    vol('Everything', 'all', 'menu.pick'), vol('Kills and explosions', 'kills', 'explosion'), vol('Guns and missiles', 'guns', 'gun'), vol('Jet engines', 'engines', 'boost'),
-    vol('Warnings', 'warnings', 'lock'), vol('Radio voices', 'radio', 'radio'), vol('Menus', 'menus', 'menu.pick'), vol('Music', 'music', 'music'),
+    vol('Everything', 'all', 'ui-pick'), vol('Kills and explosions', 'kills', 'explosion'), vol('Guns and missiles', 'guns', 'gun'), vol('Jet engines', 'engines', 'boost'),
+    vol('Warnings', 'warnings', 'lock'), vol('Radio voices', 'radio', 'radio'), vol('Menus', 'menus', 'ui-pick'), vol('Music', 'music', 'music'),
   ],
   Screen: [
     pick('Pixels', 'pixels', ['Chunky', 'Fine'], ['chunky', 'fine']), pick('Smoothness', 'fps', ['Auto', '60', '120'], [0, 60, 120]), { name: 'Screen shake', max: 10, get: (s) => s.shake, set: (s, v) => { s.shake = v; } },
@@ -34,13 +34,14 @@ const def: ScreenDef = {
     let tab = Math.max(0, TABS.indexOf(String(params.tab ?? 'Controls'))), foot = false, dev = Math.max(0, DEVICES.findIndex(([d]) => d === (params.device ?? (app.input.active === 'pad' ? 'ps5' : app.input.active))));
     let wait: { a: Action; slot: 0 | 1 } | null = null, asked: Binding | null = null, msg = IDLE, stop: AbortController | null = null, gone = false;
     const body = at({ inset: 0 });
+    body.dataset.sounds = '';
     wall(root); root.append(heading('Settings'), body, menuButton(app, 40));
 
     /** Rebuilding would drop the highlight, so it goes back to the same button by name. */
     const draw = () => {
       const was = (document.activeElement as HTMLElement | null)?.dataset?.key;
       body.replaceChildren(
-        named(tabs(TABS, tab, (i) => { cancel(); tab = i; params.tab = TABS[i]; app.sound.play('menu.tab'); draw(); }, { position: 'absolute', left: 300, top: 28 }, { width: 160, height: 54, fontSize: 30 }), 'tab'),
+        named(tabs(TABS, tab, (i) => { cancel(); tab = i; params.tab = TABS[i]; app.sound.play('ui-tab'); draw(); }, { position: 'absolute', left: 300, top: 28 }, { width: 160, height: 54, fontSize: 30 }), 'tab'),
         TABS[tab] === 'Controls' ? controls() : rows(ROWS[TABS[tab]]),
       );
       if (was) body.querySelector<HTMLElement>(`[data-key="${was}"]`)?.focus({ preventScroll: true });
@@ -53,8 +54,8 @@ const def: ScreenDef = {
       const step = (d: number) => {
         const n = 'options' in o ? (v + d + max) % max : Math.max(0, Math.min(max, v + d));
         o.set(s, n); app.save();
-        if ('options' in o) app.sound.play(o.options[0] === 'Off' && max === 2 ? (n ? 'menu.on' : 'menu.off') : 'menu.tab');
-        else { app.sound.play('menu.tick', { pitch: 0.8 + n * 0.05 }); if (o.sound) app.sound.play(o.sound, { gain: 0.8 }); }
+        if ('options' in o) app.sound.play(o.options[0] === 'Off' && max === 2 ? (n ? 'ui-on' : 'ui-off') : 'ui-tab');
+        else { app.sound.play('ui-tick', { pitch: 0.8 + n * 0.05 }); if (o.sound) app.sound.play(o.sound, { gain: 0.8 }); }
         draw();
       };
       const arrow = (t: string, d: number, word: string) => { const b = button(t, () => step(d), { width: 56, height: 50, fontSize: 34, padding: 0 }); b.setAttribute('aria-label', `${word}, ${o.name}`); b.dataset.key = `${o.name}${d}`; return b; };
@@ -70,10 +71,10 @@ const def: ScreenDef = {
     const device = () => DEVICES[dev][0];
     const row = () => s.bindings[device()][where()];
     const cancel = (text = IDLE) => { stop?.abort(); stop = null; wait = null; asked = null; msg = text; };
-    const keep = (text: string, sound = 'menu.bound') => { cancel(text); app.save(); app.sound.play(sound); draw(); };
+    const keep = (text: string, sound = 'ui-bound') => { cancel(text); app.save(); app.sound.play(sound); draw(); };
     const start = (a: Action, slot: 0 | 1) => {
       if (wait?.a === a && wait.slot === slot && !asked) { cancel(); draw(); return; }
-      cancel(); wait = { a, slot };
+      cancel(); wait = { a, slot }; app.sound.play('ui-pick');
       msg = `Now press what you want for ${actionName(a, where())}. Click it again to cancel.`;
       draw(); void hear();
     };
@@ -87,18 +88,18 @@ const def: ScreenDef = {
       const name = codeName(b, device()), who = actionName(w.a, where());
       // Esc cancels, except where Esc is the usual key.
       if (b.code === 'Escape' && w.a !== 'pause') { cancel(); draw(); return; }
-      if (b.code === 'Delete') { if (clearBinding(row(), w.a, w.slot)) keep(`${who} has nothing there now.`); else { cancel(`${who} always needs something. Press a new key for it instead.`); app.sound.play('menu.no'); draw(); } return; }
-      if (cannotBind(b.code)) { msg = 'The browser keeps that key for itself. Press another one.'; app.sound.play('menu.no'); draw(); void hear(); return; }
+      if (b.code === 'Delete') { if (clearBinding(row(), w.a, w.slot)) keep(`${who} has nothing there now.`); else { cancel(`${who} always needs something. Press a new key for it instead.`); app.sound.play('ui-no'); draw(); } return; }
+      if (cannotBind(b.code)) { msg = 'The browser keeps that key for itself. Press another one.'; app.sound.play('ui-no'); draw(); void hear(); return; }
       const c = clash(row(), w.a, b);
-      if (c) { asked = b; msg = `${name} is already ${actionName(c.action, where())}.`; app.sound.play('menu.clash'); draw(); body.querySelector<HTMLElement>('[data-key=swap]')?.focus({ preventScroll: true }); return; }
+      if (c) { asked = b; msg = `${name} is already ${actionName(c.action, where())}.`; app.sound.play('ui-clash'); draw(); body.querySelector<HTMLElement>('[data-key=swap]')?.focus({ preventScroll: true }); return; }
       setBinding(row(), w.a, w.slot, b);
       keep(`${who} is now ${name}.`);
     };
     const swap = () => {
       if (!wait || !asked) return;
       const { a, slot } = wait, other = clash(row(), a, asked), back = `${a}${slot}`;
-      if (swapBinding(row(), a, slot, asked)) keep('Swapped.', 'menu.swapped');
-      else { cancel(`${actionName(other!.action, where())} always needs something. Give it another key first.`); app.sound.play('menu.no'); draw(); }
+      if (swapBinding(row(), a, slot, asked)) keep('Swapped.', 'ui-swapped');
+      else { cancel(`${actionName(other!.action, where())} always needs something. Give it another key first.`); app.sound.play('ui-no'); draw(); }
       body.querySelector<HTMLElement>(`[data-key="${back}"]`)?.focus({ preventScroll: true });
     };
     const controls = () => {
@@ -110,8 +111,8 @@ const def: ScreenDef = {
         return el;
       };
       const top = h('div', { display: 'flex', gap: 8 },
-        named(tabs(DEVICES.map(([, n]) => n), dev, (i) => { cancel(); dev = i; params.device = DEVICES[i][0]; draw(); }, {}, { width: 170, height: 50, fontSize: 28 }), 'dev'), h('span', { width: 14 }),
-        named(tabs(['Flying', 'On foot'], foot ? 1 : 0, (i) => { cancel(); foot = i === 1; draw(); }, {}, { width: 130, height: 50, fontSize: 28 }, MINT), 'foot'),
+        named(tabs(DEVICES.map(([, n]) => n), dev, (i) => { cancel(); app.sound.play('ui-tab'); dev = i; params.device = DEVICES[i][0]; draw(); }, {}, { width: 170, height: 50, fontSize: 28 }), 'dev'), h('span', { width: 14 }),
+        named(tabs(['Flying', 'On foot'], foot ? 1 : 0, (i) => { cancel(); app.sound.play('ui-tab'); foot = i === 1; draw(); }, {}, { width: 130, height: 50, fontSize: 28 }, MINT), 'foot'),
         small('See the layout', () => app.go(DEVICES[dev][2]), { width: 190, marginLeft: 'auto', background: 'transparent' }),
         small('Reset all', () => { cancel(); s.bindings = { ...s.bindings, [device()]: defaultBindings()[device()] }; keep(`${DEVICES[dev][1]} is back to normal.`); }, { width: 190 }));
       const grid = h('div', { position: 'relative', marginTop: 18, height: 464 }, ...list.map(([a, n], i) => at({ left: i > 7 ? 690 : 0, top: (i % 8) * 58, width: 612, height: 50, display: 'flex', alignItems: 'center', gap: 8 }, mono(n, 31, { flex: '1', whiteSpace: 'nowrap' }), slot(a, 0, 240), slot(a, 1, 130))));
@@ -119,7 +120,7 @@ const def: ScreenDef = {
       const foots = h('div', { position: 'absolute', left: 26, right: 26, bottom: 16, height: 50, display: 'flex', alignItems: 'center', gap: 14 }, mono(msg, 29, { flex: '1' }),
         ...(asked ? [act('Swap them', swap, 'swap', true), act('Leave it', () => { cancel(); draw(); }, 'leave')] : wait ? [
           act('Reset this', () => { const a = wait!.a, ok = resetBinding(row(), a, defaultBindings()[device()][where()]); if (ok) keep(`${actionName(a, where())} is back to normal.`); else { cancel('Something that needs a key is using it. Move that first.'); draw(); } }, 'reset'),
-          act('Clear', () => { const { a, slot: i } = wait!; if (clearBinding(row(), a, i)) keep(`${actionName(a, where())} has nothing there now.`); else { cancel(`${actionName(a, where())} always needs something.`); app.sound.play('menu.no'); draw(); } }, 'clear'),
+          act('Clear', () => { const { a, slot: i } = wait!; if (clearBinding(row(), a, i)) keep(`${actionName(a, where())} has nothing there now.`); else { cancel(`${actionName(a, where())} always needs something.`); app.sound.play('ui-no'); draw(); } }, 'clear'),
         ] : []));
       foots.setAttribute('aria-live', 'polite');
       return panel({ left: 40, top: 112, width: 1360, height: 658, padding: '22px 26px' }, top, grid, foots);
