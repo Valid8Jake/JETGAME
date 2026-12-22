@@ -522,7 +522,7 @@ export type FootWeapon = 'rifle' | 'pistol' | 'grenade' | 'charge';
 export interface FootInput {
   /** -1..1, + is right and forward. */
   moveX: number; moveY: number;
-  /** Radians to turn this tick. + is right and up. */
+  /** Radians to turn this tick, from a mouse or a dragging thumb. + is right and up. */
   lookX: number; lookY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
   /** True for one tick when pressed. */
@@ -531,6 +531,10 @@ export interface FootInput {
   use: boolean;
   /** [raid] 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */
   pick: 0 | 1 | 2 | 3 | 4;
+  /** [foot] The look stick, -1..1 after the dead zone, + is right and up. src/foot turns it into movement, so aiming feels the same on every controller. lookX and lookY are for mouse and thumb drags. */
+  stickX: number; stickY: number;
+  /** [foot] Throw one without putting the gun away. True for one tick. */
+  grenade: boolean;
 }
 /** Everyone on foot, players, partner, guards and the target, lives in game.soldiers. */
 export interface Soldier {
