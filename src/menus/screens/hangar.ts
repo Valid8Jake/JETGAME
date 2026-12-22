@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import type { JetId, ScreenDef, Skin } from '@/contracts';
 import { JET_ORDER, SPECS } from '@/flight/specs';
+import { damp } from '@/core/math';
 import { SKINS } from '@/jets/skins';
 import { AMBER, at, css, h, INK, RED, title } from '@/ui/kit';
 import { myLoadout, onEscape } from '../hangar/flow';
@@ -13,10 +14,10 @@ const def: ScreenDef = {
   mount(root, app, params) {
     const me = myLoadout(app), stage = hangar(app), sound = app.sound;
     const same = (a: Skin, b: Skin) => a.pattern === b.pattern && a.main === b.main && a.second === b.second && a.tips === b.tips;
-    const name = h('h1', { margin: 0, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontWeight: 400, fontSize: 42, lineHeight: 1 });
+    const name = h('h1', { margin: 0, fontFamily: "'Jersey 10','Trebuchet MS',sans-serif", fontWeight: 400, height: 42, lineHeight: '42px', whiteSpace: 'nowrap' });
     const meters = ['Speed', 'Turn', 'Armour', 'Weapons'].map((n) => { const m = meter(136); return { m, el: h('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between' }, h('span', { fontSize: 26, lineHeight: 1 }, n), m.el) }; });
     const cobra = title('Can do the cobra', 26, { display: 'inline-block', padding: '5px 12px', background: RED, color: INK });
-    const known = h('div', { fontSize: 21, whiteSpace: 'nowrap', lineHeight: 1 });
+    const known = h('div', { fontSize: 21, lineHeight: '18px' });
     const stats = at({ left: 32, top: 32, width: 300, boxSizing: 'border-box', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, background: GLASSY, border: FRAME }, name, ...meters.map((x) => x.el), h('div', { height: 36 }, cobra, known));
     const note = at({ left: 32, bottom: 146, padding: '6px 14px', background: INK, fontSize: 27, lineHeight: 1, visibility: 'hidden' });
     note.setAttribute('role', 'status');
@@ -60,9 +61,11 @@ const def: ScreenDef = {
     getIn.classList.add('on');
     const back = pick(() => app.back(), { position: 'absolute', left: 32, top: 338, width: 110, height: 46, fontSize: 27 }, 'Back');
 
+    let far = 1;
     const draw = (drop: boolean) => {
       const s = SPECS[me.jet];
-      name.textContent = s.name; s.bars.forEach((v, i) => meters[i].m.set(v / 6));
+      name.textContent = s.name; name.style.fontSize = `${Math.min(42, Math.floor(620 / s.name.length))}px`;
+      far = Math.max(1, Math.min(1.33, s.length / 22)); s.bars.forEach((v, i) => meters[i].m.set(v / 6));
       cobra.style.display = s.cobra ? 'inline-block' : 'none'; known.style.display = s.cobra ? 'none' : 'block'; known.textContent = s.knownFor;
       for (const j of jets) { mark(j.b, j.id === me.jet); if (!j.open) css(j.b, { color: '#a79fc4', borderColor: '#8d86ad' }); }
       let found = false;
@@ -83,8 +86,12 @@ const def: ScreenDef = {
       at({ right: 32, top: 32, width: 224, display: 'flex', flexDirection: 'column', gap: 8 }, ...skins.map((k) => k.b), own, weapons, getIn),
       at({ left: 32, right: 32, bottom: 28, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8 }, ...jets.map((j) => j.b)));
     stage.mood = 'stand'; stage.yaw = POSE; stage.pilot.root.visible = stage.mate.root.visible = stage.ladder.visible = false; stage.mateJet(null);
-    stage.fov(37.3); stage.look(new Vector3(0, 6.9, 29), new Vector3(0, 3.47, 0));
-    const stop = stage.run(app, (dt) => { if (grab === null && Math.abs(spin) > 1e-4) { stage.yaw += spin; spin *= Math.exp(-dt * 4); } });
+    stage.fov(37.3); 
+    // Long jets need more room between the panels, so the camera steps back for them.
+    const eye = new Vector3(), aim = new Vector3(0, 3.47, 0);
+    let away = 0;
+    const frame = (dt: number) => { away = away ? damp(away, far, 5, dt) : far; stage.look(eye.set(0, 6.9 * (0.4 + 0.6 * away), 29 * away), aim); };
+    const stop = stage.run(app, (dt) => { frame(dt); if (grab === null && Math.abs(spin) > 1e-4) { stage.yaw += spin; spin *= Math.exp(-dt * 4); } });
     draw(true);
     getIn.focus({ preventScroll: true });
     const esc = onEscape(app, () => app.back());
