@@ -5,8 +5,11 @@ import { newJet, resetJet, stepJet } from '@/flight';
 import { blankInput } from '@/input/defaults';
 import { defaultProfile } from '@/engine/profile';
 import def, { fitOut, STORM } from '@/modes/strike';
-import { HALL } from '@/strike/site';
+import { LANDING, type Part, wallAim } from '@/strike/site';
 import { OPENING, SAY, type StageName } from '@/strike/story';
+import { wireAt } from '@/strike/deck';
+import { stripAt } from '@/strike/route';
+import { FORCE, frontAt } from '@/strike/wave';
 import { createWingman } from '@/strike/wing';
 import { createWorld } from '@/world';
 import { createCombat } from '@/combat';
@@ -48,13 +51,13 @@ function play(human: (g: Game, me: JetState, i: Input) => void, o: { players?: M
   return { g, log, mode, step, stages: () => log.flatMap((e) => (e.t === 'stage' ? [e.name] : [])), get left() { return left; } };
 }
 const hud = (m: Mode): HudModel => m.hud();
-const bombHall = (g: Game) => { for (let i = 0; i < 2; i++) g.boom({ kind: 'blast', x: HALL.x, y: g.world.ground(HALL.x, HALL.z) + 6, z: HALL.z, radius: 34, dig: 1, power: 5, by: 'p1' }); };
+const breach = (g: Game, p: Part) => { const at = wallAim(p); g.boom({ kind: 'blast', x: at.x, y: at.y, z: at.z, radius: 24, dig: 1, power: 3, by: 'p1' }); };
 
 /** Flies the whole mission the way a tidy player would, using Finch's own flying. */
-function tidy(attack = true) {
+function tidy(parts: Part[] = ['east', 'west']) {
   let stage: Parameters<ReturnType<typeof createWingman>['think']>[2]['stage'] = 'launch';
   const pilot = createWingman('normal');
-  return { on(name: string) { stage = name as typeof stage; }, fly(g: Game, me: JetState) { pilot.think(g, me, { stage, lead: me, water: -Infinity, attack }, DT); } };
+  return { on(name: string) { stage = name as typeof stage; }, fly(g: Game, me: JetState) { pilot.think(g, me, { stage, lead: me, water: -Infinity, attack: parts.map((p) => g.targets.get(`wall-${p}`)).find((t) => t) ?? null }, DT); } };
 }
 
 describe('Kessa Dam', () => {
@@ -69,7 +72,10 @@ describe('Kessa Dam', () => {
     }
     expect(m.stages()).toEqual(['coast', 'river', 'dam', 'break', 'weather', 'home', 'won']);
     expect(m.left!.params).toMatchObject({ won: true });
-    expect(m.g.world.standing('dam')).toBeLessThan(0.3);
+    // Both ends broken: the middle of the wall holds, and Orrin keeps its pier.
+    expect(m.g.world.standing('dam')).toBeGreaterThan(0.1);
+    expect(m.g.world.standing('pier')).toBe(1);
+    expect(m.g.world.standing('hall')).toBeLessThan(0.4);
     expect(hud0).toBeGreaterThan(100);
   }, 120000);
 
@@ -80,7 +86,7 @@ describe('Kessa Dam', () => {
   const MATES: MatchSetup['players'] = [{ id: 'p1', team: 'blue', loadout: defaultProfile().loadout, bot: false }, { id: 'p2', team: 'blue', loadout: { ...defaultProfile().loadout, callsign: 'Wren' }, bot: false }];
 
   it('lets Finch do the job when you never drop a bomb', () => {
-    const pilot = tidy(false), m = play((g, me) => pilot.fly(g, me));
+    const pilot = tidy([]), m = play((g, me) => pilot.fly(g, me));
     m.g.bus.on((e) => { if (e.t === 'stage') pilot.on(e.name); });
     for (let i = 0; i < 60 * 300 && !m.left && !m.stages().includes('break'); i++) m.step();
     expect(m.stages()).toContain('break');
@@ -98,11 +104,42 @@ describe('Kessa Dam', () => {
     for (const l of [...Object.values(OPENING).flat(), ...Object.values(SAY)]) expect(l.text.length, l.text).toBeLessThanOrEqual(62);
   });
 
-  it('breaks the dam once the hall is gone', () => {
-    const m = play(drift); run(m, 1); bombHall(m.g); run(m, 7);
-    // Still on the catapult: the hall only counts once you are flying the mission.
-    expect(m.stages()[0]).toBe('coast');
-    expect(m.stages()).toContain('break');
+  it('drowns the hall through both ends, or lets it all go through the middle', () => {
+    const at = (parts: Part[], gap = 3) => { const m = play(drift); run(m, 9); jump(m, 'dam'); for (const j of m.g.jets.values()) m.g.respawn(j.id, new Vector3(0, 900, 5000), new Quaternion(), 200); for (const p of parts) { breach(m.g, p); run(m, gap); } return m; };
+    const one = at(['west'], 14);
+    expect(one.stages()).not.toContain('break'); expect(one.g.targets.has('wall-west')).toBe(false); expect(one.g.targets.has('wall-east')).toBe(true);
+    expect(one.g.world.standing('gun-1')).toBeLessThan(0.4); expect(one.g.world.standing('gun-2')).toBe(1);
+    const ends = at(['west', 'east'], 12), middle = at(['mid'], 2.5);
+    expect(ends.stages()).toContain('break'); expect(middle.stages()).toContain('break');
+    for (const m of [ends, middle]) for (let i = 0; i < 60 * 62; i++) { for (const j of m.g.jets.values()) { j.pos.set(0, 900, 5000); j.hull = 100; } m.step(); }
+    expect(ends.g.world.standing('pier')).toBe(1); expect(ends.g.world.standing('bridge-1')).toBeGreaterThan(0.9);
+    expect(middle.g.world.standing('pier')).toBeLessThan(0.7); expect(middle.g.world.standing('bridge-1')).toBeLessThan(0.7);
+    expect(middle.g.world.standing('dam')).toBeLessThan(0.1);
+    expect(frontAt(30, FORCE.gentle)).toBeGreaterThan(frontAt(30, FORCE.all) + 500);
+  }, 60000);
+
+  it('silences the barge whose dish is broken', () => {
+    const m = play(drift); run(m, 9); jump(m, 'river');
+    const d = m.g.targets.get('radar-2')!.pos; m.g.boom({ kind: 'blast', x: d.x, y: d.y - 6, z: d.z, radius: 24, dig: 1, power: 3, by: 'p1' }); run(m, 0.2);
+    expect(m.g.targets.has('gun-4')).toBe(false); expect(m.g.targets.has('gun-3')).toBe(true);
+  });
+
+  it('brings a jet lost at the dam back with three seconds of open air ahead', () => {
+    const m = play((g, me) => { me.input.throttle = 1; me.hull = me.hull && 100; g.jets.get('finch')!.hull = 100; }); run(m, 9); jump(m, 'dam');
+    const { me } = m.g; me.hull = 0; me.alive = false;
+    const f = m.g.jets.get('finch')!;
+    for (let i = 0; i < 60 * 12 && !me.alive; i++) { f.pos.set(420, 200, -5060); f.quat.set(0, 0, 0, 1); f.alive = true; f.hull = 100; m.step(); }
+    expect(me.alive).toBe(true);
+    const a = me.pos.clone(), b = a.clone().add(new Vector3(0, 0, -1).applyQuaternion(me.quat).multiplyScalar(me.speed * 4));
+    for (let k = 0; k <= 20; k++) { const p = a.clone().lerp(b, k / 20); expect(p.y).toBeGreaterThan(m.g.world.ground(p.x, p.z) + 15); }
+    expect(m.g.world.sweep(a, b, 6)).toBeNull();
+  }, 60000);
+
+  it('will not land a jet that is upside down', () => {
+    const j = newJet('x', 'blue', defaultProfile().loadout, true, false); resetJet(j, stripAt(-10, 0, 28), new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), LANDING.yaw), 110);
+    expect(wireAt(j)).toBeGreaterThan(0);
+    j.quat.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI));
+    expect(wireAt(j)).toBe(0);
   });
 
   it('brings a lost jet back behind the other one, unhurt', () => {

@@ -7,13 +7,15 @@ export interface CombatRules {
   samWarn: number; samReload: number;
   /** False = radar missiles get no lock and lose the one they have, for both sides. */
   radar: boolean;
+  /** How hard the guns on the ground hit. 1 = normal. */
+  flak: number;
   /** False = nobody can shoot, drop or lase. */
   weapons: boolean;
 }
 const store = new WeakMap<Game, CombatRules>();
 export function combatRules(g: Game): CombatRules {
   let r = store.get(g);
-  if (!r) store.set(g, (r = { samFloor: 90, samRange: 2500, samWarn: 1.6, samReload: 7, radar: true, weapons: true }));
+  if (!r) store.set(g, (r = { samFloor: 90, samRange: 2500, samWarn: 1.6, samReload: 7, radar: true, flak: 1, weapons: true }));
   return r;
 }
 /** Just respawned: weapons pass by and nothing can lock on. */

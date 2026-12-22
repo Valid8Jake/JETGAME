@@ -144,13 +144,14 @@ export function radar(id: string): StructureDef {
   add([13, 1.5, 3], [9, 7, 7], '#6b7080', 2, { anchor: true }); add([13, 5.5, 3], [10, 1, 8], SNOW, 1);
   return def;
 }
-/** Launcher with four missiles behind a snow bank, aimed up along +Z. */
-export function launcher(id: string): StructureDef {
+/** A flat river barge caught in the ice, with a twin gun on its deck and the snow banked up against its sides. */
+export function gunBarge(id: string): StructureDef {
   const { def, add } = kit(id);
-  add([0, 0.6, 0], [8, 4, 11], '#6c7263', 2, { anchor: true }); add([0, 3.4, -1], [4, 2, 5], '#565b52', 2);
-  for (const a of [-1.8, -0.6, 0.6, 1.8]) for (let i = 0; i < 4; i++) add([a, 4.6 + i * 1.3, -3 + i * 2], [0.8, 1.6, 2.4], i === 3 ? '#c2452f' : '#e6e0da', 1);
-  for (const s of [-1, 1]) add([s * 9, 0.6, 0], [3, 4.6, 18], '#dfe6f2', 2, { anchor: true });
-  add([0, 0.6, -10], [21, 4.6, 3], '#dfe6f2', 2, { anchor: true });
+  add([0, 0.6, 0], [11, 5, 30], '#7a4a42', 2, { anchor: true }); add([0, 3.4, 0], [10, 0.7, 29], '#8a6f5e', 2);
+  for (const s of [-1, 1]) { add([s * 7, 0.2, 0], [3, 3.4, 33], '#dfe6f2', 1, { anchor: true }); add([0, 1.2, s * 16.6], [8, 4.6, 3.4], '#6a3f3a', 2, { anchor: true }); }
+  add([0, 6, -9], [6, 5, 7], '#6b7080', 2); add([0, 9, -9], [6.8, 1, 7.8], SNOW, 1); add([0, 6.8, -5.3], [4.6, 1.3, 0.5], LAMP, 1, { glow: true });
+  add([0, 5, 5], [6, 3, 6], '#565b52', 2);
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) add([s * 1.2, 7.1 + i * 1.3, 7 + i * 2.2], [0.8, 1.5, 2.6], '#3d3c55', 1);
   return def;
 }
 /** Twin gun in a ring of concrete. */

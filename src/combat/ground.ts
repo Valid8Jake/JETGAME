@@ -60,7 +60,7 @@ export function createGround(g: Game, missiles: Missiles, guns: Guns) {
           // Each burst starts wide and walks in, so you see it coming.
           const off = (1 - s.phase / AA.burst) * 4 * DEG, a = hash2(tick, i, 9) * 6.283;
           d.x += Math.cos(a) * off; d.y += Math.abs(Math.sin(a)) * off; d.z += Math.sin(a) * off; d.normalize();
-          guns.shoot(t.id, t.team, from, d, AA.speed, AA.range, AA.damage, 0.8 * DEG);
+          guns.shoot(t.id, t.team, from, d, AA.speed, AA.range, AA.damage * r.flak, 0.8 * DEG);
           continue;
         }
         if (s.wait > 0) continue;

@@ -1,7 +1,7 @@
 /** Off the catapult and back on to the wires. While a jet is on the deck these poses replace flight. */
 import { Quaternion, Vector3 } from 'three';
 import type { JetState } from '@/contracts';
-import { clamp, forwardOf, lerp, lookQuat, smoothstep } from '@/core/math';
+import { clamp, forwardOf, upOf, lerp, lookQuat, smoothstep } from '@/core/math';
 import { standHeight } from '@/jets';
 import { lined, onStrip, stripAt } from './route';
 import { CARRIER, CATAPULTS, LANDING, WIRES } from './site';
@@ -33,6 +33,8 @@ export const FAST = 150, STOP = 1.9;
 export function wireAt(j: JetState): number {
   const { on, side } = onStrip(j.pos), high = j.pos.y - CARRIER.deck;
   if (on < -42 || on > 55 || high < -1 || high > 9 || Math.abs(side) > LANDING.halfWidth + 5) return 0;
+  // The hook hangs under the jet, so it has to be the right way up.
+  if (upOf(j.quat, f).y < 0.7) return 0;
   if (lined(forwardOf(j.quat, f)) < 0.86 || j.speed > FAST || j.vel.y > 6) return 0;
   // The hook skids on to the next wire along.
   const i = WIRES.findIndex((w) => -w >= on - 4);

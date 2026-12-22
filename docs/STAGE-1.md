@@ -30,9 +30,9 @@ Marked **(pick)** so Jake can change them.
 
 ## The strike: "Kessa Dam"
 
-Our own story, place, people and words. It does **not** follow any film's scenes. In particular, leave out of the older spec and mock-up text: one jet lasing while the other drops, the roll-inverted-and-pull ridge, the lone enemy-airfield escape, and any film dialogue, call sign or music.
+Our own story, place, people and words. It does **not** follow any film's scenes. In particular, leave out of the older spec and mock-up text: one jet lasing while the other drops, the roll-inverted-and-pull ridge, the lone enemy-airfield escape, a low run under missile sites, one bomb to open a roof and a second down the hole, and any film dialogue, call sign or music.
 
-**Story.** Winter in the Kessa range. A private army has taken the dam above the fishing town of Orrin and is using its power station to run a jammer that has blinded every ship on the coast. A storm closes the strait at dusk and forty boats are still out. The carrier *Northwind* has two jets that can get there first. Break the turbine hall and the jammer dies. Break the dam too and the ice goes down an empty valley: Orrin was evacuated yesterday.
+**Story.** Winter in the Kessa range. A private army has taken the dam above the fishing town of Orrin and is using its power station to run a jammer that has blinded every ship on the coast. A storm closes the strait at dusk and forty boats are still out. The carrier *Northwind* has two jets that can get there first. Break the wall and the lake drowns the turbines, and the jammer dies with them. Orrin was evacuated yesterday, but how you break the wall decides what is left to come home to.
 
 **People.** *Marlow*, deck chief, dry and unhurried. *Finch*, your wingman, talks too much when nervous. *Tern*, harbour master in Orrin, on a hand radio, knows every bend of the river. Short lines, one breath each, text on screen; voices only if Jake approves paying for them.
 
@@ -40,9 +40,9 @@ Our own story, place, people and words. It does **not** follow any film's scenes
 |---|---|---|---|
 | 1 | Launch | Catapult off *Northwind* into low sun and first snow | Airborne |
 | 2 | Coast | Low over the sea past the stranded boats, Tern flashes a harbour lamp to mark the river | River mouth |
-| 3 | River | Up the frozen gorge under the rim radars. Above 90 m over the ice they see you and SAMs fire. Two rail bridges and an ice arch to thread. Shoot them down if you like | Dam in sight |
-| 4 | Dam | The gorge opens on a 120 m wall. Hall roof first (laser or bunker bomb), then the core inside. Each pilot can do either. Miss and you circle inside the bowl, with guns on the crest | Hall under 40% standing |
-| 5 | Break | The wall cracks behind you, block by block. Outrun the ice wave back down the river, climbing as the water rises | Clear of the gorge |
+| 3 | River | Up the frozen gorge, at any height you like. Four gun barges are frozen into the ice, each aimed by a dish on the rim above it. Break the dish and its gun goes quiet, or bomb the barge, or run past. Two rail bridges and an ice arch to thread | Dam in sight |
+| 4 | Dam | The gorge opens on a 120 m wall, and **you choose where to break it**. Each end lets part of the lake down and takes the gun beside it along; both ends drown the turbine hall. The middle column holds up all the ice, so breaking the gates on top of it, up on the crest between both guns, does the job with one bomb and lets everything go at once. Nobody bombs the hall: the water does it. Finch waits to see what you do, then takes the other end | Water over the turbines |
+| 5 | Break | The turbines drown, the jammer and the guns go dark, and the ice comes. Outrun it down the river, climbing as it rises. **Both ends broken:** the middle of the wall stands, the ice is slower and lower, and the bridges and Orrin's pier survive. **Middle broken:** the whole wall goes, the ice is at full speed and takes the crossings and the pier | Clear of the gorge |
 | 6 | Weather | Two interceptors in the snow cloud, radar dead for both sides: heat and guns only | Both down, or lost |
 | 7 | Home | Boat lights guide you to the deck. Trap on the carrier; missed wires go round again | Both down |
 
