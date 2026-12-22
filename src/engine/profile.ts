@@ -42,10 +42,10 @@ export function loadProfile(): Profile {
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Profile> | null;
     if (p?.v !== 1) return d;
-    const l = p.loadout, ok = !!l && SPECS[l.jet]?.stage1 && Array.isArray(l.stations) && l.stations.length === 4 && l.stations.every((w) => w in WEAPONS);
+    const l = p.loadout, ok = !!l && SPECS[l.jet]?.stage1 && Array.isArray(l.stations) && l.stations.length === 4 && l.stations.every((w) => Object.hasOwn(WEAPONS, w)) && Object.hasOwn(SPECS, l.jet);
     return {
       ...d, ...p, v: 1, callsign: typeof p.callsign === 'string' && p.callsign.trim() ? p.callsign : d.callsign, walked: p.walked === true,
-      trials: p.trials && typeof p.trials === 'object' ? p.trials : {}, loadout: ok ? { ...d.loadout, ...l, skin: { ...d.loadout.skin, ...l.skin } } : d.loadout, settings: cleanSettings(p.settings),
+      trials: Object.fromEntries(Object.entries(p.trials && typeof p.trials === 'object' ? p.trials : {}).filter(([, r]) => r && Object.hasOwn(SPECS, r.jet) && Number.isFinite(r.best))), loadout: ok ? { ...d.loadout, ...l, callsign: typeof l.callsign === 'string' ? l.callsign : d.loadout.callsign, skin: { ...d.loadout.skin, ...l.skin } } : d.loadout, settings: cleanSettings(p.settings),
     };
   } catch { return d; }
 }

@@ -9,6 +9,7 @@ import { h } from '@/ui/kit';
 import { screens } from './content';
 import { createMatch, type Match } from './match';
 import { loadProfile, saveProfile } from './profile';
+import { createUpdates } from './update';
 
 export const STAGE_W = 1440, STAGE_H = 810;
 
@@ -20,7 +21,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   let match: Match | null = null, last: MatchSetup | null = null, overlay: HTMLElement | null = null;
   let cleanup: void | (() => void), current: HTMLElement | null = null;
   const trail: { id: string; params: Record<string, unknown> }[] = [];
-  const menuCam = new PerspectiveCamera();
+  const menuCam = new PerspectiveCamera(), updates = createUpdates();
 
   const close = () => { cleanup?.(); cleanup = undefined; current?.remove(); current = null; };
   const open = (id: string, params: Record<string, unknown>) => {
@@ -28,7 +29,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
     const root = h('div'); root.className = 'screen'; root.dataset.screen = id;
     stage.append(root);
     current = root;
-    try { cleanup = screens.get(id).mount(root, app, params); }
+    try { cleanup = screens.get(id).mount(root, app, params); updates.opened(id, root); }
     catch (e) { console.error(e); if (id !== 'main') { trail.length = 0; app.go('main', { message: 'That screen would not open. Back at the menu.' }); } }
   };
 

@@ -147,6 +147,8 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       if (v) for (const p of pads) readers[p.kind].settle(p.down);
       if (v) lost = false;
       touch.show(v); hints.show(v); nav.enable(!v);
+      // The news that the mouse is free can come after the next level has started. That is not the Esc key.
+      if (!v) locked = false;
       if (v) { void lock(); full.resume(); } else if (document.pointerLockElement) document.exitPointerLock();
     },
     apply(n) { s = n; document.documentElement.dataset.palette = n.palette; },

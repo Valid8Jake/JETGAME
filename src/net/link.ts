@@ -1,13 +1,16 @@
 /** The wire: how two browsers reach each other. Everything above this file is the same whichever link is used. */
-import type { DataConnection, Peer } from 'peerjs';
+// Loaded with the page, not on demand: a tab opened before an update could not fetch it any more.
+import { Peer, type DataConnection } from 'peerjs';
 import type { Transport } from '@/contracts';
 
 /** A Transport that can also lose its friend and get them back on the same code. */
 export interface Link extends Transport {
   /** A friend is connected and messages can flow. Fires again after a reconnect. */
   onOpen(f: () => void): void;
+  /** Host: the friend is gone, so the code may let someone in again, also from a new tab. */
+  free?(): void;
 }
-/** `secret` names one browser tab, so a stranger with the code cannot take a friend's place. */
+/** `secret` names one browser tab, so a stranger with the code cannot take a friend's place while they are connected. */
 export type LinkMaker = (secret: string) => Link;
 
 /** No vowels, so codes never spell a word, and no letters that look alike. */
@@ -61,17 +64,15 @@ export function peerLink(secret: string, server?: string): Link {
     h.opened();
   };
   const read = (d: unknown) => { let m: unknown; try { m = JSON.parse(String(d)); } catch { return; } h.message(m); };
-  const load = async () => (await import('peerjs')).Peer;
 
   return {
     ...h.on,
     async host() {
-      const P = await load();
       for (let tries = 0; ; tries++) {
         const code = newCode();
         try {
           await new Promise<void>((ok, no) => {
-            const p = (peer = new P(PREFIX + code, options));
+            const p = (peer = new Peer(PREFIX + code, options));
             const late = setTimeout(() => { p.destroy(); no(new Error(NO_SERVER)); }, 12000);
             p.once('open', () => { clearTimeout(late); ok(); });
             p.on('error', (e) => { if (!p.open) { clearTimeout(late); no(e); } });
@@ -96,10 +97,9 @@ export function peerLink(secret: string, server?: string): Link {
       }
     },
     async join(code) {
-      const P = await load();
       drop(); peer?.destroy();
       if (shut) throw new Error('Cancelled');
-      const p = (peer = new P(options));
+      const p = (peer = new Peer(options));
       await new Promise<void>((ok, no) => {
         let found = false;
         const fail = (why: string) => { clearTimeout(late); p.destroy(); no(new Error(why)); };
@@ -117,6 +117,7 @@ export function peerLink(secret: string, server?: string): Link {
       if (!reliable && fast?.readyState === 'open') { if (fast.bufferedAmount < 16000) fast.send(s); return; }
       if (conn?.open) void conn.send(s);
     },
+    free() { owner = null; },
     close() { shut = true; clearTimeout(retry); drop(); peer?.destroy(); peer = null; },
   };
 }
@@ -159,6 +160,7 @@ export function tabLink(secret: string): Link {
       post({ k: 'knock', secret });
     }),
     send(msg) { if (to) post({ k: 'data', to, d: JSON.stringify(msg) }); },
+    free() { owner = null; },
     close() { if (to) post({ k: 'end', to }); ch?.close(); ch = null; to = null; },
   };
 }

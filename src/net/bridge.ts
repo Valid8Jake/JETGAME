@@ -98,7 +98,8 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
     if (e.t === 'spawn' && !o.host && !g.jets.get(e.id)?.local) return;
     const item = { n: ++sent, e, at: o.now() };
     waiting.push(item);
-    send({ k: 'ev', n: item.n, e });
+    // While the line is down or being set up again it waits for the replay: sent early, its number would hide the older ones.
+    if ((o.host ? mateHere : synced) && !held) send({ k: 'ev', n: item.n, e });
   });
 
   const mine = (s: JetState) => s.local;
@@ -139,6 +140,11 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
       if (dead.has(s.id)) { if (from.life > dead.get(s.id)!) dead.delete(s.id); else s.alive = false; }
       const newest = t.newest!;
       if (play - newest.t > 0.25 && s.alive && !s.onDeck) s.pos.y = Math.max(s.pos.y, g.world.height(s.pos.x, s.pos.z) + 10);
+    }
+    // Both machines run the same storm and the same wave, so the guest's clock follows the host's.
+    if (!o.host && synced && !held && !alone && Math.abs(clock.lead) > 0.15) {
+      const d = clock.lead > 3 ? clock.lead : Math.max(-dt * 0.2, Math.min(dt * 0.2, clock.lead));
+      g.time += d; clock.shift(d);
     }
     if (mateHere && synced && !held && !alone && ticks % EVERY === 0) snapshot();
   };
@@ -189,6 +195,8 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         if (o.host) return;
         mateHere = true; held = false;
         for (const boom of m.booms) if (goodBoom(boom) && boom.seq > g.booms.length) g.bus.emit({ t: 'boom', boom }, true);
+        // The time first: a stage counts from when it began.
+        if (fresh && m.time > g.time) g.time = m.time;
         for (const e of m.keep) g.bus.emit(e, true);
         setTargets(m.targets);
         const me = g.jets.get(g.setup.me);
@@ -198,7 +206,6 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
           me.pos.copy(p.pos); me.quat.copy(p.quat); me.vel.copy(p.vel); unpack(m.seat, me);
           lives.set(me.id, Math.max(lifeOf(me.id), p.life) + 1);
         }
-        if (fresh && m.time > g.time) g.time = m.time;
         tracks.clear();
         for (const row of m.jets) { const s = g.jets.get(row.id); if (s && !s.local && sound(row)) { const p = poseOf(row, 0); s.pos.copy(p.pos); s.quat.copy(p.quat); s.vel.copy(p.vel); unpack(row, s); } }
         synced = true; fresh = false;

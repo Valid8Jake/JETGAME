@@ -15,6 +15,10 @@ export class Clock {
     this.seen.push(theirs - mine);
     if (this.seen.length > 40) this.seen.shift();
   }
+  /** How far their clock is ahead of ours, or 0 before the first update. */
+  get lead(): number { return this.seen.length ? Math.max(...this.seen) : 0; }
+  /** Our own clock was moved by `d`. */
+  shift(d: number) { this.seen = this.seen.map((x) => x - d); }
   /** Their time to show now. Runs up to 10% fast or slow to catch up, and jumps only after a long gap. */
   advance(mine: number, dt: number): number {
     if (!this.seen.length) return NaN;

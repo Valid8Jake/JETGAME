@@ -34,13 +34,14 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   const drawn = new Map<string, { model: JetModel; prevPos: Vector3; prevQuat: Quaternion; ammo: string; gear: boolean | null; trails: Trails }>();
   const pilots = new Map<string, Pilot>();
   const view: ViewInput = blankView();
-  const host = app.session.role !== 'guest';
+  // A solo flight decides everything itself, also while still connected to a friend.
+  const pair = app.session.role !== 'solo' && setup.players.filter((p) => !p.bot).length > 1, host = !pair || app.session.role === 'host';
   let booms = 0;
 
   const game: Game = {
     phase: 'play', settings: app.profile.settings, sound: app.sound, shots: new Map(), rule: setup.rule, soldiers: new Map(),
     world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: host, setup, fx,
-    online: app.session.role !== 'solo', booms: [], timeScale: 1, goggles: app.goggles,
+    online: pair, booms: [], timeScale: 1, goggles: app.goggles,
     rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
       if (host) bus.emit({ t: 'boom', boom: { ...b, seq: ++booms } });
@@ -51,7 +52,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       world.reset(); game.booms.length = 0; booms = 0; early.clear();
     },
     addJet(o) {
-      const local = o.local ?? (o.id === setup.me || (!!o.bot && host));
+      const local = o.local ?? (o.id === setup.me || (!!o.bot && game.isHost));
       const s = newJet(o.id, o.team, o.loadout, local, !!o.bot);
       game.jets.set(o.id, s);
       const model = buildJet(o.loadout.jet, o.loadout.skin);

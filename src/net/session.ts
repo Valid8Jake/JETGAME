@@ -6,10 +6,13 @@ import { defaultLink, type Link, type LinkMaker } from './link';
 /** Seconds a dropped friend has to come back before a bot takes the seat. */
 export const GRACE = 10;
 /** Silence that counts as a lost line. Building a level blocks a slow computer for a while, so allow more then. */
+/** Which build this page runs. Two different ones would drift apart. */
+const BUILD = typeof __BUILD__ === 'string' ? __BUILD__ : 'dev';
+const TWO_BUILDS = 'You and your friend have different versions of the game. Both reload the page, then make a new code.';
 const BEAT = 1000, QUIET = 4000, LOADING = 30000;
 
 type Message =
-  | { k: 'hi'; callsign: string; loadout: Loadout | null; ready: boolean; m: number }
+  | { k: 'hi'; callsign: string; loadout: Loadout | null; ready: boolean; m: number; v?: string }
   | { k: 'me'; callsign: string; loadout: Loadout; ready: boolean }
   | { k: 'start'; m: number; setup: MatchSetup; live: boolean }
   | { k: 'in'; m: number; b: BridgeMessage }
@@ -25,6 +28,8 @@ export interface NetSession extends Session {
   /** The setup last given to onStart belongs to a match that is already flying: play it at once, skip the walk-out. */
   readonly live: boolean;
   readonly bridge: Bridge | null;
+  /** Why the friend could not stay, in words for the player. */
+  readonly trouble: string | null;
 }
 
 /** Nobody picked a name yet: call them by their seat. */
@@ -41,7 +46,7 @@ function tabSecret(): string {
   } catch { return crypto.randomUUID(); }
 }
 
-export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSession {
+export function createSession(make: LinkMaker = defaultLink, secret = '', build = BUILD): NetSession {
   const starts = new Set<(s: MatchSetup) => void>(), changes = new Set<() => void>();
   let link: Link | null = null, bridge: Bridge | null = null, heard = 0, pingMs: number | null = null, until = 0, visit = 0;
   let beat: ReturnType<typeof setInterval> | undefined, away: ReturnType<typeof setTimeout> | undefined;
@@ -53,7 +58,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
   const now = () => performance.now();
   const send = (m: Message, reliable = true) => { if (s.state === 'connected') link?.send(m, reliable); };
   const changed = () => { for (const f of [...changes]) f(); };
-  const hello = () => send({ k: 'hi', callsign: mine?.callsign ?? '', loadout: mine?.loadout ?? null, ready: mine?.ready ?? false, m: match?.m ?? 0 });
+  const hello = () => send({ k: 'hi', callsign: mine?.callsign ?? '', loadout: mine?.loadout ?? null, ready: mine?.ready ?? false, m: match?.m ?? 0, v: build });
 
   const deliver = (setup: MatchSetup) => {
     if (starts.size) for (const f of [...starts]) f(structuredClone(setup));
@@ -86,6 +91,8 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
   const lost = () => {
     if (s.state !== 'connected') return;
     clearInterval(beat);
+    // Someone who closed the tab comes back from a new one.
+    link?.free?.();
     if (!bridge && s.role === 'guest' && !s.mate) return void s.leave();
     s.state = 'lost'; until = now() + GRACE * 1000;
     if (s.mate) s.mate.ready = false;
@@ -103,6 +110,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
   /** The friend is not coming back, or said goodbye. The host's code stays open. */
   const gone = () => {
     clearTimeout(away); clearInterval(beat); until = 0; pingMs = null;
+    link?.free?.();
     bridge?.takeOver();
     s.mate = null;
     if (s.role === 'host') { s.state = 'waiting'; changed(); } else s.leave();
@@ -117,6 +125,13 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
       case 'ping': return send({ k: 'pong', at: m.at });
       case 'pong': pingMs = Math.round(now() - m.at); return;
       case 'hi': case 'me': {
+        if (m.k === 'hi' && m.v !== build) {
+          trouble = TWO_BUILDS;
+          send({ k: 'no', why: TWO_BUILDS });
+          if (s.role === 'host') return gone();
+          refused = new Error(TWO_BUILDS);
+          return;
+        }
         const old = s.mate, loadout = m.loadout ?? old?.loadout ?? match?.setup.players.find((p) => p.id !== s.me)?.loadout ?? mine?.loadout;
         if (loadout) s.mate = { id: s.me === 'p1' ? 'p2' : 'p1', callsign: nameFor(String(m.callsign ?? ''), s.me === 'p1' ? 'p2' : 'p1'), loadout, ready: !!m.ready };
         changed();
@@ -136,16 +151,16 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
         else if (m.b.k !== 's' && !match.used) inbox.push(m.b);
         return;
       case 'out': if (m.m === match?.m) bridge?.takeOver(); return;
-      case 'no': refused = new Error(m.why); return;
+      case 'no': refused = new Error(m.why); if (m.why === TWO_BUILDS) { trouble = m.why; if (s.role === 'host') gone(); } return;
       case 'drop': return lost();
       case 'bye': return gone();
     }
   };
-  let refused: Error | null = null;
+  let refused: Error | null = null, trouble: string | null = null;
 
   const open = (role: 'host' | 'guest'): Link => {
     s.leave();
-    refused = null;
+    refused = null; trouble = null;
     const l = (link = make(secret || tabSecret()));
     s.role = role; s.me = role === 'host' ? 'p1' : 'p2'; s.state = 'waiting';
     l.onOpen(() => up(l));
@@ -156,7 +171,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
 
   const s: NetSession = {
     role: 'solo', state: 'idle', code: null, me: 'p1', mate: null,
-    get ping() { return pingMs; }, get until() { return until; }, get live() { return live; }, get bridge() { return bridge; },
+    get ping() { return pingMs; }, get until() { return until; }, get live() { return live; }, get bridge() { return bridge; }, get trouble() { return trouble; },
     async host() {
       const l = open('host');
       changed();

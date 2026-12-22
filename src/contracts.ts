@@ -255,7 +255,8 @@ export type GameEvent =
   | { t: 'lase'; by: string; target: string; on: boolean }
   | { t: 'flare'; by: string }
   | { t: 'gate'; by: string; n: number; time: number }
-  | { t: 'stage'; name: string }
+  /** `at` is the host's game time when it began. */
+  | { t: 'stage'; name: string; at?: number }
   | { t: 'spawn'; id: string; pos: number[]; quat: number[] }
   | { t: 'cobra'; by: string }
   | { t: 'score'; blue: number; red: number }

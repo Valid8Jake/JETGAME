@@ -3,9 +3,12 @@ import { at, CREAM, INK, MINT, RED } from '@/ui/kit';
 import type { NetSession } from './session';
 
 export function watch(s: NetSession, stage: HTMLElement): void {
-  let box: HTMLElement | null = null, was = '', back = 0, timer = 0;
+  let box: HTMLElement | null = null, was = '', told = '', until = 0, back = 0, timer = 0;
   const text = (): [string, string] | null => {
     const b = s.bridge, name = s.mate?.callsign ?? 'Your friend', t = performance.now();
+    if (s.trouble && s.trouble !== told) { told = s.trouble; until = t + 12000; setTimeout(show, 12100); }
+    if (!s.trouble) told = '';
+    if (t < until && told) return [told, RED];
     if (!b) return null;
     if (s.state === 'lost') {
       was = 'lost';

@@ -56,7 +56,7 @@ const def: ModeDef = {
     const callOf = (s: Seat) => (s.finch ? 'Finch' : nameFor(s.j.loadout.callsign, s.j.id));
     const nameOf = (s: Seat) => callOf(s).toUpperCase();
     /** Only the host moves the story on. Everyone follows the event. */
-    const go = (name: StageName) => { if (g.isHost && stage !== name) g.bus.emit({ t: 'stage', name }); };
+    const go = (name: StageName) => { if (g.isHost && stage !== name) g.bus.emit({ t: 'stage', name, at: g.time }); };
     const finish = (how: keyof typeof ENDINGS) => { if (g.isHost && !over) g.bus.emit({ t: 'stage', name: how }); };
     /** `end` stays on each machine, so the host's last stage event is what ends the mission for both. */
     const close = (how: keyof typeof ENDINGS) => {
@@ -67,10 +67,10 @@ const def: ModeDef = {
       g.bus.emit({ t: 'end', result: over.won ? 'win' : 'lose', stats: { time: g.time, lost: me.lost } });
     };
 
-    function enter(name: StageName) {
+    function enter(name: StageName, at = g.time) {
       if (name === stage) return;
-      if (stage === 'break') hold = g.time - since;
-      stage = name; since = g.time;
+      if (stage === 'break') hold = at - since;
+      stage = name; since = at;
       radio.cut(...OPENING[name]);
       if (name === 'break') {
         for (const id of ['hall', 'gun-1', 'gun-2']) g.targets.delete(id);
@@ -122,7 +122,7 @@ const def: ModeDef = {
     }
 
     function listen(e: GameEvent) {
-      if (e.t === 'stage') { if (e.name in ENDINGS) close(e.name as keyof typeof ENDINGS); else enter(e.name as StageName); }
+      if (e.t === 'stage') { if (e.name in ENDINGS) close(e.name as keyof typeof ENDINGS); else enter(e.name as StageName, e.at); }
       else if (e.t === 'gate') { const s = byId.get(e.by); if (s) s.wire = e.n; }
       else if (e.t === 'broken' && e.broken.blocks.some((b) => b.structure === 'hall')) {
         // With the roof open, the next bomb goes for the generators in the half that still stands.

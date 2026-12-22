@@ -19,7 +19,14 @@ const def: ScreenDef = {
       ...rows.map((r) => grid(rowH, true, [mono(r.label, 32), ...heads.map((_, i) => mono(r.values[i] ?? '', 32))])));
     const big2 = (label: string, f: () => void, hot = false) => button(label, f, { height: 72, fontSize: p.next ? 30 : 34, padding: 0, minWidth: 0 }, hot);
     const go = (g: Go) => app.go(g.screen, g.params);
-    const again = big2(p.again?.label ?? (two ? 'Rematch' : 'Fly again'), () => (p.again ? go(p.again) : app.restart()), true);
+    const again = big2(p.again?.label ?? 'Fly again', () => {
+      if (p.again) go(p.again);
+      // Only the host can start a level for two. The guest waits in the lobby, which starts with them.
+      else if (app.session.role === 'guest' && two) app.go('net', { mode: 'strike' });
+      else app.restart();
+    }, true);
+    // The host went first: fly along.
+    const offStart = !p.again && app.session.role === 'guest' ? app.session.onStart((s) => void app.play(s)) : null;
     const buttons = at({ left: 48, bottom: 44, width: 664, display: 'grid', gridTemplateColumns: p.next ? '1.2fr 1.1fr 1fr .8fr' : '1.4fr 1fr 1fr', gap: 12 }, again,
       p.next ? big2(p.next.label, () => go(p.next!)) : null,
       big2('Change jet', () => app.go(screens.has('hangar') ? 'hangar' : 'main')),
@@ -36,7 +43,7 @@ const def: ScreenDef = {
     // Back from here is the menu, and lets go of the friend the same way the button does.
     const key = (e: KeyboardEvent) => { if (e.code === 'Escape') { e.preventDefault(); app.session.leave(); app.go('main'); } };
     addEventListener('keydown', key);
-    return () => removeEventListener('keydown', key);
+    return () => { removeEventListener('keydown', key); offStart?.(); };
   },
 };
 export default def;

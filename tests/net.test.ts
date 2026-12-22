@@ -216,4 +216,36 @@ describe('losing the connection', () => {
     const C = fly(c, setup!, () => {}); await run(1, [A, C]);
     expect([a.state, A.mate.local, A.mate.bot, A.g.online, C.me.hull]).toEqual(['connected', false, false, true, 40]);
   });
+  it('counts what happened while the line was down, even if more happens as it comes back', async () => {
+    const { a, n, A, B } = await match(); await run(1, [A, B]); n.pull();
+    B.g.bus.emit({ t: 'down', target: 'p2', by: 'p2', weapon: 'crash', dist: 0, pos: [0, 0, 0], streak: 0 });
+    n.wire.cut = false; let k = 0;
+    // The gun is held all the way through.
+    await run(3, [A, B], () => { if (++k % 6 === 0) B.g.bus.emit({ t: 'fire', by: 'p2', weapon: 'gun', id: `g${k}` } as unknown as GameEvent); });
+    expect(a.state).toBe('connected');
+    expect(A.heard.filter((h) => h.remote && h.e.t === 'down')).toHaveLength(1);
+  });
+  it('brings the clocks together after one machine stalls', async () => {
+    const { A, B } = await match(); await run(1, [A, B]);
+    B.frozen = true; await run(2, [A]); B.frozen = false; await run(14, [A, B]);
+    expect(Math.abs(A.g.time - B.g.time)).toBeLessThan(0.4);
+    expect(A.mate.pos.distanceTo(B.me.pos)).toBeLessThan(80);
+  });
+  it('tells a new page how far the stage had got', async () => {
+    const { a, b, n, A, B } = await match(); await run(1, [A, B]);
+    const at = A.g.time; A.g.bus.emit({ t: 'stage', name: 'break', at }); await run(3, [A, B]);
+    n.pull(); b.leave(); n.wire.cut = false;
+    const c = createSession(n.make, 'other tab'); let setup: MatchSetup | null = null; c.onStart((s) => (setup = s));
+    c.setReady(LOADOUT, false); const j = c.join('BCDF'); await run(1, [A]); await j;
+    const C = fly(c, setup!, () => {}); let age = NaN;
+    C.g.bus.on((e) => { if (e.t === 'stage') age = C.g.time - e.at!; });
+    await run(1, [A, C]);
+    expect(a.state).toBe('connected'); expect(age).toBeGreaterThan(3); expect(age).toBeLessThan(7);
+  });
+  it('sends two different versions of the game away with a reason', async () => {
+    const n = net(), a = createSession(n.make, 'a', 'one'), b = createSession(n.make, 'b', 'two');
+    a.setReady(LOADOUT, false); b.setReady(LOADOUT, false); await a.host();
+    const j = expect(b.join('BCDF')).rejects.toThrow('different versions'); await wait(2000); await j;
+    expect([a.state, a.trouble?.includes('reload'), b.state]).toEqual(['waiting', true, 'idle']);
+  });
 });
