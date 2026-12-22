@@ -16,7 +16,7 @@ const eye = new Vector3(), v = new Vector3();
 
 export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, seed: number, skill = MATE) {
   const me = createAgent(g, nav, s, skill, seed), r = me.rng;
-  let order: MateOrder | null = null, cover: Cover | null = null, up = false, hold = 0, seek = 0, helping = '', helped = 0, lost = 0;
+  let order: MateOrder | null = null, cover: Cover | null = null, up = false, hold = 0, seek = 0, helping = '', helped = 0, lost = 0, behind = false;
   const place = new Vector3();
   const shoot = (dt: number, near: Vector3): boolean => {
     const k = me.sight.worst(s);
@@ -62,9 +62,11 @@ export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, s
       }
       const lead = order.do === 'follow' ? g.soldiers.get(order.who) : null;
       if (!lead) { me.stop(); return; }
-      if (shoot(dt, lead.pos)) return;
       const d = lead.pos.distanceTo(s.pos);
-      s.aiming = loud();
+      // Left behind: keeping up comes before the fight, until close again.
+      behind = d > (behind ? 8 : 14);
+      if (behind) { cover = null; up = false; if (me.bursting) me.burst(0); } else if (shoot(dt, lead.pos)) return;
+      s.aiming = loud() && !behind;
       if (d > 3.6) {
         // A step behind and to the left, unless a wall is there.
         facing(lead.yaw, 0, v); place.set(lead.pos.x - v.x * 1.6 + v.z * 1.6, lead.pos.y, lead.pos.z - v.z * 1.6 - v.x * 1.6);

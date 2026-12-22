@@ -24,6 +24,8 @@ const CLEAR = 240, GLIDE = 0.7, PICKUP = 20, NEW_HELI = 6;
 const ROTOR: Loadout['stations'] = ['rocket', 'rocket', 'rocket', 'rocket'];
 export const heliLoadout = (l: Loadout, second = false): Loadout => ({ jet: 'uh60', callsign: l.callsign, stations: [...ROTOR], skin: second ? { pattern: 'plain', main: '#7b83b8', second: '#565d94', tips: '#e0563a' } : { pattern: 'plain', main: '#2a2f5c', second: '#20244a', tips: '#2fb6c4' } });
 export const WREN: Loadout = { ...heliLoadout({ jet: 'uh60', callsign: 'Wren', stations: ROTOR, skin: { pattern: 'plain', main: '', second: '', tips: '' } }, true) };
+/** Seconds at the front door before it opens for one. */
+const ALONE = 18;
 /** Rounds in a magazine taken off a guard. */
 const ROUNDS = 30;
 const FINCH: Loadout = { jet: 'f18', callsign: 'Finch', skin: { pattern: 'splinter', main: '#c3cbdc', second: '#5b6690', tips: '#ffb23e' }, stations: ['heat', 'heat', 'bunker', 'bunker'] };
@@ -177,7 +179,7 @@ const def: ModeDef = {
         if (!near(d, 5) || open(d.structure) || (charged.get(d.id) ?? 0) > g.time) continue;
         const kick = (r: number) => () => { const b = { x: d.x, y: d.y + d.height / 2, z: d.z }; g.boom({ kind: 'blast', ...b, radius: r, dig: 0, power: 2, by: s.id }); };
         // The front door takes both of you, one each side, unless your partner cannot come.
-        const o = mate.s, ready = d.id !== 'front' || !o.alive || !!o.riding || Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 5.5 || (stage === 'breach' && g.time - since > 18);
+        const o = mate.s, ready = d.id !== 'front' || !o.alive || !!o.riding || Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 5.5 || (stage === 'breach' && g.time - since > ALONE);
         waiting ||= !ready && near(d, 3.4);
         if (ready) list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id === 'front' ? 'Breach' : 'Kick', hold: 0, done: kick(d.width * 0.55) });
       }
@@ -505,7 +507,7 @@ const def: ModeDef = {
       // What you can use is written on it by the foot read-outs.
       const p = foot.prompt();
       if (p && !glide) m.prompt = undefined;
-      else if (waiting && !glide) m.prompt = `Wait for ${callOf(mate)}`;
+      else if (waiting && !glide) m.prompt = `Wait for ${callOf(mate)}${stage === 'breach' ? `, or go alone in ${Math.max(1, Math.ceil(ALONE - (t - since)))}` : ''}`;
       else if (stage === 'yard' || stage === 'breach') tag(v.copy(door).setY(front.y + front.height + 0.5), dist(door) > 14 ? `Front door ${Math.round(dist(door))} M` : stage === 'breach' ? 'Stack up' : 'Front door', AMBER);
       if (stage === 'office') { const x = g.soldiers.get('target'); if (x?.alive && x.pos.distanceTo(me.s.pos) < 14 && me.s.inside === x.inside) tag(v.copy(x.viewPos).setY(x.viewPos.y + 2.1), 'TARGET', RED); }
       if (stage === 'papers' && !p) tag(v.copy(desk).setY(desk.y + 0.6), `The book ${Math.round(dist(desk))} M`, MINT);
