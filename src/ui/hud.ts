@@ -34,7 +34,8 @@ export function createHud(stage: HTMLElement): Hud {
       const busy = stage.dataset.moment ? 'none' : ''; big.style.display = sub.style.display = alert.style.display = busy;
       panel.style.zoom = String([0.85, 1, 1.15][g.settings.hudSize] / 1);
       panel.style.width = panel.style.height = `${100 / [0.85, 1, 1.15][g.settings.hudSize]}%`;
-      kt.textContent = String(toKt(me.speed)); alt.textContent = `ALT ${fmtFt(me.pos.y - (g.world.water ?? 0))} FT`;
+      // Height above whatever is below: every rule in the game that mentions feet means this.
+      kt.textContent = String(toKt(me.speed)); alt.textContent = `ALT ${fmtFt(me.pos.y - g.world.height(me.pos.x, me.pos.z))} FT`;
       (boost.firstChild as HTMLElement).style.width = `${me.boost}%`; (hull.firstChild as HTMLElement).style.width = `${Math.max(0, me.hull)}%`;
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
       const key = `${w.id}:${me.station}:${me.ammo[me.station]}`;
@@ -45,13 +46,15 @@ export function createHud(stage: HTMLElement): Hud {
       }
       // The cockpit's own panel shows speed, boost, stores and hull, so the plates make way for it.
       const inside = rig.view === 'cockpit';
+      // The missile cam's small picture takes the top right corner, down to 380.
+      parts.style.top = rig.missile ? '432px' : '32px';
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '40px';
       set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
       const pk = JSON.stringify(m.parts ?? []);
-      if (pk !== partKey) { partKey = pk; parts.replaceChildren(...(m.parts ?? []).map((p) => h('div', { width: 118, boxSizing: 'border-box', padding: '8px 12px', background: p.colour ?? INK, color: p.colour && p.colour !== INK ? INK : CREAM, border: `3px solid ${CREAM}` }, mono(p.name, 24), mono(p.value, 32, { marginTop: 2 })))); }
+      if (pk !== partKey) { partKey = pk; parts.replaceChildren(...(m.parts ?? []).map((p) => h('div', { minWidth: 118, whiteSpace: 'nowrap', boxSizing: 'border-box', padding: '8px 12px', background: p.colour ?? INK, color: p.colour && p.colour !== INK ? INK : CREAM, border: `3px solid ${CREAM}` }, mono(p.name, 24), mono(p.value, 32, { marginTop: 2 })))); }
       const mk = m.meter ? `${m.meter.label}${m.meter.value.toFixed(2)}${m.meter.colour}` : '';
       if (mk !== meterKey) { meterKey = mk; meter.replaceChildren(...(m.meter ? [mono(m.meter.label, 24, { textAlign: 'center', marginBottom: 4, textShadow: SHADOW }), bar(m.meter.value, m.meter.colour)] : [])); }
       // Brackets and labels pinned to things in the world. Off-screen ones slide along the edge.

@@ -29,7 +29,7 @@ export function createMissileCam(g: Game) {
   // The frame sits round the picture the renderer draws: 512 x 288, 32 from the stage's top right.
   const small = at({ right: 32, top: 32, width: 512 }, h('div', { height: 288, boxSizing: 'border-box', border: `4px solid ${AMBER}` }), css(document.createElement('div'), row));
   small.lastElementChild!.append(name, km);
-  const tip = at({ left: 32, top: 32, padding: '6px 14px', background: INK, fontSize: 28, lineHeight: 1 }, 'Keep holding fire to ride it');
+  const tip = at({ right: 32, top: 378, padding: '6px 14px', background: INK, fontSize: 28, lineHeight: 1 }, 'Keep holding fire to ride it');
   const line = mono('', 30, { position: 'absolute', left: 0, top: 15, width: 1440, textAlign: 'center' }), bracket = pin(210, RED);
   // Bars run past the stage so they reach the edges of a wide window.
   const full = at({ inset: 0 }, bracket.el, at({ left: -2000, right: -2000, top: 0, height: 60, background: INK }), at({ left: -2000, right: -2000, bottom: 0, height: 60, background: INK }), line);

@@ -170,7 +170,7 @@ export function createScreens(family: Family): Screens {
   const out: Screens = {
     texture, warning: false, rpm: 0.5,
     draw(g, dt) {
-      const s = g.me, list = contacts(g), alt = s.viewPos.y - (g.world.water ?? 0), agl = s.viewPos.y - g.world.height(s.viewPos.x, s.viewPos.z), blink = g.time % 0.4 < 0.24;
+      const s = g.me, list = contacts(g), agl = s.viewPos.y - g.world.height(s.viewPos.x, s.viewPos.z), blink = g.time % 0.4 < 0.24;
       out.rpm += (rpmFor(s) - out.rpm) * (1 - Math.exp(-3 * dt)); egt += ((out.rpm > 0.93 ? 1 : out.rpm * 0.75) - egt) * (1 - Math.exp(-1.1 * dt));
       const tooLow = !s.onDeck && agl < 25, hurt = s.hull < 35;
       out.warning = blink && (s.threat || hurt);
@@ -183,7 +183,7 @@ export function createScreens(family: Family): Screens {
       // Missile, too low, hook, all well / low hull, low boost, wheels, gun range.
       const lamps: [boolean, string][] = [[s.threat && blink, RED], [tooLow, AMBER], [s.hook && s.onDeck, AMBER], [!s.threat && !hurt && !tooLow, MINT], [hurt && blink, RED], [s.boost < 20, AMBER], [!!s.gear, MINT], [s.lock.progress > 0, AMBER]];
       on('lights', '#2b2742', () => lamps.forEach(([lit, k], i) => { c.fillStyle = lit ? k : '#4a4562'; c.fillRect((i % 4) * 33 + 1, i < 4 ? 1 : 26, 31, 23); if (lit) { c.fillStyle = CREAM; c.fillRect((i % 4) * 33 + 3, i < 4 ? 3 : 28, 10, 2); } }));
-      big('kt', `${toKt(s.speed)} KT`); big('alt', `${fmtFt(alt).replace(',', '')} FT`);
+      big('kt', `${toKt(s.speed)} KT`); big('alt', `${fmtFt(agl).replace(',', '')} FT`);
       mirror(g, 'mirrorL', -0.45); mirror(g, 'mirrorC', 0); mirror(g, 'mirrorR', 0.45);
       on('ball', null, (w, h) => {
         c.clearRect(0, 0, w, h); c.beginPath(); c.arc(w / 2, h / 2, w / 2, 0, 7); c.clip();
@@ -191,7 +191,7 @@ export function createScreens(family: Family): Screens {
         c.fillStyle = CREAM; c.fillRect(w / 2 - 24, h / 2 - 1, 16, 3); c.fillRect(w / 2 + 8, h / 2 - 1, 16, 3); c.fillRect(w / 2 - 2, h / 2 - 2, 4, 4);
       });
       dial('speed', 'KT', needle(toKt(s.speed), 0, 900), 11, toKt(s.speed) > 640 ? RED : AMBER);
-      dial('height', 'ALT', needle(toFt(alt), 0, 5000), 11, tooLow ? RED : AMBER);
+      dial('height', 'ALT', needle(toFt(agl), 0, 5000), 11, tooLow ? RED : AMBER);
       dial('g', 'G', needle(s.g, 0, 10), 11, s.g > 7 ? RED : AMBER);
       dial('climb', '', needle(s.vel.y, -120, 120) + -Math.PI / 2, 12, CREAM, true);
       dial('oil', 'OIL', needle(s.hull, 0, 100), 9, hurt ? RED : AMBER);
