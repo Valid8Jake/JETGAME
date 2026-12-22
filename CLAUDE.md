@@ -17,4 +17,4 @@ Arcade jet game in the browser. Start with `docs/STAGE-2.md` (what we build now 
 - `npm run shot -- "<query>" out.png [seconds] [keys] [script]` takes a picture and prints page errors.
 
 ## Before you push
-Rebase on `main`, then typecheck, your own tests, build, and one picture of your part that you have actually looked at. Work on a branch named `chunk-<number>-<name>`.
+Merge in the latest `next-deploy`, then typecheck, your own tests, build, and one picture of your part that you have actually looked at. Work on a branch named `chunk-<number>-<name>`.
