@@ -1,4 +1,5 @@
 import type { Action, FootInput, Input, ViewInput } from '@/contracts';
+import { combatRules } from '@/combat/rules';
 import { WEAPONS } from '@/combat/weapons';
 import { toKt } from '@/core/units';
 import { AMBER, at, css, CREAM, h, INK, MINT, MONO, RED, SHADOW, TITLE } from '@/ui/kit';
@@ -122,7 +123,9 @@ export function createTouch(used: () => void, feel: Feel): Touch {
   const labels = () => {
     const me = host()?.game?.me;
     if (!me) return;
-    const again = host()?.game?.setup.mode === 'trial', gun = me.loadout.stations[me.station], t = `${toKt(me.speed)} KT|${WEAPONS[gun].name.toUpperCase()} ${me.ammo[me.station]}|${me.threat}|${gun === 'laser' || me.onDeck || again}`;
+    // Some 1v1 rules take the missiles away, or the gun too.
+    const g = host()!.game!, bare = !!g.rule && g.rule !== 'classic' && me.ammo.every((n) => !n), arms = bare ? (combatRules(g).noGun.has(me.id) ? 'NO WEAPONS' : 'GUN ONLY') : `${WEAPONS[me.loadout.stations[me.station]].name.toUpperCase()} ${me.ammo[me.station]}`;
+    const again = g.setup.mode === 'trial', gun = me.loadout.stations[me.station], t = `${toKt(me.speed)} KT|${arms}|${me.threat}|${gun === 'laser' || me.onDeck || again}`;
     if (t === line) return;
     line = t;
     const [kt, name] = t.split('|');
