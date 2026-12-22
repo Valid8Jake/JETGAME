@@ -78,6 +78,9 @@ describe('Classic', () => {
     }
     expect([a.done!.sub, b.done!.sub]).toEqual(['5 : 3', '3 : 5']);
     expect([a.done!.won, b.done!.won]).toEqual([true, false]);
+    // Same facts, each with their own column first.
+    expect(b.done!.rows.map((x) => [...x.values].reverse())).toEqual(a.done!.rows.map((x) => x.values));
+    expect(b.done!.best).toBe('A heat seeker from 900 m.');
   });
 });
 
