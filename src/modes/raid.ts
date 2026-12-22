@@ -101,13 +101,26 @@ const def: ModeDef = {
     /** Ground beside the helicopter's open door, on the side nearer the building when there is room. */
     function doorstep(s: Seat): Spot {
       const yaw = yawOf(s.j), p = s.j.pos;
-      for (const side of [1, -1]) for (const far of [2.7, 3.4]) {
-        const x = p.x + Math.cos(yaw) * far * side, z = p.z - Math.sin(yaw) * far * side, y = g.world.ground(x, z);
+      // By the pilot's door, ahead of the rocket pods, so the way to the house is open in front of you.
+      for (const side of [1, -1]) for (const far of [3, 3.8]) {
+        const x = p.x + Math.cos(yaw) * far * side - Math.sin(yaw) * 4, z = p.z - Math.sin(yaw) * far * side - Math.cos(yaw) * 4, y = g.world.ground(x, z);
         let clear = true;
         g.world.near(x, y + 0.95, z, 0.55, () => { clear = false; });
         if (clear) return { x, y, z, yaw: Math.atan2(-(door.x - x), -(door.z - z)) };
       }
       return { x: p.x, y: g.world.ground(p.x, p.z), z: p.z, yaw };
+    }
+    /** You walk round a parked helicopter, not through it: the body, then the pods on its stubs. */
+    function around(p: Vector3) {
+      for (const { j } of seats) {
+        if (!j.alive || !j.onDeck || Math.abs(p.y - j.pos.y) > 3) continue;
+        const a = yawOf(j), sin = Math.sin(a), cos = Math.cos(a), dx = p.x - j.pos.x, dz = p.z - j.pos.z;
+        let x = dx * cos - dz * sin, y = -dx * sin - dz * cos;
+        if (y > -9.5 && y < 6.8 && Math.abs(x) < 1.75) x = x < 0 ? -1.75 : 1.75;
+        else if (Math.abs(y) < 1.5 && Math.abs(x) < 4) y = y < 0 ? -1.5 : 1.5;
+        else continue;
+        p.x = j.pos.x + x * cos - y * sin; p.z = j.pos.z - x * sin - y * cos;
+      }
     }
     function getOut(s: Seat) {
       const at = doorstep(s);
@@ -149,9 +162,9 @@ const def: ModeDef = {
         waiting ||= !ready && near(d, 3.4);
         if (ready) list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id === 'front' ? 'Breach' : 'Kick', hold: 0, done: kick(d.width * 0.55) });
       }
-      if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.4, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.sound.play('ground.switch'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id }); } });
+      if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.9, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.sound.play('ground.switch'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id }); } });
       const p = me.j.pos;
-      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: [p.x, p.y - standHeight('uh60') + 1.2, p.z], reach: 4.2, label: 'Get in', hold: 0, done: () => getIn(me) });
+      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: [p.x, p.y - standHeight('uh60') + 1.2, p.z], reach: 5.2, label: 'Get in', hold: 0, done: () => getIn(me) });
       return list;
     }
 
@@ -272,7 +285,9 @@ const def: ModeDef = {
         const lead = o.j.alive ? alongWay(o.j.pos) : 0, mine = alongWay(s.j.pos), far = lead - 45 - mine;
         // Off to one side and just behind, never in the way.
         wayAt(Math.min(mine + 170, WAY_LENGTH - 90), v); wayAt(Math.min(mine + 190, WAY_LENGTH - 70), w).sub(v).setY(0).normalize();
-        v.x += -w.z * 24; v.z += w.x * 24; v.y += 8;
+        aim.copy(v); aim.x += -w.z * 24; aim.z += w.x * 24; aim.y += 8;
+        // Back to the middle of the valley where that way is blocked, as under the aqueduct.
+        if (!g.world.sweep(s.j.pos, aim, 7)) v.copy(aim);
         steerHeli(g, s.j, v, i, clamp(34 + far * 0.5, 12, 78));
         if (far > 120) i.boost = true;
         return;
@@ -304,6 +319,8 @@ const def: ModeDef = {
       if (s.s.riding) { s.s.pos.copy(j.pos); s.s.yaw = yawOf(j); s.s.inside = null; }
       if (!j.local) return;
       j.gear = true;
+      // One pod of rockets a side, close in, so the cabin doors are clear.
+      if (j.ammo[0]) { j.ammo[0] = j.ammo[1] = j.ammo[3] = 0; j.ammo[2] = 4; j.station = 2; }
       // A parked helicopter is left alone, so there is always a way home.
       if (!s.s.riding && j.onDeck) j.safe = Math.max(j.safe, 0.5);
       if (!j.alive) {
@@ -389,7 +406,7 @@ const def: ModeDef = {
         for (const s of seats) seatTick(s);
         for (const s of g.soldiers.values()) if (s.team === 'red') s.local = g.isHost;
         if (glide) { glide.t += dt / GLIDE; if (glide.t >= 1) { foot.active = glide.out; glide = null; } }
-        if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); }
+        if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); around(me.s.pos); }
         else if (!me.j.input.use) let_go = true;
         if (g.isHost) guards.tick(dt);
         wire.tick(dt);
@@ -423,9 +440,7 @@ const def: ModeDef = {
         return on || !!glide || chased;
       },
       hud(): HudModel {
-        const m: HudModel = { markers: [], hideFlight: !me.s.riding || !!glide };
-        if (radio.now && g.settings.subtitles !== false) m.hint = `${radio.now.who}: ${radio.now.text}`;
-        return m;
+        return { markers: [], hideFlight: !me.s.riding || !!glide };
       },
       stop() { off(); host()?.renderer.setLamps([]); g.wire = undefined; foot.dispose(); guards.dispose(); bodies.root.removeFromParent(); bodies.dispose(); panel?.dispose(); foot.hud.remove?.(); },
     };
@@ -434,6 +449,7 @@ const def: ModeDef = {
     function words(): PanelModel {
       const m: PanelModel = { goal: GOALS[stage], tags }, on = !me.s.riding, eye = on ? me.s.pos : me.j.pos, t = g.time;
       tags.length = 0;
+      if (radio.now && g.settings.subtitles !== false) { m.say = `${radio.now.who}: ${radio.now.text}`; m.high = on; }
       const tag = (pos: Vector3, text: string, colour?: string) => tags.push({ pos: pos.clone(), text, colour });
       const dist = (p: Vector3) => p.distanceTo(eye), metres = (p: Vector3) => { const d = dist(p); return d < 1000 ? `${Math.round(d)} M` : `${fmtKm(d)} KM`; };
       const o = mate.s, down = !o.alive && !o.riding;
@@ -462,8 +478,9 @@ const def: ModeDef = {
         return m;
       }
       if (down) tag(v.copy(o.pos).setY(o.pos.y + 1.3), `Pick up ${callOf(mate)}`, RED);
+      // What you can use is written on it by the foot read-outs.
       const p = foot.prompt();
-      if (p && !glide) m.prompt = p;
+      if (p && !glide) m.prompt = undefined;
       else if (waiting && !glide) m.prompt = `Wait for ${callOf(mate)}`;
       else if (stage === 'yard' || stage === 'breach') tag(v.copy(door).setY(front.y + front.height + 0.5), dist(door) > 14 ? `Front door ${Math.round(dist(door))} M` : stage === 'breach' ? 'Stack up' : 'Front door', AMBER);
       if (stage === 'office') { const x = g.soldiers.get('target'); if (x?.alive && x.pos.distanceTo(me.s.pos) < 14 && me.s.inside === x.inside) tag(v.copy(x.viewPos).setY(x.viewPos.y + 2.1), 'TARGET', RED); }

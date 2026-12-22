@@ -39,15 +39,19 @@ export function createNav(w: Solids) {
   };
   const near = (p: Vector3): Node | null => {
     const cx = Math.round(p.x / CELL), cz = Math.round(p.z / CELL);
-    let best: Node | null = null, far = 1e9;
+    let best: Node | null = null, spare: Node | null = null, far = 1e9;
     for (let r = 0; r < 3 && !best; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
       const x = (cx + i) * CELL, z = (cz + j) * CELL, y = w.floor(x, p.y + 0.1, z, 1.2);
       if (y === null) continue;
       const d = Math.hypot(x - p.x, z - p.z) + (w.clear(p, x, y, z) ? 0 : 3);
-      if (d < far) { far = d; best = spot(cx + i, cz + j, y); }
+      if (d >= far) continue;
+      const n = spot(cx + i, cz + j, y);
+      // Half inside a door post or a crate, with no way off it: the next spot over will do better.
+      if (!DIRS.some((_, k) => next(n, k))) { spare ??= n; continue; }
+      far = d; best = n;
     }
-    return best;
+    return best ?? spare;
   };
   function* find(j: Job): Generator<number> {
     const from = near(j.start), to = near(j.goal);

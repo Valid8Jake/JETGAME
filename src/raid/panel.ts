@@ -3,7 +3,7 @@ import { Vector3, type PerspectiveCamera } from 'three';
 import { AMBER, at, CREAM, css, h, INK, MINT, mono, RED, SHADOW, title } from '@/ui/kit';
 
 export interface Tag { pos: Vector3; text: string; colour?: string }
-export interface PanelModel { goal: string; steps?: string; clock?: string; clockSub?: string; late?: boolean; big?: string; bigSub?: string; bigColour?: string; prompt?: string; mate?: { name: string; value: string; bad: boolean } | null; tags: Tag[] }
+export interface PanelModel { goal: string; steps?: string; clock?: string; clockSub?: string; late?: boolean; /** Radio line, and whether it sits above the read-outs you have on foot. */ say?: string; high?: boolean; big?: string; bigSub?: string; bigColour?: string; prompt?: string; mate?: { name: string; value: string; bad: boolean } | null; tags: Tag[] }
 const v = new Vector3();
 export function createPanel() {
   const root = at({ inset: 0, pointerEvents: 'none', overflow: 'hidden' });
@@ -18,12 +18,14 @@ export function createPanel() {
   const prompt = at({ left: 720, top: 520, transform: 'translateX(-50%)', ...label });
   const mate = at({ right: 32, top: 28, padding: '8px 16px', background: INK, fontSize: 28, lineHeight: 1, whiteSpace: 'nowrap' });
   const tags = at({ left: 0, top: 0 }), pool: HTMLElement[] = [];
-  root.append(tags, goal, steps, clock, clockSub, big, bigSub, prompt, mate);
+  const say = mono('', 28, { position: 'absolute', left: '50%', transform: 'translateX(-50%)', padding: '4px 14px', background: INK, whiteSpace: 'nowrap' });
+  root.append(tags, goal, steps, clock, clockSub, big, bigSub, prompt, mate, say);
   const set = (el: HTMLElement, text: string | undefined, colour?: string) => { const t = text ?? ''; if (el.textContent !== t) el.textContent = t; const show = t ? '' : 'none'; if (el.style.display !== show) el.style.display = show; if (colour && el.dataset.c !== colour) { el.dataset.c = colour; el.style.color = colour; } };
   return {
     root,
     draw(m: PanelModel, cam: PerspectiveCamera) {
       set(goal, m.goal); set(steps, m.steps); set(clock, m.clock, m.late ? RED : CREAM); set(clockSub, m.clockSub); set(big, m.big, m.bigColour ?? AMBER); set(bigSub, m.bigSub); set(prompt, m.prompt);
+      set(say, m.say); css(say, { bottom: m.high ? 150 : 36 });
       set(mate, m.mate ? `${m.mate.name}  ${m.mate.value}` : '', m.mate?.bad ? RED : MINT);
       m.tags.forEach((t, i) => {
         let el = pool[i];
