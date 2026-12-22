@@ -208,6 +208,14 @@ describe('losing the connection', () => {
     expect(C.me.pos.distanceTo(where)).toBeLessThan(400); expect(A.mate.local).toBe(false);
     expect(C.g.time).toBeGreaterThan(2);
   });
+  it('tells a friend how it ended when that happened while their line was down', async () => {
+    const { n, A, B, b } = await match(); await run(1, [A, B]); n.pull(); await run(1, [A, B]);
+    A.g.bus.emit({ t: 'score', blue: 5, red: 2 }); A.g.bus.emit({ t: 'stage', name: 'won', at: A.g.time }); A.detach();
+    n.wire.cut = false; await run(4, [B]);
+    expect(B.heard.some((h) => h.remote && h.e.t === 'stage' && h.e.name === 'won')).toBe(true);
+    expect(B.heard.some((h) => h.remote && h.e.t === 'score' && h.e.blue === 5)).toBe(true);
+    expect([b.state, b.bridge!.alone, B.mate.bot]).toEqual(['connected', true, true]);
+  });
   it('gives the seat back even after the bot has had it', async () => {
     const { a, n, A, B } = await match(); await run(1, [A, B]); n.pull(); B.frozen = true; await run(11, [A]);
     n.wire.cut = false; expect(A.mate.bot).toBe(true); A.mate.hull = 40;
