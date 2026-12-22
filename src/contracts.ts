@@ -232,6 +232,8 @@ export interface TreeKind { id: string; geometry(): BufferGeometry; colors: stri
 export interface MapLook {
   /** GLSL body of `vec3 ground(vec3 p, vec3 n)`. Helpers: vnoise(vec2), fbm(vec2), hash(vec2). */
   groundGLSL: string;
+  /** [stage 2] Optional GLSL that paints whole blocks, such as blotchy plaster: change `col`, read `wp` (world), `lp` (-0.5..0.5 in the block), `n`. Same helpers. It runs on every unlit block on the map, so pick yours out by colour or place. */
+  blockGLSL?: string;
   water: { deep: string; mid: string; glint: string };
   /** Horizon first, overhead last; four colours. */
   sky: [string, string, string, string];

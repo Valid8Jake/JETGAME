@@ -18,8 +18,8 @@ function linksOf(d: StructureDef): number[][] {
 interface Built { p: StructurePlacement; whole: Uint8Array; left: number; cos: number; sin: number; r: number; cy: number; meshes: [InstancedMesh, InstancedMesh]; at: { mesh: 0 | 1; i: number }[]; anchors: { x: number; z: number; y: number }[] }
 interface Falling { pos: Vector3; vel: Vector3; rot: Euler; spin: Vector3; size: [number, number, number]; color: Color; life: number }
 
-export function createStructures(list: StructurePlacement[], ground: (x: number, z: number) => number) {
-  const root = new Group(), box = new BoxGeometry(1, 1, 1), solid = makeToon({ id: 40 }), lit = makeToon({ id: 40, glow: 1 }), debrisMat = makeToon({ id: 41 });
+export function createStructures(list: StructurePlacement[], ground: (x: number, z: number) => number, surface?: string) {
+  const root = new Group(), box = new BoxGeometry(1, 1, 1), solid = makeToon({ id: 40, surface }), lit = makeToon({ id: 40, glow: 1 }), debrisMat = makeToon({ id: 41 });
   const m = new Matrix4(), q = new Quaternion(), v = new Vector3(), s = new Vector3(), UP = new Vector3(0, 1, 0), c = new Color(), ZERO = new Matrix4().makeScale(0, 0, 0);
   const all: Built[] = [], byId = new Map<string, Built>();
   const world = (b: Built, x: number, y: number, z: number, out: Vector3) => out.set(b.p.x + x * b.cos + z * b.sin, b.p.y + y, b.p.z - x * b.sin + z * b.cos);
