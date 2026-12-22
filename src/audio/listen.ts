@@ -100,6 +100,7 @@ export class Ears {
     // Sound arrives after the flash, and that gap has room for the build-up. Up close there is none.
     if (large && after > 0.2) m.play('boom.suck', { pos, after: after - 0.2, gain });
     m.play(id, { pos, after, gain });
+    m.play(!large ? 'real.near' : m.ear.distanceTo(pos ?? m.ear) > 900 ? 'real.far' : 'real.blast', { pos, after, gain });
     if (bits) m.play('boom.debris', { pos, after: after + (large ? 0.35 : 0.2), gain: gain * (large ? 1 : 0.7), pitch: large ? 0.92 : 1.05 });
     if (Math.abs(now - this.rolled) > 0.3) { this.rolled = now; m.play('boom.tail', { pos, after: after + 0.12, gain: gain * (large ? 1 : 0.6), pitch: id === 'boom.deep' ? 0.8 : large ? 0.95 : 1.15 }); }
   }
@@ -111,6 +112,7 @@ export class Ears {
     this.pushed = m.now;
     m.play('launch.hit', { pos, after: l[0], pitch: l[1], gain: l[2] });
     m.play('launch.tail', { pos, after: l[0] + 0.08, pitch: l[1], gain: l[2] });
+    if (weapon !== 'rocket' && weapon !== 'swarm') m.play('real.rocket', { pos, after: l[0], pitch: l[1], gain: l[2] });
     if (!pos) m.duck('engine', 3, l[0] + 0.5, 0.03);
   }
   /** Kessa Dam lets go: it cracks, it groans, it comes down, and then the lake does. */
@@ -118,14 +120,14 @@ export class Ears {
     const { m } = this;
     this.fell = m.now;
     m.play('dam.crack', { pos, after }); m.play('dam.groan', { pos, after: after + 0.25 }); m.play('boom.deep', { pos, after: after + 0.9, gain: 0.9 });
-    m.play('dam.slabs', { pos, after: after + 1 }); m.play('boom.tail', { pos, after: after + 1.6, pitch: 0.75 }); m.play('dam.flood', { pos, after: after + 1.9 });
+    m.play('dam.slabs', { pos, after: after + 1 }); m.play('boom.tail', { pos, after: after + 1.6, pitch: 0.75 }); m.play('real.crack', { pos, after }); m.play('real.thunder', { pos, after: after + 1.1, pitch: 0.8 }); m.play('dam.flood', { pos, after: after + 1.9 });
     m.duck('music', 7, after + 4.5, 0.1); m.duck('engine', 3.5, after + 4.5, 0.1); m.duck('wind', 3.5, after + 4.5, 0.1);
   }
 
   kill(streak: number) {
     const { m } = this, k = Math.min(5, Math.max(1, streak)) - 1, p = m.play.bind(m);
     m.duckBelow(['kill'], 12, 0.62, 0.0035);
-    p('kill.tick'); p('kill.suck'); p('kill.crack', { after: 0.06 }); p('kill.boom', { after: 0.12 }); p('kill.sub', { after: 0.13 }); p('kill.break', { after: 0.4 }); p('kill.debris', { after: 0.62 });
+    p('kill.tick'); p('kill.suck'); p('kill.crack', { after: 0.06 }); p('kill.boom', { after: 0.12 }); p('real.kill', { after: 0.12 }); p('kill.sub', { after: 0.13 }); p('kill.break', { after: 0.4 }); p('kill.debris', { after: 0.62 });
     p('kill.chime', { after: 0.7, pitch: step(k) }); p('kill.roll', { after: 1.2 });
     this.music.lift(1.2, 8);
   }
@@ -139,7 +141,7 @@ export class Ears {
         if (e.weapon === 'grenade' || e.weapon === 'charge') break;
         if (e.weapon === 'rifle' || e.weapon === 'pistol') {
           const own = e.by === `${me}-foot`, pos = at(e.pos);
-          m.play(`fire.${e.weapon}`, own ? {} : { pos });
+          m.play(`fire.${e.weapon}`, own ? {} : { pos }); m.play('real.rifle', { pos: own ? undefined : pos, pitch: e.weapon === 'pistol' ? 1.3 : 1.08, gain: e.weapon === 'pistol' ? 0.7 : 1 });
           this.heat = Math.max(this.heat, own ? now - 4 : now);
           // Passing within a couple of metres of your head.
           if (!own && walker(g)) { u.fromArray(e.dir).normalize(); const along = w.copy(m.ear).sub(pos).dot(u); if (along > 3 && w.addScaledVector(u, -along).length() < 2.2) m.play('foot.snap', { after: Math.min(0.2, along / 800) }); }
@@ -207,7 +209,7 @@ export class Ears {
       // Grenades and charges bring their own bang; only what they break is heard here.
       if (b.by.endsWith('-foot') && b.radius < 5) { /* foot.bang */ }
       // Lightning: the storm plays the crack, this is the roll of it.
-      else if (b.by === 'sky') m.play('boom.tail', { pos, after: after + 0.2, pitch: 0.8 });
+      else if (b.by === 'sky') { m.play('real.crack', { pos, after }); m.play('real.thunder', { pos, after: after + 0.5 }); }
       else if (b.radius >= 8 || b.dig >= 1.8) this.bang(b.dig >= 1.8 ? 'boom.deep' : b.radius >= 20 ? 'boom.big' : 'boom.mid', pos, after, 1, !k.water);
       else if (b.radius >= 5) m.play('boom.small', { pos, after });
       else if (now - this.lastBreak > 0.07) { m.play(k.water ? 'splash.small' : k.blocks.length || !k.ground ? 'gun.ricochet' : 'break.dirt', { pos, gain: 0.8, after }); this.lastBreak = now; }

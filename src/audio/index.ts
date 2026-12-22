@@ -63,6 +63,7 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
       if (id === 'radio.line') { mixer.duck('music', 5, 2.2, 0.08); mixer.duck('engine', 2.5, 2.2, 0.08); mixer.duck('wind', 3, 2.2, 0.08); }
       if (id === 'foot.step' && game && !o?.pos) { const s = walker(game); if (s) return desk.ears.step(game, s, o?.gain); }
       mixer.play(id, o);
+      if (id === 'foot.bang') mixer.play('real.near', o);
     },
     loop(name, on, o) {
       if (!desk) return;
