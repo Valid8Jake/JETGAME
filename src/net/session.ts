@@ -50,6 +50,8 @@ function tabSecret(): string {
 
 export function createSession(make: LinkMaker = defaultLink, secret = '', build = BUILD): NetSession {
   const starts = new Set<(s: MatchSetup) => void>(), changes = new Set<() => void>();
+  /** The match this host just left, kept to tell a friend whose line was down how it ended. */
+  let past: Bridge | null = null;
   let link: Link | null = null, bridge: Bridge | null = null, heard = 0, pingMs: number | null = null, until = 0, visit = 0;
   let beat: ReturnType<typeof setInterval> | undefined, away: ReturnType<typeof setTimeout> | undefined;
   /** The match both machines are in, or about to be. */
@@ -155,6 +157,8 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
         if (bridge) bridge.receive(m.b);
         // Our level is still loading. Positions go stale, the rest waits.
         else if (m.b.k !== 's' && !match.used) inbox.push(m.b);
+        // Our match ended while their line was down: give them everything they missed, the ending included.
+        else if (m.b.k === 'here' && past) { past.receive(m.b); send({ k: 'out', m: m.m }); }
         return;
       case 'out': if (m.m === match?.m) bridge?.takeOver(); return;
       case 'no': refused = new Error(m.why); if (m.why === TWO_BUILDS) { trouble = m.why; if (s.role === 'host') gone(); } return;
@@ -221,7 +225,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
       if (was === 'connected') setTimeout(() => l.close(), 300); else l.close();
       bridge?.takeOver();
       s.role = 'solo'; s.state = 'idle'; s.code = null; s.me = 'p1'; s.mate = null;
-      match = null; live = false; undelivered = null; inbox = []; until = 0; visit++; mine = mine && { ...mine, ready: false };
+      match = null; past = null; live = false; undelivered = null; inbox = []; until = 0; visit++; mine = mine && { ...mine, ready: false };
       changed();
     },
     setReady(loadout, ready) {
@@ -264,7 +268,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
         send: (m, reliable) => { if (match === here) send({ k: 'in', m: here.m, b: m }, reliable); },
       });
       here.used = true;
-      bridge = b;
+      bridge = b; past = null;
       const early = inbox; inbox = [];
       for (const m of early) b.receive(m);
       if (s.state === 'waiting') b.takeOver();
@@ -273,6 +277,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = '', build 
       return () => {
         b.detach();
         if (bridge === b) bridge = null;
+        past = host && match === here && !b.alone ? b : null;
         if (match === here) send({ k: 'out', m: here.m });
         changed();
       };
