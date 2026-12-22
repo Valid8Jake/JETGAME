@@ -15,7 +15,7 @@ export function watch(s: NetSession, stage: HTMLElement): void {
       const left = Math.max(0, Math.ceil((s.until - t) / 1000));
       return [s.role === 'host' ? `${name} dropped out. ${left} s to come back` : `Connection lost. Trying again, ${left} s`, RED];
     }
-    if (b.alone) { if (was !== 'alone') { was = 'alone'; back = t + 5000; } return t < back ? ['Your friend has gone. A bot has their jet', RED] : null; }
+    if (b.alone) { if (was !== 'alone') { was = 'alone'; back = t + 5000; } return t < back ? ['Your friend has gone. A bot took over', RED] : null; }
     if (!b.together) return [`Waiting for ${name}`, CREAM];
     if (was) { if (was === 'lost') { was = 'back'; back = t + 2500; } if (t < back) return [`${name} is back`, MINT]; was = ''; }
     return null;
