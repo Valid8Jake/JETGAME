@@ -1,6 +1,5 @@
 import type { Action, Binding, Device, DeviceId, Input, InputHub, Settings, ViewInput, FootInput } from '@/contracts';
 import { clamp, damp } from '@/core/math';
-import { SPECS } from '@/flight/specs';
 import { codeName, printed } from './codes';
 import { blankFoot, blankInput, blankView } from './defaults';
 import { extras } from './extras';
@@ -11,7 +10,7 @@ import { host } from './host';
 import { listenFor } from './listen';
 import { createNav } from './nav';
 import { allPads, type PadState, readPad } from './pads';
-import { Reader, restAtCruise } from './reader';
+import { padThrottle, Reader } from './reader';
 import { createTouch } from './touch';
 
 export * from './codes';
@@ -138,9 +137,7 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
   };
   /** By stick, the steering stick rolls and what used to roll is the rudder. Letting go of the speed stick holds a cruise, as the keys do. */
   const padFeel = (r: Reader, out: Input) => {
-    // A helicopter hovers when you let go.
-    const jet = host()?.game?.me?.loadout.jet;
-    if (!extras.coast && !(jet && SPECS[jet].heli)) out.throttle = restAtCruise(out.throttle);
+    if (!extras.coast) out.throttle = padThrottle(out.throttle, host()?.game?.me);
     if (extras.padStyle !== 'stick') return;
     if (Math.abs(out.aimX) > 0.05) r.stopLevel();
     out.stick = true;

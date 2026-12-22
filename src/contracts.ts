@@ -17,7 +17,8 @@ export type Team = 'blue' | 'red';
 
 export interface Skin { pattern: 'plain' | 'splinter' | 'stripes' | 'digital'; main: string; second: string; tips: string }
 /** stations: wingtip, outer wing, inner wing, belly. */
-export interface Loadout { jet: JetId; skin: Skin; callsign: string; stations: [WeaponId, WeaponId, WeaponId, WeaponId] }
+export type GunId = 'vulcan' | 'heavy' | 'twin';
+export interface Loadout { jet: JetId; skin: Skin; callsign: string; stations: [WeaponId, WeaponId, WeaponId, WeaponId]; gun?: GunId }
 
 /* ----------------------------------------------------------------- input */
 /** The ONLY thing pilots, bots and touch produce in the air. */
@@ -285,7 +286,7 @@ export type GameEvent =
 export interface Bus { emit(e: GameEvent, remote?: boolean): void; on(f: (e: GameEvent, remote: boolean) => void): () => void }
 
 /* ------------------------------------------------------------------ game */
-export type Phase = 'menu' | 'hangar' | 'walk' | 'board' | 'play' | 'results';
+export type Phase = 'menu' | 'hangar' | 'play' | 'results';
 export interface Shot { id: string; weapon: string; by: string; target?: string; pos: Vector3; vel: Vector3 }
 export interface HudMarker { pos: Vector3; label: string; colour: string; /** Bracket size in design pixels, default 46 */ size?: number; id?: string }
 export interface HudModel {
@@ -397,13 +398,12 @@ export type TrialRule = 'ceiling' | 'night' | 'wind' | 'inverted' | 'noBrake' | 
 export interface TrialLevel { n: number; name: string; tier: 0 | 1 | 2 | 3 | 4; map: MapId; seed: number; gates: { pos: Vector3; dir: Vector3; radius: number; roll?: number }[]; laps: number; rules: TrialRule[]; medals: { bronze: number; silver: number; gold: number; purple: number } }
 
 /* -------------------------------------------------------------- settings */
-export interface Settings { v: 1; difficulty: 'easy' | 'normal' | 'ace'; aimHelp: 0 | 1 | 2; missileCam: 'off' | 'corner' | 'full'; killSlow: boolean; invertY: boolean; autoLevel: boolean; walk: 'always' | 'first' | 'skip'; hints: boolean; volume: Record<string, number>; pixels: 'chunky' | 'fine'; fps: 0 | 60 | 120; shake: number; flash: 'soft' | 'full'; palette: 'normal' | 'cb'; hudSize: 0 | 1 | 2; subtitles: boolean; speedLines: boolean; bindings: Bindings }
+export interface Settings { v: 1; difficulty: 'easy' | 'normal' | 'ace'; aimHelp: 0 | 1 | 2; missileCam: 'off' | 'corner' | 'full'; killSlow: boolean; invertY: boolean; autoLevel: boolean; hints: boolean; volume: Record<string, number>; pixels: 'chunky' | 'fine'; fps: 0 | 60 | 120; shake: number; flash: 'soft' | 'full'; palette: 'normal' | 'cb'; hudSize: 0 | 1 | 2; subtitles: boolean; speedLines: boolean; bindings: Bindings }
 /** [stage 1] Everything else kept on this device. */
 export interface Profile {
   v: 1; callsign: string; loadout: Loadout; settings: Settings;
   /** Best time and ghost per trial id. */
   trials: Record<string, { best: number; jet: JetId; splits: number[]; ghost?: number[] }>;
-  walked: boolean;
 }
 
 /* ---------------------------------------------------------------- online */

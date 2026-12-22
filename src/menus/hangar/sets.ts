@@ -1,4 +1,4 @@
-import type { JetId, Loadout, MatchSetup, WeaponId } from '@/contracts';
+import type { JetId, Loadout, WeaponId } from '@/contracts';
 import { fits, roundsFor, WEAPON_ORDER, WEAPONS } from '@/combat/weapons';
 import { SPECS } from '@/flight/specs';
 type Stations = Loadout['stations'];
@@ -26,8 +26,4 @@ export const rounds = (jet: JetId, id: WeaponId) => roundsFor(id, SPECS[jet].rou
 export function tidy(l: Loadout): Loadout {
   const s = l.stations.map((id, i) => { const w = WEAPONS[id] ? openOr(id) : 'heat'; return fits(w, i) ? w : choices(i)[0]; }) as Stations;
   return { ...l, jet: SPECS[l.jet]?.stage1 ? l.jet : 'f22', stations: s };
-}
-/** The setup with what each person picked on the way to their jet. */
-export function withLoadouts(setup: MatchSetup, picked: Record<string, Loadout | undefined>): MatchSetup {
-  return { ...setup, players: setup.players.map((p) => ({ ...p, loadout: picked[p.id] ?? p.loadout })) };
 }

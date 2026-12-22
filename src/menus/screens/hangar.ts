@@ -4,7 +4,7 @@ import { JET_ORDER, SPECS } from '@/flight/specs';
 import { damp } from '@/core/math';
 import { SKINS } from '@/jets/skins';
 import { AMBER, at, css, h, INK, RED, title } from '@/ui/kit';
-import { myLoadout, onEscape } from '../hangar/flow';
+import { fly, myLoadout, onEscape } from '../hangar/flow';
 import { hangar, POSE } from '../hangar/stage';
 import { FRAME, GLASSY, mark, meter, pick } from '../hangar/widgets';
 const LABEL: Record<Skin['pattern'], string> = { plain: 'Plain', splinter: 'Splinter', stripes: 'Stripes', digital: 'Digital' };
@@ -55,10 +55,10 @@ const def: ScreenDef = {
       title('Own colours', 32), ...wells.map((w) => w.el), h('div', { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }, ...patterns.map((x) => x.b)));
 
     const paint = (keep = true) => { stage.jet.model.setSkin(me.skin); if (keep) { app.save(); sound.play('skin'); } draw(false); };
-    const leave = () => { if (params.pick) app.back(); else app.go('board', { setup: params.setup, done: params.done }); };
+    const leave = () => { if (params.pick) app.back(); else fly(app); };
     const weapons = pick(() => { sound.play('ui-pick'); app.go('loadout', { ...params, fromHangar: true }); }, { marginTop: 12, height: 60, fontSize: 32 }, 'Weapons');
-    const getIn = pick(() => { sound.play('ui-pick'); leave(); }, { height: 66, fontSize: 34, background: AMBER, color: INK, border: 'none' }, params.pick ? 'Use this jet' : 'Get in');
-    getIn.classList.add('on');
+    const go = pick(() => { sound.play('ui-pick'); leave(); }, { height: 66, fontSize: 34, background: AMBER, color: INK, border: 'none' }, params.pick ? 'Use this jet' : 'Fly');
+    go.classList.add('on');
     const back = pick(() => app.back(), { position: 'absolute', left: 32, top: 338, width: 110, height: 46, fontSize: 27 }, 'Back');
 
     let far = 1;
@@ -83,9 +83,9 @@ const def: ScreenDef = {
     pad.onpointerup = pad.onpointercancel = () => { grab = null; pad.style.cursor = 'grab'; };
 
     root.append(pad, stats, back, note, tray,
-      at({ right: 32, top: 32, width: 224, display: 'flex', flexDirection: 'column', gap: 8 }, ...skins.map((k) => k.b), own, weapons, getIn),
+      at({ right: 32, top: 32, width: 224, display: 'flex', flexDirection: 'column', gap: 8 }, ...skins.map((k) => k.b), own, weapons, go),
       at({ left: 32, right: 32, bottom: 28, display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 8 }, ...jets.map((j) => j.b)));
-    stage.mood = 'stand'; stage.yaw = POSE; stage.pilot.root.visible = stage.mate.root.visible = stage.ladder.visible = false; stage.mateJet(null);
+    stage.yaw = POSE;
     stage.fov(37.3); 
     // Long jets need more room between the panels, so the camera steps back for them.
     const eye = new Vector3(), aim = new Vector3(0, 3.47, 0);
@@ -93,7 +93,7 @@ const def: ScreenDef = {
     const frame = (dt: number) => { away = away ? damp(away, far, 5, dt) : far; stage.look(eye.set(0, 6.9 * (0.4 + 0.6 * away), 29 * away), aim); };
     const stop = stage.run(app, (dt) => { frame(dt); if (grab === null && Math.abs(spin) > 1e-4) { stage.yaw += spin; spin *= Math.exp(-dt * 4); } });
     draw(true);
-    getIn.focus({ preventScroll: true });
+    go.focus({ preventScroll: true });
     const esc = onEscape(app, () => app.back());
     return () => { stop(); esc(); clearTimeout(hide); };
   },

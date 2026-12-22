@@ -3,7 +3,7 @@ import type { ScreenDef } from '@/contracts';
 import { STATION_NAMES, WEAPON_ORDER, WEAPONS } from '@/combat/weapons';
 import { SPECS } from '@/flight/specs';
 import { AMBER, at, CREAM, h, INK, title, TITLE } from '@/ui/kit';
-import { myLoadout, onEscape } from '../hangar/flow';
+import { fly, myLoadout, onEscape } from '../hangar/flow';
 import { refusal, rounds } from '../hangar/sets';
 import { hangar } from '../hangar/stage';
 import { FRAME, GLASSY, icon, mark, meter, pick } from '../hangar/widgets';
@@ -32,7 +32,7 @@ const def: ScreenDef = {
       const b = pick(() => {
         const no = refusal(id, st);
         if (no) { sound.play('ui-no'); draw(`${WEAPONS[id].name}: ${no}`); return; }
-        me.stations[st] = id; app.save(); sound.play('weapon-hang'); stage.arm(me.jet, me.stations, false); draw();
+        me.stations[st] = id; app.save(); sound.play('weapon-hang'); stage.arm(me.jet, me.stations); draw();
       }, { height: 102, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 8, textAlign: 'left', fontSize: 28 }, pic, h('span', {}, WEAPONS[id].name));
       return { id, b, pic };
     });
@@ -46,8 +46,8 @@ const def: ScreenDef = {
       for (const c of cards) { mark(c.b, c.id === cur.id); c.pic.style.opacity = refusal(c.id, st) ? '.45' : '1'; }
     };
     const toHangar = () => { if (params.fromHangar) app.back(); else app.go('hangar', params); };
-    const getIn = pick(() => { sound.play('ui-pick'); if (params.pick) toHangar(); else app.go('board', { setup: params.setup, done: params.done }); }, { width: 170, height: 56, fontSize: 32, background: AMBER, color: INK, border: 'none' }, params.pick ? 'Done' : 'Get in');
-    getIn.classList.add('on');
+    const go = pick(() => { sound.play('ui-pick'); if (params.pick) toHangar(); else fly(app); }, { width: 170, height: 56, fontSize: 32, background: AMBER, color: INK, border: 'none' }, params.pick ? 'Done' : 'Fly');
+    go.classList.add('on');
     root.style.overflow = 'visible';
     root.append(
       at({ left: 640, top: -1500, width: 4000, height: 3810, background: INK }),
@@ -58,7 +58,7 @@ const def: ScreenDef = {
       at({ left: 24, top: 628, width: 592, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }, ...stations.map((s) => s.b)),
       at({ left: 664, top: 28, width: 752, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }, ...cards.map((c) => c.b)),
       at({ left: 664, top: 598, width: 752, height: 184, boxSizing: 'border-box', padding: '16px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', background: GLASSY, border: FRAME },
-        h('div', {}, wname, msg), h('div', { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }, h('div', { display: 'flex', gap: 24 }, ...bars.map((b) => b.el)), getIn)));
+        h('div', {}, wname, msg), h('div', { display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between' }, h('div', { display: 'flex', gap: 24 }, ...bars.map((b) => b.el)), go)));
     // Looking straight down from far off, so the plan view is nearly flat.
     const D = 120, x = (720 - CX) / scale, z = (405 - CY) / scale;
     stage.yaw = 0; stage.fov((2 * Math.atan(405 / scale / D) * 180) / Math.PI); stage.look(new Vector3(x, D, z), new Vector3(x, 0, z));

@@ -7,6 +7,8 @@ export const PAINT: V3 = [1, 1, 1], TIP: V3 = [1, 0, 0], /** Radome: always the 
 export const DARK: V3 = [0.15, 0.13, 0.24], GLASS: V3 = [0.17, 0.17, 0.36], GOLD: V3 = [1, 0.8, 0.35], GREY: V3 = [0.42, 0.4, 0.52], HOT: V3 = [1, 0.62, 0.2], STEEL: V3 = [0.32, 0.3, 0.42];
 export interface Section { z: number; y: number; w: number; up: number; down: number; box?: number; /** Slants the section: metres back per metre up. */ rake?: number }
 export class Mould {
+  /** Folds sharper than this, in radians, keep a hard edge. Lower it for flat-panelled jets. */
+  crease = 0.7;
   private p: number[] = []; private c: number[] = [];
   tri(a: V3, b: V3, d: V3, col: V3) { this.p.push(...a, ...b, ...d); this.c.push(...col, ...col, ...col); }
   quad(a: V3, b: V3, c: V3, d: V3, col: V3) { this.tri(a, b, c, col); this.tri(a, c, d, col); }
@@ -47,12 +49,35 @@ export class Mould {
     }
     return this;
   }
+  /** Cuts a box-shaped opening through everything added so far. */
+  hole(min: V3, max: V3) {
+    const P = this.p, C = this.c; this.p = []; this.c = [];
+    for (let i = 0; i < P.length; i += 9) {
+      const col = [C[i], C[i + 1], C[i + 2]] as V3;
+      const fan = (q: V3[]) => { for (let k = 1; k + 1 < q.length; k++) this.tri(q[0], q[k], q[k + 1], col); };
+      const whole: V3[] = [0, 3, 6].map((k) => [P[i + k], P[i + k + 1], P[i + k + 2]]);
+      let inside = whole; const kept: V3[][] = [];
+      // Shave off what lies outside each face of the box; what is left at the end is the opening.
+      for (let f = 0; f < 6 && inside.length; f++) {
+        const axis = f >> 1, sign = f & 1 ? 1 : -1, d = (v: V3) => sign * (v[axis] - (f & 1 ? max : min)[axis]), out: V3[] = [], next: V3[] = [];
+        inside.forEach((a, k) => {
+          const b = inside[(k + 1) % inside.length], da = d(a), db = d(b);
+          if (da >= 0) out.push(a); if (da <= 0) next.push(a);
+          if (da * db < 0) { const t = da / (da - db), m = a.map((v, j) => v + (b[j] - v) * t) as V3; out.push(m); next.push(m); }
+        });
+        if (out.length > 2) kept.push(out);
+        inside = next.length > 2 ? next : [];
+      }
+      if (inside.length) kept.forEach(fan); else fan(whole);
+    }
+    return this;
+  }
   build(): BufferGeometry {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(this.p), 3));
     g.setAttribute('color', new BufferAttribute(new Float32Array(this.c), 3));
     // Round bodies shade smoothly, folds and edges stay sharp.
-    return toCreasedNormals(g, 0.7);
+    return toCreasedNormals(g, this.crease);
   }
 }
 /** Both sides at once: the callback gets +1 then -1. */
@@ -96,5 +121,11 @@ export interface Shape {
   stand?: number;
   /** Where the airframe tears: nose and tail across the body, root beside it, fin above it from finZ back. */
   cuts?: Cuts;
+  /** Spinning blades, modelled round their own hub. */
+  rotors?: { at: V3; axis: 'x' | 'y'; blades: Mould; speed: number }[];
+  /** Wheels that never fold away. */
+  fixedGear?: boolean;
 }
-export interface Cuts { nose: number; tail: number; root: number; fin: number; finZ: number }
+export interface Cuts { nose: number; tail: number; root: number; fin: number; finZ: number;
+  /** Stops the cut above `fin` here, for a jet whose engines sit on its back and whose fins stand on the tailplane. */
+  finEnd?: number }
