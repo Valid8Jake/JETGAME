@@ -125,6 +125,7 @@ describe('health', () => {
     hurt(70); hurt(70); hurt(70); expect(all('fell')).toHaveLength(1); expect(all('down')).toHaveLength(0); expect(me.alive).toBe(false);
     run(1, { moveY: 1, shoot: true }); expect(all('fire')).toHaveLength(0); expect(Math.abs(me.pos.z)).toBeLessThan(0.01); expect(me.down).toBeCloseTo(1, 1);
     g.bus.emit({ t: 'raid', do: 'pickup', id: 'p1-foot', by: 'mate-foot' }); expect(me.alive).toBe(true); expect(me.health).toBe(50); expect(me.down).toBe(0);
+    hurt(10); expect(me.health).toBe(50); run(2.1); hurt(10); expect(me.health).toBe(40);
   });
   it('picks a partner up by holding use for 3 s, and letting go starts again', () => {
     const m = person('mate-foot', 'blue', 0, -1.5); m.alive = false; m.down = 2;

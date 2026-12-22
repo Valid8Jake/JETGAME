@@ -13,16 +13,18 @@ export interface Extras {
   coast: boolean;
   /** First-flight hints already followed. */
   taught: boolean;
+  /** The same for the helicopter, which flies differently. */
+  taughtHeli: boolean;
 }
 const KEY = 'low-level/input/1';
-const fresh = (): Extras => ({ v: 1, dji: {}, padStyle: 'stick', swapSticks: false, vibrate: true, padSpeed: 5, mouseSpeed: 5, coast: false, taught: false });
+const fresh = (): Extras => ({ v: 1, dji: {}, padStyle: 'stick', swapSticks: false, vibrate: true, padSpeed: 5, mouseSpeed: 5, coast: false, taught: false, taughtHeli: false });
 function load(): Extras {
   const d = fresh();
   try {
     const p = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Extras> | null;
     if (p?.v !== 1) return d;
-    const yes = (k: 'swapSticks' | 'vibrate' | 'coast' | 'taught') => { if (typeof p[k] === 'boolean') d[k] = p[k]; };
-    yes('swapSticks'); yes('vibrate'); yes('coast'); yes('taught');
+    const yes = (k: 'swapSticks' | 'vibrate' | 'coast' | 'taught' | 'taughtHeli') => { if (typeof p[k] === 'boolean') d[k] = p[k]; };
+    yes('swapSticks'); yes('vibrate'); yes('coast'); yes('taught'); yes('taughtHeli');
     if (p.padStyle === 'auto') d.padStyle = 'auto';
     for (const k of ['padSpeed', 'mouseSpeed'] as const) if (Number.isFinite(p[k])) d[k] = Math.max(1, Math.min(10, Math.round(p[k]!)));
     for (const [id, m] of Object.entries(p.dji ?? {})) if (isDjiMap(m)) d.dji[id] = m;
