@@ -56,7 +56,7 @@ export function createAgent(g: Game, nav: Nav, s: Soldier, skill: FootSkill, see
       const eye = eyeOf(s, new Vector3()), dir = p.sub(eye).normalize().clone();
       // Never through a friend.
       for (const o of g.soldiers.values()) if (o !== s && o.team === s.team && o.alive && !o.riding) { const h = rayBody(eye, dir, o, 0.25); if (h && h.dist < k.pos.distanceTo(s.pos)) { trigger = 0.2; if (rng.next() < 0.3) clip--; return clip <= 0; } }
-      const loose = skill.spread * (1 + 2 * clamp(1 - k.view / 2.2, 0, 1)) * (1 + clamp(Math.hypot(k.vel.x, k.vel.z) / 7, 0, 1) * 0.7) * (s.crouch ? 0.85 : 1) * (k.seen ? 1 : 1.6);
+      const loose = skill.spread * (1 + 2 * clamp(1 - k.view / 2.2, 0, 1)) * (1 + clamp(Math.hypot(k.vel.x, k.vel.z) / 7, 0, 1) * 0.7) * (s.crouch ? 0.85 : 1) * (k.seen ? 1 : 1.6) * (k.who.health < 40 ? skill.mercy : 1);
       const a = rng.next() * Math.PI * 2, r = Math.sqrt(rng.next()) * loose, yaw = yawTo(dir.x, dir.z) + Math.cos(a) * r, pitch = Math.asin(clamp(dir.y, -1, 1)) + Math.sin(a) * r;
       facing(yaw, pitch, dir);
       const wall = g.world.sweep(eye, e.copy(eye).addScaledVector(dir, 90), 0.03);
