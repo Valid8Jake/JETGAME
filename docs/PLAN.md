@@ -2,11 +2,11 @@
 
 Read `docs/STAGE-1.md`, then your row here, then `src/contracts.ts`. Read `docs/BUILD-SPEC.md` only for the sections your row names. `CLAUDE.md` has the working rules.
 
-Every row can start **now**, at the same time. Each has its own files, so nobody waits and nobody edits the same file. Where a row needs something another row is still building, a working stand-in is already in the repo.
+Every row can start **now**, at the same time. Each has its own files, so nobody waits. The table shows how stage one was split, not who may edit what (see `CLAUDE.md`). Where a row needs something another row is still building, a working stand-in is already in the repo.
 
 ## Stage one: 16 chunks
 
-| # | Chunk | Owns (only you edit these) | Design screens | Uses | Done when |
+| # | Chunk | Mostly in | Design screens | Uses | Done when |
 |---|---|---|---|---|---|
 | 0 | **Engine and world** (thread "Build the shared game engine") | `src/contracts.ts`, `src/engine/`, `src/core/`, `src/render/`, `src/world/*.ts`, `src/flight/`, `src/world/kits/trees.ts`, `src/ui/kit.ts`, `src/ui/hud.ts`, `tools/`, configs | Dogfight | all | 60 fps on a laptop, look matches the art |
 | 1 | **Autumn islands** | `src/world/maps/islands.ts`, `src/world/kits/rock.ts`, `src/world/kits/harbour.ts` | Dogfight, Duel art | `MapDef`, `StructureDef` | Matches `design/art/dogfight.png`; arch, boats, village, jetties, lighthouse all break; same seed gives the same world |
