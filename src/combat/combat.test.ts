@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import type { Combat, Game, GameEvent, JetId, JetState, Loadout, Target, Team, WeaponId, World } from '@/contracts';
+import { lookQuat, Vector3 } from '@/core/math';
+import { createBus } from '@/engine/bus';
+import { newJet, stepJet } from '@/flight';
+import { createWorld } from '@/world';
+import { bombAim, combatRules, createCombat } from './index';
+
+/** A real world, flight model and combat, with no screen. High up unless a test says otherwise. */
+const T = 1 / 60, Y = 900;
+let g: Game, combat: Combat, log: GameEvent[], world: World, booms: number;
+const skin: Loadout['skin'] = { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' };
+function start(o: { host?: boolean; world?: World } = {}) {
+  world = o.world ?? createWorld({ map: 'islands', seed: 7 }); log = []; booms = 0;
+  const bus = createBus(), nothing = () => {};
+  g = {
+    phase: 'play', settings: { aimHelp: 1, autoLevel: true }, shots: new Map(), world, jets: new Map(), targets: new Map(), bus, time: 0, isHost: o.host ?? true, booms: [],
+    rules: { boostRefill: true, brake: true, groundAssist: false, wind: new Vector3() }, fx: { puff: nothing, explosion: nothing, ring: nothing, chunks: nothing, shake: nothing, flash: nothing },
+    boom(b: Parameters<Game['boom']>[0]) { const boom = { ...b, seq: ++booms }; bus.emit({ t: 'boom', boom }); bus.emit({ t: 'broken', boom, broken: world.apply(boom) }); },
+  } as unknown as Game;
+  bus.on((e) => log.push(e));
+  combat = createCombat(g);
+}
+function jet(id: string, team: Team, pos: Vector3, dir: Vector3, weapon: WeaponId = 'heat', o: { local?: boolean; jet?: JetId } = {}): JetState {
+  const s = newJet(id, team, { jet: o.jet ?? 'f16', skin, callsign: id, stations: [weapon, weapon, weapon, weapon] }, o.local ?? true, false);
+  s.pos.copy(pos); s.quat.copy(lookQuat(dir)); s.speed = 200; s.vel.copy(dir).setLength(200); s.input.throttle = 1;
+  g.jets.set(id, s); g.me ??= s;
+  return s;
+}
+const target = (id: string, kind: Target['kind'], pos: Vector3, o: Partial<Target> = {}): Target => { const t: Target = { id, kind, team: 'red', pos, radius: 4, hull: 60, ...o }; g.targets.set(id, t); return t; };
+/** `fly` false holds jets on their line so a test is only about the weapon. */
+function run(sec: number, each?: (t: number) => void) {
+  for (let i = 0; i < Math.round(sec / T); i++) {
+    each?.(i * T);
+    for (const s of g.jets.values()) if (s.alive && s.local) stepJet(g, s, s.input, T); else if (s.alive) s.pos.addScaledVector(s.vel, T);
+    combat.tick(T); g.time += T;
+    for (const s of g.jets.values()) s.input.fire = s.input.flare = s.input.swap = false;
+  }
+}
+const all = <K extends GameEvent['t']>(t: K) => log.filter((e) => e.t === t) as Extract<GameEvent, { t: K }>[];
+const N = new Vector3(0, 0, -1), E = new Vector3(1, 0, 0), at = (x: number, y: number, z: number) => new Vector3(x, y, z);
+/** Lock on, then fire once. */
+const shoot = (s: JetState, foe?: JetState) => { run(1.6, () => foe && s.quat.copy(lookQuat(foe.pos.clone().sub(s.pos)))); expect(s.lock.progress).toBe(1); s.input.fire = true; run(T); };
+const flat = (() => { let w: World; return () => { w ??= createWorld({ map: 'islands', seed: 7 }); for (let i = 0; i < 4000; i++) { const x = (i % 63) * 90 - 2800, z = Math.floor(i / 63) * 90 - 2800, h = w.ground(x, z); if (h > 25 && [[-60, 0], [60, 0], [0, 60], [0, -60]].every(([a, b]) => Math.abs(w.ground(x + a, z + b) - h) < 14)) return at(x, h, z); } throw new Error('no flat land'); }; })();
+
+beforeEach(() => start());
+describe('gun', () => {
+  it('downs a jet it is pointed at, about 18 rounds a second, and says so once', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -400), N);
+    me.input.gun = true; run(1);
+    expect(all('fire').length).toBeGreaterThanOrEqual(17); expect(all('fire').length).toBeLessThanOrEqual(19);
+    run(2.5);
+    expect(foe.alive).toBe(false);
+    expect(all('down')).toHaveLength(1);
+    expect(all('down')[0]).toMatchObject({ target: 'p2', by: 'p1', weapon: 'gun', streak: 1 });
+    expect(all('down')[0].dist).toBeGreaterThan(200);
+  });
+  it('leads a crossing jet, but not past 900 m, and never hits a friend', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(-60, Y, -450), E, 'heat', { local: false });
+    me.input.gun = true; run(0.7, () => me.quat.copy(lookQuat(foe.pos.clone().sub(me.pos))));
+    expect(all('hit').length).toBeGreaterThan(4);
+    start(); const a = jet('p1', 'blue', at(0, Y, 0), N); jet('p2', 'red', at(0, Y, -1400), N); jet('p3', 'blue', at(0, Y, -300), N); a.input.gun = true; run(1.5);
+    expect(all('hit')).toHaveLength(0);
+  });
+  it('chips the world with every sixth round that hits a tree or block', () => {
+    const p = flat(), block = { pos: [0, 100, 0] as [number, number, number], size: [40, 200, 6] as [number, number, number], color: '#888', strength: 2, anchor: true };
+    start({ world: createWorld({ map: 'islands', seed: 7, structures: [{ id: 'wall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'wall', blocks: [block] } }] }) });
+    const from = p.clone().add(at(0, 150, 400)), me = jet('p1', 'blue', from, N);
+    me.input.gun = true; run(1.2, () => { me.pos.copy(from); me.quat.copy(lookQuat(N)); });
+    expect(booms).toBeGreaterThan(0); expect(booms).toBeLessThan(5);
+  });
+});
+describe('heat seeker', () => {
+  it('locks in 1.1 s inside the circle and hits a jet flying straight', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(100, Y, -900), N);
+    run(0.9); expect(me.lock.progress).toBeLessThan(1);
+    shoot(me); run(8);
+    expect(all('gone')).toHaveLength(1); expect(all('gone')[0].why).toBe('hit');
+    expect(all('hit')[0]).toMatchObject({ target: 'p2', dmg: 40, weapon: 'heat' });
+    expect(foe.hull).toBeCloseTo(100 - (40 * 100) / 75, 1);
+  });
+  it('will not lock outside the circle, out of range, on the ground or on a jet just respawned', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(400, Y, -900), N);
+    run(2); expect(me.lock.targetId).toBeNull();
+    foe.pos.copy(me.pos).add(at(0, 0, -1800)); run(2); expect(me.lock.targetId).toBeNull();
+    foe.pos.copy(me.pos).add(at(0, 0, -900)); foe.safe = 3; run(2); expect(me.lock.targetId).toBeNull();
+    foe.team = 'blue'; target('t', 'truck', me.pos.clone().add(at(0, 0, -900))); run(1.5); expect(me.lock.targetId).toBeNull();
+  });
+  it('chases flares, unless they come too late', () => {
+    for (const [wait, why] of [[0.9, 'flare'], [0, 'hit']] as const) {
+      start(); const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -900), N);
+      shoot(me); let done = false;
+      run(8, () => { const m = [...g.shots.values()][0]; if (!m || done) return; const left = (m.pos.distanceTo(foe.pos) - 10) / 240; if (left < (wait || 0.3)) { foe.input.flare = done = true; } });
+      expect(done).toBe(true); expect(all('gone').map((e) => e.why)).toEqual([why]); expect(foe.flares).toBe(2);
+    }
+  });
+  it('can be beaten by a hard turn at the right moment', () => {
+    const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -1100), E);
+    shoot(me, foe); run(8, () => { const m = [...g.shots.values()][0]; if (m && m.pos.distanceTo(foe.pos) < 420) foe.input.aimY = 1; });
+    expect(all('gone')[0].why).toBe('missed'); expect(foe.hull).toBe(100);
+  });
+  it('fired without a lock flies straight and blows up what it meets', () => {
+    const p = flat(), me = jet('p1', 'blue', p.clone().add(at(0, 200, 400)), at(0, -0.45, -1).normalize());
+    me.input.fire = true; run(4, () => { me.input.aimY = 0.6; });
+    expect(all('gone')[0].why).toBe('ground'); expect(world.ground(all('boom')[0].boom.x, all('boom')[0].boom.z)).toBeLessThan(all('boom')[0].boom.y - 1);
+  });
+});
+describe('radar missile', () => {
+  const go = (away: boolean) => { const me = jet('p1', 'blue', at(0, Y, 0), N, 'radar'); jet('p2', 'red', at(0, Y, -1800), N); shoot(me); run(12, () => { if (away) me.input.aimX = 1; }); return all('gone')[0].why; };
+  it('hits while the nose stays on', () => expect(go(false)).toBe('hit'));
+  it('misses when the shooter turns away', () => expect(go(true)).toBe('missed'));
+  it('is shaken off by a cobra; a heat seeker is not', () => {
+    for (const [w, why] of [['radar', 'missed'], ['heat', 'hit']] as const) {
+      start(); const me = jet('p1', 'blue', at(0, Y, 0), N, w); jet('p2', 'red', at(0, Y, -900), N, 'heat', { jet: 'su35' });
+      shoot(me); run(0.5); g.bus.emit({ t: 'cobra', by: 'p2' }); run(9);
+      expect(all('gone')[0].why).toBe(why);
+    }
+  });
+  it('hits ground targets and stops working when radar is off', () => {
+    const p = flat(), me = jet('p1', 'blue', p.clone().add(at(0, 420, 1500)), at(0, -0.28, -1).normalize(), 'radar');
+    target('t', 'truck', p.clone().setY(p.y + 2), { hull: 50 });
+    const track = () => me.quat.copy(lookQuat(p.clone().sub(me.pos)));
+    run(1.4, track); expect(me.lock).toMatchObject({ targetId: 't', progress: 1 });
+    me.input.fire = true; run(4, track);
+    expect(all('down')[0]).toMatchObject({ target: 't', by: 'p1' }); expect(g.targets.get('t')!.hull).toBe(0);
+    combatRules(g).radar = false; g.targets.get('t')!.hull = 50; run(T); expect(me.lock.targetId).toBeNull();
+  });
+});
+describe('bombs', () => {
+  const drop = (w: WeaponId, lase: boolean, side: number, extra?: () => void) => {
+    const p = flat(), me = jet('p1', 'blue', p.clone().add(at(side, 500, 2600)), N, w), t = target('t', 'bunker', p.clone(), { hull: 100, radius: 6 });
+    extra?.(); let dropped = false;
+    run(20, () => { me.input.use = lase; const aim = bombAim(g, me)!; if (!dropped && aim && aim.z < p.z + 25) me.input.fire = dropped = true; });
+    expect(dropped).toBe(true); return t;
+  };
+  it('a laser bomb curves on to what you point at', () => { expect(drop('laser', true, 220).hull).toBe(0); expect(all('lase')[0]).toMatchObject({ target: 't', on: true }); });
+  it('and on to what a wingman points at', () => expect(drop('laser', false, 220, () => { jet('p2', 'blue', flat().add(at(0, 600, 900)), N, 'heat', { local: false }).vel.set(0, 0, 0); g.bus.emit({ t: 'lase', by: 'p2', target: 't', on: true }, true); }).hull).toBe(0));
+  it('but falls straight with no laser', () => { expect(drop('laser', false, 220).hull).toBe(100); expect(all('gone')[0].why).toBe('ground'); });
+  it('a bunker buster lands where bombAim says and breaks concrete a laser bomb cannot', () => {
+    const p = flat(), block = (y: number) => ({ pos: [0, y, 0] as [number, number, number], size: [16, 6, 16] as [number, number, number], color: '#888', strength: 5, anchor: true });
+    for (const [w, left] of [['laser', 1], ['bunker', 0]] as const) {
+      start({ world: createWorld({ map: 'islands', seed: 7, structures: [{ id: 'hall', x: p.x, y: p.y, z: p.z, yaw: 0, def: { id: 'hall', blocks: [block(3), block(9)] } }] }) });
+      drop(w, true, 0, () => target('hall', 'bunker', p.clone().setY(p.y + 6), { structure: 'hall', radius: 9 }));
+      expect(world.standing('hall')).toBe(left);
+      expect(all('down').filter((e) => e.target === 'hall').map((e) => e.by)).toEqual(left ? [] : ['p1']);
+    }
+  });
+});
+describe('things on the ground', () => {
+  const site = (alt: number) => { const p = flat(); target('sam-1', 'sam', p.clone().setY(p.y + 2)); const s = jet('p1', 'blue', p.clone().setY(world.height(p.x, p.z + 1500) + alt).add(at(0, 0, 1500)), N, 'heat', { local: false }); s.vel.set(0, 0, 0); s.local = true; return s; };
+  /** Hold it at one height over whatever is below. */
+  const hover = (s: JetState, sec: number) => run(sec, () => { s.speed = 0; s.vel.set(0, 0, 0); s.input.throttle = 0; });
+  it('a SAM warns for 1.6 s, then fires at a jet above 90 m', () => {
+    const s = site(300); hover(s, 1.2); expect(s.threat).toBe(true); expect(all('fire')).toHaveLength(0);
+    hover(s, 1.2); expect(all('fire')[0]).toMatchObject({ weapon: 'sam', by: 'sam-1', target: 'p1' });
+    hover(s, 6); expect(all('hit')[0]).toMatchObject({ target: 'p1', weapon: 'sam' });
+  });
+  it('but does not see one below it', () => { const s = site(60); hover(s, 5); expect(s.threat).toBe(false); expect(all('fire')).toHaveLength(0); });
+  it('and a jet on the deck is left alone', () => { const s = site(300); s.onDeck = true; hover(s, 5); expect(all('fire')).toHaveLength(0); });
+  it('rim guns shoot whatever comes close', () => { const p = flat(); target('gun-1', 'truck', p.clone().setY(p.y + 2)); const s = jet('p1', 'blue', p.clone().add(at(0, 120, 700)), N); run(5); expect(all('fire').length).toBeGreaterThan(5); expect(s.hull).toBeGreaterThan(40); });
+  it('only the host shoots', () => { start({ host: false }); const s = site(300); hover(s, 3); expect(s.threat).toBe(true); expect(all('fire')).toHaveLength(0); });
+});
+describe('online', () => {
+  it('a remote missile is only a picture until its machine says it is gone', () => {
+    const me = jet('p1', 'blue', at(0, Y, -900), N); jet('p2', 'red', at(0, Y, 0), N, 'heat', { local: false });
+    g.bus.emit({ t: 'fire', by: 'p2', weapon: 'heat', id: 'p2-m1', pos: [0, Y, 0], dir: [0, 0, -1], target: 'p1' }, true);
+    run(1); expect(g.shots.has('p2-m1')).toBe(true); expect(me.threat).toBe(true);
+    run(5); expect(me.hull).toBe(100); expect(all('hit')).toHaveLength(0);
+    g.bus.emit({ t: 'hit', target: 'p1', by: 'p2', dmg: 40, pos: [0, 0, 0], weapon: 'heat' }, true); g.bus.emit({ t: 'gone', id: 'p2-m1', why: 'hit', pos: [0, 0, 0] }, true);
+    expect(me.hull).toBeLessThan(50); expect(g.shots.size).toBe(0);
+  });
+  it('the shooter never takes hull off a jet it does not own', () => { const me = jet('p1', 'blue', at(0, Y, 0), N), foe = jet('p2', 'red', at(0, Y, -300), N, 'heat', { local: false }); me.input.gun = true; run(3); expect(all('hit').length).toBeGreaterThan(20); expect(foe.hull).toBe(100); expect(all('down')).toHaveLength(0); });
+});
+describe('stores', () => {
+  it('reload a round every 9 s and a flare every 12 s, and stop when full', () => { const me = jet('p1', 'blue', at(0, Y, 0), N); me.input.fire = me.input.flare = true; run(0.5); expect(me.ammo[0]).toBe(3); expect(me.flares).toBe(2); run(9); expect(me.ammo[0]).toBe(4); run(3); expect(me.flares).toBe(3); });
+  it('swap goes to the next station that is not empty', () => { const me = jet('p1', 'blue', at(0, Y, 0), N); me.ammo = [4, 0, 4, 4]; me.input.swap = true; run(T); expect(me.station).toBe(2); });
+});
+it('gives the same fight twice', () => {
+  const fight = () => { start(); const a = jet('p1', 'blue', at(0, Y, 0), N), b = jet('p2', 'red', at(150, Y, -1000), E); run(9, (t) => { a.input.gun = t > 1; a.input.fire = t % 2 < T; b.input.aimX = Math.sin(t); b.input.flare = t % 3 < T; }); return JSON.stringify([log, a.pos, b.pos, a.hull, b.hull]); };
+  expect(fight()).toBe(fight());
+});

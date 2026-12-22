@@ -1,0 +1,99 @@
+import type { Game, JetState, Target, Team } from '@/contracts';
+import { SPECS } from '@/flight/specs';
+import { clamp, forwardOf, Vector3 } from '@/core/math';
+import { DEG } from '@/core/units';
+import { isSafe } from './rules';
+
+export const TICK = 1 / 60;
+export const GUN = { rate: 18, range: 900, speed: 1500, damage: 4, spread: 0.22 * DEG };
+/** Bombs fall faster than real ones, so a drop is judged in seconds and not in kilometres. */
+export const BOMB_G = 20;
+export const LOCK_CONE = 14 * DEG;
+export const LASER_RANGE = 4000;
+const ZERO = new Vector3();
+
+/** Something that can be shot at: a jet or a ground target. */
+export interface Mark { id: string; team: Team; pos: Vector3; vel: Vector3; radius: number; jet?: JetState; target?: Target }
+export function markOf(g: Game, id: string | null | undefined): Mark | null {
+  if (!id) return null;
+  const j = g.jets.get(id);
+  if (j) return j.alive && !isSafe(j) ? jetMark(j) : null;
+  const t = g.targets.get(id);
+  return t && t.hull > 0 ? targetMark(t) : null;
+}
+const jetMark = (j: JetState): Mark => ({ id: j.id, team: j.team, pos: j.pos, vel: j.vel, radius: SPECS[j.loadout.jet].halfSpan * 0.75, jet: j });
+const targetMark = (t: Target): Mark => ({ id: t.id, team: t.team, pos: t.pos, vel: ZERO, radius: t.radius, target: t });
+export function* enemies(g: Game, team: Team, air: boolean, ground: boolean): Generator<Mark> {
+  if (air) for (const j of g.jets.values()) if (j.team !== team && j.alive && !isSafe(j)) yield jetMark(j);
+  if (ground) for (const t of g.targets.values()) if (t.team !== team && t.hull > 0) yield targetMark(t);
+}
+
+const d = new Vector3();
+/** Angle in radians between a direction and the line from a to b. */
+export const offAngle = (dir: Vector3, a: Vector3, b: Vector3) => { d.subVectors(b, a); return Math.acos(clamp(d.dot(dir) / (d.length() || 1), -1, 1)); };
+/** Is there open air between two points? Hills block sight, trees and buildings do not. */
+export function clearLine(g: Game, a: Vector3, b: Vector3): boolean {
+  const n = Math.ceil(a.distanceTo(b) / 25);
+  // The last stretch is skipped, because ground targets sit on the ground.
+  for (let i = 1; i < n - 1; i++) { const k = i / n; if (a.y + (b.y - a.y) * k < g.world.height(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k)) return false; }
+  return true;
+}
+/** Direction to shoot so that something flying at `speed` meets the mark. */
+export function lead(from: Vector3, m: Mark, speed: number, out: Vector3): Vector3 {
+  let t = from.distanceTo(m.pos) / speed;
+  for (let i = 0; i < 2; i++) t = out.copy(m.pos).addScaledVector(m.vel, t).distanceTo(from) / speed;
+  return out.copy(m.pos).addScaledVector(m.vel, t).sub(from).normalize();
+}
+const nose = new Vector3();
+const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+/** What the gun would help you hit right now, or null. Phones and bots can use it to decide when to shoot. */
+export function gunTarget(g: Game, me: JetState): Mark | null {
+  forwardOf(me.quat, nose);
+  let best: Mark | null = null, off = (coarse && !me.bot ? 6 : 3) * DEG;
+  for (const m of enemies(g, me.team, true, true)) {
+    const dist = m.pos.distanceTo(me.pos);
+    if (dist > GUN.range) continue;
+    // Big or close things are easier to be on.
+    const a = Math.max(0, offAngle(nose, me.pos, m.pos) - Math.atan(m.radius / Math.max(1, dist)));
+    if (a < off) { off = a; best = m; }
+  }
+  return best;
+}
+/** Where a bomb let go now would land if nothing guided it. Null if that is too far off to matter. */
+export function bombAim(g: Game, me: JetState): Vector3 | null {
+  const p = me.pos.clone(), v = me.vel.clone(), dt = 0.05;
+  for (let t = 0; t < 20; t += dt) {
+    v.y -= BOMB_G * dt; p.addScaledVector(v, dt);
+    const h = g.world.height(p.x, p.z);
+    if (p.y <= h) { p.y = h; return p; }
+  }
+  return null;
+}
+/** Where a line from the nose meets the ground, within laser range. */
+export function noseSpot(g: Game, me: JetState): Vector3 | null {
+  forwardOf(me.quat, nose);
+  const p = new Vector3();
+  for (let r = 40; r < LASER_RANGE; r += 20) {
+    p.copy(me.pos).addScaledVector(nose, r);
+    const h = g.world.height(p.x, p.z);
+    if (p.y <= h) { p.y = h; return p; }
+  }
+  return null;
+}
+/** Turn `dir` toward `want` by at most `max` radians. Both are unit length. */
+export function turnTo(dir: Vector3, want: Vector3, max: number) {
+  const a = Math.acos(clamp(dir.dot(want), -1, 1));
+  if (a <= max) { dir.copy(want); return; }
+  if (a > Math.PI - 1e-3) { d.set(dir.z, 0.3, -dir.x).normalize(); dir.addScaledVector(d, max).normalize(); return; }
+  const s = Math.sin(a), k0 = Math.sin(a - max) / s, k1 = Math.sin(max) / s;
+  dir.set(dir.x * k0 + want.x * k1, dir.y * k0 + want.y * k1, dir.z * k0 + want.z * k1).normalize();
+}
+const ab = new Vector3(), ap = new Vector3();
+/** Closest approach of two things over the last tick. Positions are where they are now. k runs 0..1 through the tick. */
+export function closest(prevA: Vector3, nowA: Vector3, nowB: Vector3, velB: Vector3): { dist: number; k: number } {
+  // Work in B's own frame, so B stands still at the origin.
+  ap.copy(prevA).sub(nowB).addScaledVector(velB, TICK);
+  ab.copy(nowA).sub(nowB).sub(ap);
+  const k = clamp(-ap.dot(ab) / Math.max(1e-9, ab.lengthSq()), 0, 1);
+  return { dist: ap.addScaledVector(ab, k).length(), k };
+}
