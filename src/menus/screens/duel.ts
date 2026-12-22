@@ -3,7 +3,8 @@ import type { App, JetId, Loadout, MapId, MatchSetup, ScreenDef, Settings } from
 import { screens } from '@/engine/content';
 import { JET_ORDER, SPECS } from '@/flight';
 import { SKINS } from '@/jets/skins';
-import { callsigns, RULES } from '@/modes/duel';
+import { callsigns, link, RULES } from '@/modes/duel';
+import { alreadyFlying, bothHere, inviteLink } from '@/net';
 import { AMBER, at, button, CREAM, css, h, INK, LILAC, MINT, MONO, mono, PANEL, picture, RED, title, TITLE } from '@/ui/kit';
 
 const MAPS: [MapId, string][] = [['islands', 'Islands'], ['canyon', 'Canyon'], ['snow', 'Snow']];
@@ -33,6 +34,7 @@ const walks = (app: App) => screens.has('walkout') && app.profile.settings.walk 
  */
 export function createLobby(app: App, onChange: () => void) {
   const s = app.session;
+  link.together = (g) => bothHere(g, s);
   let phase: 'lobby' | 'walk' = 'lobby', ready = false, quick = false, setup: MatchSetup | null = null;
   /** The mate's last "ready" was for the round before, so wait to see it drop first. */
   let fresh = true, seated: Loadout | null = null, timer: ReturnType<typeof setTimeout> | undefined;
@@ -62,7 +64,7 @@ export function createLobby(app: App, onChange: () => void) {
     const all: MatchSetup = { ...given, me: s.me }, own = all.players.find((p) => p.id === s.me)!.loadout;
     clearTimeout(timer); timer = undefined;
     if (all.mode !== 'duel') return;
-    if (phase === 'walk') { stop(); s.setReady(own, false); void app.play(all); return; }
+    if (phase === 'walk' || alreadyFlying(s)) { stop(); s.setReady(own, false); void app.play(all); return; }
     phase = 'walk'; setup = all; fresh = !s.mate?.ready; ready = false;
     s.setReady(own, false);
     if (!quick && walks(app)) app.go('walkout', { setup: all, done: sit });
@@ -85,7 +87,7 @@ const def: ScreenDef = {
     used.add(given);
     const s = app.session, setup = params.setup as MatchSetup | undefined;
     // A rematch with a bot is the same fight again, at once.
-    if (params.rematch && setup && s.role === 'solo') { let on = true; queueMicrotask(() => { if (on) void app.play(setup); }); return () => { on = false; }; }
+    if (params.rematch && setup?.players.some((p) => p.bot)) { let on = true; queueMicrotask(() => { if (on) void app.play(setup); }); return () => { on = false; }; }
 
     let note = String(params.message ?? ''), busy = false, gone = false;
     if (s.role !== 'solo') pick.against = 'mate';
@@ -118,8 +120,8 @@ const def: ScreenDef = {
     }
     function leave() { s.leave(); note = ''; draw(); }
     async function copy() {
-      const link = `${location.origin}${location.pathname}?join=${s.code}`;
-      try { await navigator.clipboard.writeText(link); say('Link copied. Send it to your mate.'); } catch { say(link); }
+      const url = inviteLink(s.code!, 'duel');
+      try { await navigator.clipboard.writeText(url); say('Link copied. Send it to your mate.'); } catch { say(url); }
     }
     function fight() {
       if (pick.against === 'mate') {
