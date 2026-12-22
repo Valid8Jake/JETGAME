@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { createPilot, createSim, plainLoadout } from '@/ai';
 import { createCombat } from '@/combat';
 import type { GameEvent, MapId, MatchSetup, Settings } from '@/contracts';
-import { arrive, convoy, createBotFight, JETS, LEADER, WAVES, WINGMAN } from '@/modes/bots';
+import { arrive, begin, convoy, createBotFight, JETS, LEADER, WAVES, WINGMAN } from '@/modes/bots';
 import { createWorld } from '@/world';
 import { Vector3 } from 'three';
 
 const DT = 1 / 60;
 /** The whole mode without a screen. `fly` puts a bot in the player's seat; without it the player sits still in the air and nothing shoots. */
-function rig(o: { map?: MapId; seed?: number; difficulty?: Settings['difficulty']; pair?: boolean; fly?: Settings['difficulty'] } = {}) {
+function rig(o: { map?: MapId; seed?: number; difficulty?: Settings['difficulty']; pair?: boolean; guest?: boolean; fly?: Settings['difficulty'] } = {}) {
   const map = o.map ?? 'islands', seed = o.seed ?? 7, sim = createSim({ map, seed }, { difficulty: o.difficulty ?? 'normal' }), g = sim.game, plain = g.addJet, log: GameEvent[] = [];
   const setup: MatchSetup = { mode: 'bots', map, seed, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: { ...plainLoadout('f22'), callsign: 'Ace' }, bot: false }, o.pair ? { id: 'p2', team: 'blue', loadout: { ...plainLoadout('f15'), callsign: 'Mate' }, bot: false } : { id: 'finch', team: 'blue', loadout: WINGMAN, bot: true }] };
   g.setup = setup; let done: Record<string, unknown> | null = null;
@@ -21,6 +21,7 @@ function rig(o: { map?: MapId; seed?: number; difficulty?: Settings['difficulty'
     inside = false; s.bot = !!j.bot;
     return s;
   };
+  if (o.guest) { setup.me = 'p2'; g.isHost = false; g.setup = setup; }
   const mode = createBotFight(setup), combat = o.fly ? createCombat(g) : null;
   mode.start(g); g.bus.on((e) => log.push(e));
   return {
@@ -63,6 +64,46 @@ describe('bot fights', () => {
     r.run(6);
     expect(r.stages()).toEqual(['wave-1', 'wave-2']);
     expect(r.g.jets.get('p2')!.alive).toBe(true);
+  });
+  it('gives a friend who rejoins the count the host has', () => {
+    const a = rig({ pair: true }), b = rig({ pair: true, guest: true });
+    a.run(7); for (const id of a.up()) a.kill(id, 'p2'); a.run(8);
+    for (let i = 0; i < 3; i++) { a.kill('p2', 'red-1'); a.run(4); }
+    a.kill('p2', 'red-1');
+    b.run(0.1); b.g.time = a.g.time; b.g.bus.emit(a.log.filter((e) => e.t === 'stage').at(-1)!, true);
+    const p2 = b.g.jets.get('p2')!; p2.alive = false;
+    b.g.wire!.read(JSON.parse(JSON.stringify(a.g.wire!.pack(true))), a.g.time, true);
+    b.run(1);
+    // Five to start with, one for the wave, four gone.
+    for (const r of [a, b]) expect(r.mode.hud().parts!.map((x) => x.value).slice(0, 2).sort()).toEqual(['0', '2']);
+    expect(b.mode.hud().parts![2].value).toBe('2'); expect(p2.alive).toBe(false);
+    b.run(3); expect(b.mode.hud().parts![2].value).toBe('2');
+  });
+  it('counts every jet a friend loses, also when word of a new jet comes before the jet', () => {
+    const r = rig({ pair: true, guest: true }), p1 = r.g.jets.get('p1')!; p1.local = false;
+    for (let i = 0; i < 3; i++) { r.run(1); r.kill('p1', 'red-1'); r.run(2.9); r.g.bus.emit({ t: 'spawn', id: 'p1' } as GameEvent, true); r.run(0.2); p1.alive = true; }
+    r.run(1);
+    r.g.isHost = true;
+    expect((r.g.wire!.pack(true) as { s: number[][] }).s[0][0]).toBe(JETS - 3);
+  });
+  it('puts a count right that went wrong on the way, but not one that is only late', () => {
+    const a = rig({ pair: true }), b = rig({ pair: true, guest: true }), jets = () => b.mode.hud().parts![2].value;
+    const both = (sec: number) => { for (let i = 0; i < sec * 20; i++) { a.run(0.05); b.run(0.05); const x = a.g.wire!.pack(false); if (x) b.g.wire!.read(x, a.g.time, false); } };
+    both(1); a.kill('p2', 'red-1'); b.kill('p2', 'red-1'); expect(jets()).toBe('4');
+    // This one the guest never hears of.
+    both(4); a.kill('p2', 'red-1'); both(1); expect(jets()).toBe('4'); both(3); expect(jets()).toBe('3');
+    // The guest knows first.
+    b.kill('p2', 'red-1'); both(0.6); expect(jets()).toBe('2'); a.kill('p2', 'red-1'); both(3); expect(jets()).toBe('2');
+  });
+  it.each(['islands', 'canyon', 'snow'] as MapId[])('starts and brings waves in inside the area on %s', (map) => {
+    const w = createWorld({ map, seed: 7 }), far = (p: Vector3) => Math.hypot(p.x, p.z);
+    for (const n of [0, 1]) {
+      const at = begin(w, n), dir = new Vector3(0, 0, -1).applyQuaternion(at.quat);
+      expect(far(at.pos)).toBeLessThan(6700);
+      expect(w.sweep(at.pos, at.pos.clone().addScaledVector(dir, 1500), 10)).toBeNull();
+      for (let k = 0; k < 12; k++) for (let i = 0; i < 5; i++) expect(far(arrive(w, at.pos, k * 31, i).pos)).toBeLessThan(7600);
+    }
+    w.dispose();
   });
   it('gives a spare jet for the whole convoy', () => {
     const r = rig();
