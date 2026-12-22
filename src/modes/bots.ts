@@ -2,11 +2,12 @@
  * Bot fights: you and a wingman, or you and a mate, against five waves of bots.
  *
  * Who decides what online: each machine respawns the jet it flies. The host owns every bot, starts the waves and says
- * how it ended, all with `stage` events. Kills and jets left are counted on both machines from the same `down` events.
+ * how it ended, all with `stage` events. Kills and jets left are counted on both machines from the same `down` events, and
+ * the host's count goes over in `g.wire`, for a friend who rejoins or missed something.
  */
 import type { Game, GameEvent, HudMarker, HudModel, JetId, JetState, Loadout, MatchSetup, Mode, ModeDef, ResultsParams, Settings, Skin, Target, World } from '@/contracts';
 import { giveOrder } from '@/ai';
-import { clamp, forwardOf, lerp, lookQuat, Vector3 } from '@/core/math';
+import { clamp, forwardOf, lerp, lookQuat, type Quaternion, Vector3 } from '@/core/math';
 import { hash2 } from '@/core/noise';
 import { fmtClock } from '@/core/units';
 import { SPECS } from '@/flight';
@@ -58,6 +59,21 @@ export function convoy(w: World, seed: number): Target[] {
   return out;
 }
 
+/** Height that clears everything for the next 1,800 m. */
+function over(w: World, pos: Vector3, dir: Vector3): number {
+  let top = -Infinity;
+  for (let d = 0; d <= 1800; d += 90) for (const s of [-45, 45]) top = Math.max(top, w.height(pos.x + dir.x * d - dir.z * s, pos.z + dir.z * d + dir.x * s));
+  return Math.max(320, top + 110);
+}
+/** Where player `n` starts. The canyon's own place is out where you are told to turn back, so there it is above the hills, nearer in. */
+export function begin(w: World, n: number): { pos: Vector3; quat: Quaternion } {
+  const at = w.spawn('blue', n), r = Math.hypot(at.pos.x, at.pos.z);
+  if (r < EDGE - 900) return at;
+  const pos = new Vector3((at.pos.x / r) * 4200 + n * 60, 0, (at.pos.z / r) * 4200 + n * 40), dir = new Vector3(-at.pos.x, 0, -at.pos.z).normalize();
+  pos.y = over(w, pos, dir) + n * 25;
+  return { pos, quat: lookQuat(dir) };
+}
+
 /** Where a wave comes in: far off, side by side, over the hills, pointed at the fight. */
 export function arrive(w: World, at: Vector3, seed: number, i: number): { pos: Vector3; dir: Vector3 } {
   const a = hash2(seed, 5, 73) * Math.PI * 2, dir = new Vector3(), pos = new Vector3();
@@ -69,13 +85,14 @@ export function arrive(w: World, at: Vector3, seed: number, i: number): { pos: V
   dir.set(at.x - pos.x, 0, at.z - pos.z).normalize();
   const side = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 130, back = Math.ceil(i / 2) * 90;
   pos.x += -dir.z * side - dir.x * back; pos.z += dir.x * side - dir.z * back;
-  let top = -Infinity;
-  for (let d = 0; d <= 1800; d += 90) for (const s of [-45, 45]) top = Math.max(top, w.height(pos.x + dir.x * d - dir.z * s, pos.z + dir.z * d + dir.x * s));
-  pos.y = Math.max(320, top + 110) + i * 25;
+  pos.y = over(w, pos, dir) + i * 25;
   return { pos, dir };
 }
 
 interface Seat { id: string; j: JetState; bot: boolean; jets: number; down: number; away: number; kills: number; sites: number; lost: number; shots: number; hits: number; longest: number; cobras: number }
+/** What the host sends of each player, in this order. The first four are what the match hangs on. */
+const COUNTS = ['jets', 'lost', 'kills', 'sites', 'shots', 'hits', 'longest', 'cobras'] as const;
+interface Tally { s: number[][]; down: number[]; bonus: boolean }
 const metres = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m`);
 
 export function createBotFight(setup: MatchSetup): Mode {
@@ -186,13 +203,42 @@ export function createBotFight(setup: MatchSetup): Mode {
     if (j.local && s.away > LEAVE) { s.away = 0; j.hull = 0; j.alive = false; g.bus.emit({ t: 'down', target: j.id, by: j.id, weapon: 'left', dist: 0, pos: j.pos.toArray(), streak: 0 }); }
     // Never leave anyone stuck, even if the news of their end went missing.
     if (j.local && !j.alive && s.down <= 0) { s.down = s.bot ? WING_BACK : BACK; s.lost++; if (!s.bot) s.jets--; }
-    if (j.alive || (!s.bot && s.jets <= 0)) return;
+    // Seen flying again. The news of a friend's new jet can come before the jet does, which would leave the wait running and the next loss uncounted.
+    if (j.alive) { s.down = 0; return; }
+    if (!s.bot && s.jets <= 0) return;
     s.down -= dt;
     if (s.down > 0) return;
     s.down = 0.001;
     if (!j.local) return;
     const foe = enemies().sort((a, b) => a.pos.distanceTo(j.pos) - b.pos.distanceTo(j.pos))[0] ?? null, at = fairSpawn(g.world, foe, setup.seed * 100 + s.lost * 2 + seats.indexOf(s));
     g.respawn(j.id, at.pos, at.quat, SPECS[j.loadout.jet].cruise);
+  }
+
+  /**
+   * The host's count wins. Straight away for a friend who rejoins. After that only once the two have disagreed for a while with
+   * nothing changing, because news on its way makes them differ for a moment.
+   */
+  const counts = () => seats.map((s) => COUNTS.map((k) => Math.round(s[k])));
+  let differs = '', differsAt = 0;
+  function pack(whole: boolean): Tally | undefined {
+    if (!g.isHost || (!whole && frame % 30 >= 3)) return undefined;
+    return { s: counts(), down: seats.map((s) => s.down), bonus };
+  }
+  function read(data: unknown, whole: boolean) {
+    const t = data as Tally;
+    if (g.isHost || !Array.isArray(t?.s) || !Array.isArray(t.down) || t.s.length !== seats.length || !t.s.every((r) => Array.isArray(r) && r.length === COUNTS.length && r.every(Number.isFinite))) return;
+    if (!whole) {
+      const four = (rows: number[][]) => rows.map((x) => x.slice(0, 4)), now = JSON.stringify([four(t.s), t.bonus]), ours = JSON.stringify([four(counts()), bonus]), key = now + ours;
+      if (now === ours) { differs = ''; return; }
+      if (key !== differs) { differs = key; differsAt = g.time; return; }
+      if (g.time - differsAt < 1.5) return;
+    }
+    differs = '';
+    t.s.forEach((r, i) => COUNTS.forEach((k, n) => { seats[i][k] = r[n]; }));
+    bonus = !!t.bonus;
+    left = [...g.targets.values()].filter((x) => x.hull > 0).length;
+    // Down when the line went: carry on waiting, instead of losing another jet for it.
+    if (whole) seats.forEach((s, i) => { s.down = s.j.alive ? 0 : Math.max(0.5, Number(t.down[i]) || 0); });
   }
 
   function results(): ResultsParams {
@@ -211,7 +257,7 @@ export function createBotFight(setup: MatchSetup): Mode {
       crew.forEach((p, n) => {
         const bot = p.bot, j = g.addJet({ id: p.id, team: 'blue', loadout: p.loadout, bot, local: bot ? g.isHost : undefined, skill: bot ? 'normal' : undefined });
         seats.push({ id: p.id, j, bot, jets: JETS, down: 0, away: 0, kills: 0, sites: 0, lost: 0, shots: 0, hits: 0, longest: 0, cobras: 0 });
-        const at = g.world.spawn('blue', n);
+        const at = begin(g.world, n);
         g.respawn(p.id, at.pos, at.quat, SPECS[p.loadout.jet].cruise);
       });
       me = seatOf(setup.me) ?? seats[0]; mate = seats.find((s) => s !== me)!;
@@ -223,6 +269,7 @@ export function createBotFight(setup: MatchSetup): Mode {
       for (const t of convoy(g.world, setup.seed)) g.targets.set(t.id, t);
       left = g.targets.size;
       off = g.bus.on(listen);
+      g.wire = { pack, read: (data, _time, whole) => read(data, whole) };
     },
     tick(dt) {
       frame++;
@@ -235,7 +282,7 @@ export function createBotFight(setup: MatchSetup): Mode {
       for (const s of seats) seat(s, dt);
       if (g.isHost) story();
     },
-    stop() { off(); },
+    stop() { off(); g.wire = undefined; },
     hud(): HudModel {
       const j = me.j, markers: HudMarker[] = [], km = (p: Vector3) => `${(p.distanceTo(j.pos) / 1000).toFixed(1)} KM`, foes = enemies();
       const m: HudModel = { title: `WAVE ${wave + 1} OF ${waves.length}`, sub: sent ? `${foes.length} LEFT` : '', markers };
