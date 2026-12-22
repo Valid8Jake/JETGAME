@@ -24,8 +24,12 @@ export function createPanel() {
   return {
     root,
     draw(m: PanelModel, cam: PerspectiveCamera) {
+      // On a phone the top row and the bottom corners belong to the touch buttons.
+      const touch = document.documentElement.dataset.input === 'touch';
+      css(goal, { left: touch ? 40 : 32, top: touch ? 214 : 28 }); css(steps, { left: touch ? 42 : 34, top: touch ? 268 : 84 }); css(mate, { right: touch ? 48 : 32, top: touch ? 134 : 28 });
+      css(say, touch ? { left: 344, transform: '', maxWidth: 420, whiteSpace: 'normal', boxSizing: 'border-box' } : { left: '50%', transform: 'translateX(-50%)', maxWidth: '', whiteSpace: 'nowrap' });
       set(goal, m.goal); set(steps, m.steps); set(clock, m.clock, m.late ? RED : CREAM); set(clockSub, m.clockSub); set(big, m.big, m.bigColour ?? AMBER); set(bigSub, m.bigSub); set(prompt, m.prompt);
-      set(say, m.say); css(say, { bottom: m.high ? 150 : 36 });
+      set(say, m.say); css(say, { bottom: touch ? 24 : m.high ? 150 : 36 });
       set(mate, m.mate ? `${m.mate.name}  ${m.mate.value}` : '', m.mate?.bad ? RED : MINT);
       m.tags.forEach((t, i) => {
         let el = pool[i];
@@ -36,7 +40,7 @@ export function createPanel() {
         let x = v.x, y = v.y;
         if (behind) { x = x > 0 ? -1 : 1; y = -0.2; }
         x = Math.max(-0.86, Math.min(0.86, x)); y = Math.max(-0.55, Math.min(0.72, y));
-        set(el, t.text); css(el, { left: Math.round(720 + x * 720), top: Math.round(405 - y * 405), transform: 'translate(-50%,-100%)', background: t.colour ?? AMBER });
+        set(el, t.text); css(el, { left: Math.round(touch && y < -0.1 ? Math.max(460, Math.min(840, 720 + x * 720)) : 720 + x * 720), top: Math.round(405 - y * 405), transform: 'translate(-50%,-100%)', background: t.colour ?? AMBER });
       });
       for (let i = m.tags.length; i < pool.length; i++) set(pool[i], '');
     },

@@ -47,6 +47,7 @@ export function createHud(stage: HTMLElement): Hud {
       (boost.firstChild as HTMLElement).style.width = `${me.boost}%`; (hull.firstChild as HTMLElement).style.width = `${Math.max(0, me.hull)}%`;
       const vt = `${alt.textContent}  HULL ${Math.ceil(Math.max(0, me.hull))}  BOOST ${Math.round(me.boost)}`;
       if (vital.textContent !== vt) vital.textContent = vt;
+      vital.style.visibility = m.hideFlight ? 'hidden' : '';
       stage.toggleAttribute('data-missile-on', !!rig.missile);
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
       // Some 1v1 rules take the missiles away, or the gun too.

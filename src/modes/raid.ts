@@ -85,7 +85,7 @@ const def: ModeDef = {
     const other = (s: Seat) => (s === me ? mate : me);
     const callOf = (s: Seat) => (s.bot && s.id === 'mate' ? 'Wren' : nameFor(s.j.loadout.callsign, s.id));
     /** Climbing is the same pull as in a jet. */
-    const pull = (up: boolean) => (up !== g.settings.invertY ? 'Pull back' : 'Push forward');
+    const pull = (up: boolean) => { const back = up !== g.settings.invertY; return host()?.input.active === 'touch' ? (back ? 'Pull down' : 'Push up') : back ? 'Pull back' : 'Push forward'; };
     const key = (a: 'use') => (host()?.input.prompt(a) ?? 'E');
     const open = (id: string) => g.world.standing(id) < 0.5;
     const clear = (s: Seat) => !!s.s.riding && s.j.alive && !s.j.onDeck && fromMid(s.j.pos) > CLEAR;
@@ -483,7 +483,7 @@ const def: ModeDef = {
       m.mate = { name: callOf(mate).toUpperCase().slice(0, 10), value: down ? `DOWN 0:${String(Math.max(0, Math.ceil(PICKUP - o.down))).padStart(2, '0')}` : metres(o.riding ? mate.j.pos : o.pos), bad: down };
       if (over) { m.goal = ''; m.mate = null; m.big = ENDINGS[over.how].toUpperCase(); m.bigColour = over.how === 'won' ? AMBER : RED; return m; }
       const pad = SITE.pads[me.n];
-      if (stage === 'ride' && !on) tag(v.set(pad.x, pad.y + 6, pad.z), `Landing zone ${fmtKm(dist(v))} KM`);
+      if (stage === 'ride' && !on) tag(v.set(pad.x, pad.y + 6, pad.z), `Landing zone ${metres(v)}`);
       if (stage === 'jets') {
         const left = strikeAt - t;
         if (left > 0) { m.clock = `0:${String(Math.ceil(left)).padStart(2, '0')}`.replace('0:60', '1:00'); m.late = left < 11; }

@@ -119,6 +119,8 @@ export function createTouch(used: () => void, feel: Feel): Touch {
   addEventListener('touchstart', mute, { passive: false }); addEventListener('resize', fit);
   fit();
   const held = (j: Job) => on.get(j)!.size > 0;
+  /** The helicopter hangs still with nothing held, so its two buttons are forward and back. */
+  const heli = () => host()?.game?.me?.loadout.jet === 'uh60';
   let line = '';
   const labels = () => {
     const me = host()?.game?.me;
@@ -132,6 +134,7 @@ export function createTouch(used: () => void, feel: Feel): Touch {
     speed.textContent = kt; btns.swap.textContent = name;
     css(btns.flare, { background: me.threat ? AMBER : INK, color: me.threat ? INK : CREAM });
     btns.use.style.display = again || gun === 'laser' || me.onDeck ? '' : 'none';
+    btns.boost.textContent = heli() ? 'GO' : 'BOOST'; btns.brake.textContent = heli() ? 'BACK' : 'BRAKE';
     const turns = rolls();
     btns.fire.textContent = turns ? 'ROLL >' : 'FIRE'; btns.gun.textContent = turns ? '< ROLL' : 'GUN';
     btns.use.textContent = again ? 'RESET' : gun === 'laser' ? 'LASER' : 'USE';
@@ -145,19 +148,22 @@ export function createTouch(used: () => void, feel: Feel): Touch {
     sticks(out, flip) {
       out.aimX = shape(x, 0.08); out.aimY = shape(y, 0.08) * flip;
       // Throttle looks after itself: most of the way open, so there is still something left for a tight turn.
-      out.throttle = held('brake') ? -1 : held('boost') ? 1 : 0.8;
+      out.throttle = held('brake') ? -1 : held('boost') ? 1 : heli() ? 0 : 0.8;
       if (rolls()) out.roll = (held('fire') ? 1 : 0) - (held('gun') ? 1 : 0);
       else out.gun ||= feel.onTarget();
     },
     buttons(out, view) {
       if (!rolls()) { out.gun ||= held('gun'); out.fireHeld ||= held('fire'); out.fire ||= fresh.has('fire'); }
-      out.boost ||= held('boost'); out.use ||= held('use');
+      out.boost ||= held('boost') && !heli(); out.use ||= held('use');
       out.swap ||= fresh.has('swap'); out.flare ||= fresh.has('flare');
       view.view ||= fresh.has('view'); view.pause ||= fresh.has('pause'); view.missileCam ||= fresh.has('cam');
       fresh.clear(); labels();
     },
     foot(v) {
+      // A thumb already on the stick carries on steering, in the helicopter or on foot.
+      const kept = stick, kx = x, ky = y, kf = far;
       walking = v; clear(); line = '';
+      if (kept) { stick = kept; x = kx; y = ky; far = kf; place(kept.x, kept.y); }
       for (const j of AIR) btns[j].style.display = v ? 'none' : '';
       for (const j of WALK) btns[j].style.display = v && j !== 'act' ? '' : 'none';
       for (const b of Object.values(btns)) b.style.filter = '';

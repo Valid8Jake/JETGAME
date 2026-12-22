@@ -17,7 +17,7 @@ export function createHints(prompt: (a: Action) => string, device: () => DeviceI
   ];
   const heli: Lesson[] = [
     [() => ({ mouse: 'Move the mouse to turn. Pull back to climb', touch: 'Slide your left thumb to turn. Pull down to climb' } as Record<string, string>)[device()] ?? `${side(true, device())} stick turns. Pull back to climb`, (i) => Math.hypot(i.stick ? i.roll : i.aimX, i.aimY) > 0.35, 45],
-    [() => (device() === 'mouse' ? `Hold ${prompt('go')} to go. Let go to hover` : `${side(false, device())} stick forward to go. Let go to hover`), (i) => i.throttle > 0.7, 45],
+    [() => (device() === 'mouse' ? `Hold ${prompt('go')} to go. Let go to hover` : device() === 'touch' ? 'Hold GO to go. Let go to hover' : `${side(false, device())} stick forward to go. Let go to hover`), (i) => i.throttle > 0.7, 45],
     [() => `${prompt('gun')} for the gun, ${prompt('fire')} for a rocket`, (i) => i.gun || i.fire, 1],
   ];
   const text = document.createElement('span');
@@ -39,7 +39,7 @@ export function createHints(prompt: (a: Action) => string, device: () => DeviceI
       if (stage?.dataset.view === 'missile' || (stage?.hasAttribute('data-missile-on') && device() !== 'touch')) { hide(); return; }
       if (wait > 0) { wait--; return; }
       // Throttle is automatic on touch, so that lesson is skipped.
-      if (n === 1 && device() === 'touch') n++;
+      if (n === 1 && device() === 'touch' && lessons === jet) n++;
       const l = lessons[n];
       if (!l) { extras[known] = true; saveExtras(); hide(); return; }
       if (!box.isConnected) stage?.append(box);
