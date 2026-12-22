@@ -10,7 +10,7 @@ Bots fill in the same `Input` a player does, so they cannot cheat. Import everyt
 giveOrder(jet, { do: 'route', points: gates.map((g) => ({ pos: g.pos, dir: g.dir, radius: g.radius, roll: g.roll })), loop: true });
 ```
 
-With no order it fights enemies it can see, else follows `world.route`, else patrols. All the orders are in `orders.ts`. `roll: Math.PI` means fly through inverted, `Math.PI / 2` on its side.
+With no order it fights enemies it can see, else follows `world.route`, else patrols. The orders: `free`, `route`, `wing` (`leader`, `side`, `quiet`), `attack` (a jet or ground target id; bombs run in level with the laser on), `mark` (hold the laser for someone else's bomb), `patrol`, `cruise`. They are spelled out in `orders.ts`. An order lasts until you give another; if its target or leader is dead the bot thinks for itself. A jet with `onDeck` true is left alone: the mode flies launches and landings. `roll: Math.PI` means fly through inverted, `Math.PI / 2` on its side.
 
 ## Medal times
 
@@ -23,5 +23,9 @@ It flies the course `tries` times with no picture, in a fresh world, with normal
 
 - Level rules go in `setup(g)` (`g.rules.brake = false`), `each(g, me)` (wind; return false to end the run) and `onGate(n, g, me, middle)` (gate boost). `oneTouch`, `laps`, `ceiling` and `width` are options.
 - Not finished? `run.missed` and `run.splits.length` say where it went wrong.
+
+## Skill
+
+`skill.ts`: reaction time and aim wobble, and how close to the limit it plans corners. Nothing else differs. With the same jet, ace beats easy about 4 to 1 and normal beats easy about 2 to 1.
 
 `createSim(levelSpec)` is the screenless match underneath, for your own tests.
