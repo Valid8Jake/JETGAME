@@ -366,7 +366,7 @@ const def: ModeDef = {
         const stageEl = typeof document === 'undefined' ? null : document.querySelector('#stage');
         if (stageEl) { panel = createPanel(); stageEl.prepend(panel.root, foot.hud); foot.hud.style.display = 'none'; }
         off = g.bus.on(listen);
-        host()?.renderer.setLamps(LAMPS);
+        host()?.renderer.setLamps(LAMPS.map((l) => ({ ...l, pos: new Vector3(l.pos.x, l.pos.y, l.pos.z) })));
       },
       fly(j) {
         const s = seats.find((x) => x.j === j);
@@ -387,7 +387,7 @@ const def: ModeDef = {
         frame++;
         radio.tick(dt);
         for (const s of seats) seatTick(s);
-        for (const s of g.soldiers.values()) { if (s.team === 'red') s.local = g.isHost; if (!s.alive && s.down > 0) s.down += dt; }
+        for (const s of g.soldiers.values()) if (s.team === 'red') s.local = g.isHost;
         if (glide) { glide.t += dt / GLIDE; if (glide.t >= 1) { foot.active = glide.out; glide = null; } }
         if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); }
         else if (!me.j.input.use) let_go = true;
