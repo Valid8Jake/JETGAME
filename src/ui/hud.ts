@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import type { Game, Hud } from '@/contracts';
-import { combatRules } from '@/combat';
+import { combatRules, nothingToHear } from '@/combat';
 import { WEAPONS } from '@/combat/weapons';
 import { fmtFt, toKt } from '@/core/units';
 import { AMBER, at, bar, brackets, CREAM, h, INK, MINT, mono, PLATE, SHADOW, title } from './kit';
@@ -51,11 +51,12 @@ export function createHud(stage: HTMLElement): Hud {
       const w = WEAPONS[me.loadout.stations[me.station]], full = Math.max(1, me.ammo[me.station]);
       // Some 1v1 rules take the missiles away, or the gun too.
       const bare = !!g.rule && g.rule !== 'classic' && me.ammo.every((n) => !n);
-      const key = bare ? `bare:${combatRules(g).noGun.has(me.id)}` : `${w.id}:${me.station}:${me.ammo[me.station]}`;
+      const deaf = nothingToHear(g, me);
+      const key = bare ? `bare:${combatRules(g).noGun.has(me.id)}` : `${w.id}:${me.station}:${me.ammo[me.station]}:${deaf}`;
       if (bare) { if (key !== pipKey) { pipKey = key; weapon.textContent = combatRules(g).noGun.has(me.id) ? 'NO WEAPONS' : 'GUN ONLY'; pips.replaceChildren(); } }
       else if (key !== pipKey) {
         const total = pipKey.startsWith(`${w.id}:${me.station}:`) ? Math.max(pips.childElementCount, full) : Math.max(4, full);
-        pipKey = key; weapon.textContent = w.name.toUpperCase();
+        pipKey = key; weapon.textContent = deaf ? 'NO RADARS HERE' : w.name.toUpperCase();
         pips.replaceChildren(...Array.from({ length: Math.min(8, total) }, (_, i) => h('div', { width: 12, height: 34, boxSizing: 'content-box', border: `2px solid ${CREAM}`, background: i < me.ammo[me.station] ? AMBER : 'transparent' })));
       }
       // The cockpit's own panel shows speed, boost, stores and hull, so the plates make way for it.

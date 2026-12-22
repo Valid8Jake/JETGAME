@@ -8,11 +8,12 @@ import { createDamage } from './damage';
 import { createGround } from './ground';
 import { createGuns } from './guns';
 import { createLaser } from './laser';
-import { createMissiles, wants } from './missiles';
-import { combatRules, isSafe } from './rules';
+import { createMissiles, nothingToHear, wants } from './missiles';
+import { combatRules, isGun, isSafe } from './rules';
 import { createView } from './view';
 
 export { WEAPONS, WEAPON_ORDER, STATION_NAMES, SWARM, POD, fits, roundsFor, type WeaponSpec } from './weapons';
+export { nothingToHear } from './missiles';
 export { combatRules, isGun, isSafe, type CombatRules } from './rules';
 export { bombAim, gunHelp, gunSight, gunTarget, GUN, type Mark } from './aim';
 
@@ -57,8 +58,8 @@ export function createCombat(g: Game): Combat {
       let best = 2 * cone;
       if (seat.clock % 5 === 0) for (const m of enemies(g, s.team, w.targets !== 'ground', w.targets !== 'air')) {
         const real = offAngle(f, s.pos, m.pos), soft = m.target?.kind === 'bunker';
-        // Each of these has a favourite that always wins: the tank buster is for vehicles, the cruise missile for buildings.
-        const a = m.target && ((w.id === 'tank' && soft) || (w.id === 'cruise' && !soft)) ? real + cone : real;
+        // Each of these has a favourite that always wins: the tank buster is for vehicles, the cruise missile for buildings, the SAM killer for real radars.
+        const a = m.target && ((w.id === 'tank' && soft) || (w.id === 'cruise' && !soft) || (w.id === 'antirad' && isGun(m.target))) ? real + cone : real;
         if (real < cone && a < best && wants(w.id, m) && m.pos.distanceTo(s.pos) < range && !(radar && m.jet && m.jet.cobra > 0) && clearLine(g, s.pos, m.pos)) { best = a; cur = m; }
       }
       seat.lost = 0; seat.see = !!cur;
@@ -103,7 +104,7 @@ export function createCombat(g: Game): Combat {
     guns.trigger(s, ok && i.gun && !combatRules(g).noGun.has(s.id));
     if (WEAPONS[s.loadout.stations[s.station]].id === 'rocket') { if (ok && g.rule !== 'guns') rockets(s, seat); return; }
     seat.owed = 0; seat.ripple = false;
-    if (ok && i.fire && seat.wait === 0 && s.ammo[s.station] > 0 && g.rule !== 'guns') { seat.wait = BETWEEN; missiles.fire(s, s.station); s.ammo[s.station]--; }
+    if (ok && i.fire && seat.wait === 0 && s.ammo[s.station] > 0 && g.rule !== 'guns' && !nothingToHear(g, s)) { seat.wait = BETWEEN; missiles.fire(s, s.station); s.ammo[s.station]--; }
   };
 
   return {
