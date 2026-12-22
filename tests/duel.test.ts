@@ -51,6 +51,15 @@ describe('Classic', () => {
     r.kill('p1', 'p1', 'crash', 0); r.kill('p1', 'p2');
     expect(r.log.filter((e) => e.t === 'score')).toEqual([{ t: 'score', blue: 0, red: 1 }]);
   });
+  it('takes the point from a player who leaves the fight', () => {
+    for (const [x, y] of [[9000, 800], [0, 9000]]) {
+      const r = rig('p1', true, true), p1 = r.g.jets.get('p1')!;
+      r.run(0.1); p1.pos.set(x, y, 0); r.run(11);
+      expect(p1.alive).toBe(true); expect(r.mode.hud().alert).toMatch(/TURN BACK|TOO HIGH/);
+      r.run(1.2); expect(p1.alive).toBe(false);
+      expect(r.log.filter((e) => e.t === 'score')).toEqual([{ t: 'score', blue: 0, red: 1 }]);
+    }
+  });
   it('ends at 5 with the facts for the results screen', () => {
     const r = rig('p1', true, true);
     for (let i = 0; i < 5; i++) {

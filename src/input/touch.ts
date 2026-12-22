@@ -15,7 +15,7 @@ export interface Touch {
   gauge(v: number | null): void; dispose(): void;
 }
 type Job = 'fire' | 'gun' | 'boost' | 'brake' | 'flare' | 'view' | 'swap' | 'use' | 'pause';
-const REACH = 54;
+const REACH = 54, ROLL_LEVELS = new Set([14, 19]);
 export function createTouch(used: () => void, feel: Feel): Touch {
   const on = new Map<Job, Set<number>>(), fresh = new Set<Job | 'cam'>();
   let shown = false, live = false, stick: { id: number; x: number; y: number } | null = null, x = 0, y = 0, k = 1, w = 844, ht = 390;
@@ -100,8 +100,12 @@ export function createTouch(used: () => void, feel: Feel): Touch {
     speed.textContent = kt; btns.swap.textContent = name;
     css(btns.flare, { background: me.threat ? AMBER : INK, color: me.threat ? INK : CREAM });
     btns.use.style.display = again || gun === 'laser' || me.onDeck ? '' : 'none';
+    const turns = rolls();
+    btns.fire.textContent = turns ? 'ROLL >' : 'FIRE'; btns.gun.textContent = turns ? '< ROLL' : 'GUN';
     btns.use.textContent = again ? 'RESET' : gun === 'laser' ? 'LASER' : 'USE';
   };
+  /** Levels flown on one side or upside down need a hand on the roll. Nothing is shot there, so the two gun buttons do it. */
+  const rolls = () => { const s = host()?.game?.setup; return s?.mode === 'trial' && ROLL_LEVELS.has(s.trial ?? 0); };
   const NAMES: Partial<Record<Action, string>> = { swap: 'the weapon name', aimX: 'Left thumb', aimY: 'Left thumb', missileCam: 'the small window' };
   return {
     get live() { return live; },
@@ -109,11 +113,13 @@ export function createTouch(used: () => void, feel: Feel): Touch {
       out.aimX = shape(x, 0.08); out.aimY = shape(y, 0.08) * flip;
       // Throttle looks after itself: most of the way open, so there is still something left for a tight turn.
       out.throttle = held('brake') ? -1 : held('boost') ? 1 : 0.8;
-      out.gun ||= feel.onTarget();
+      if (rolls()) out.roll = (held('fire') ? 1 : 0) - (held('gun') ? 1 : 0);
+      else out.gun ||= feel.onTarget();
     },
     buttons(out, view) {
-      out.gun ||= held('gun'); out.boost ||= held('boost'); out.use ||= held('use'); out.fireHeld ||= held('fire');
-      out.fire ||= fresh.has('fire'); out.swap ||= fresh.has('swap'); out.flare ||= fresh.has('flare');
+      if (!rolls()) { out.gun ||= held('gun'); out.fireHeld ||= held('fire'); out.fire ||= fresh.has('fire'); }
+      out.boost ||= held('boost'); out.use ||= held('use');
+      out.swap ||= fresh.has('swap'); out.flare ||= fresh.has('flare');
       view.view ||= fresh.has('view'); view.pause ||= fresh.has('pause'); view.missileCam ||= fresh.has('cam');
       fresh.clear(); labels();
     },

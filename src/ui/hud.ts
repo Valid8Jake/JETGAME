@@ -57,7 +57,7 @@ export function createHud(stage: HTMLElement): Hud {
       stage.dataset.view = rig.missile?.full ? 'missile' : rig.view;
       p1.style.display = inside ? 'none' : 'flex'; p2.style.display = inside || m.hideWeapons ? 'none' : 'flex';
       hint.style.top = inside ? '440px' : ''; hint.style.bottom = inside ? '' : '36px'; hint.style.visibility = hint.textContent ? '' : 'hidden';
-      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
+      set(big, m.title, m.titleColour ?? CREAM); set(sub, m.sub, m.subColour ?? CREAM); set(alert, m.alert, '#ff7a4d'); alert.style.top = m.meter ? '204px' : '168px'; set(hint, g.settings.hints && !(g.goggles?.on && Math.abs(g.goggles.pose.yaw) > 0.5) ? m.hint : '', CREAM);
       const lk = (m.topLeft ?? []).join('|');
       if (lk !== leftKey) { leftKey = lk; left.replaceChildren(...(m.topLeft ?? []).map((t, i) => mono(t, i ? 30 : 44, { marginBottom: 8, textShadow: SHADOW, whiteSpace: 'nowrap' }))); }
       const pk = JSON.stringify(m.parts ?? []);
@@ -77,9 +77,11 @@ export function createHud(stage: HTMLElement): Hud {
         const behind = v.z > 0; v.applyMatrix4(cam.projectionMatrix);
         // The picture fills the window, which may be wider or taller than the stage.
         const box = document.querySelector('#view') ?? document.documentElement, scale = Math.min(box.clientWidth / 1440, box.clientHeight / 810), sx = box.clientWidth / scale / 1440, sy = box.clientHeight / scale / 810;
-        let x = v.x * sx, y = v.y * sy;
+        let x = v.x * sx, y = v.y * sy, edge = false;
         const rim = g.goggles?.on ? 0.84 : 1;
-        if (behind || Math.abs(x) > 0.94 * rim || Math.abs(y) > 0.86 * rim) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / (0.92 * rim), Math.abs(y) / (0.82 * rim), 1e-6); if (behind || e > 1) { x /= e; y /= e; } }
+        if (behind || Math.abs(x) > 0.94 * rim || Math.abs(y) > 0.86 * rim) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / (0.92 * rim), Math.abs(y) / (0.82 * rim), 1e-6); if (behind || e > 1) { x /= e; y /= e; edge = true; } }
+        // On touch the top row, the stick and the buttons cover the edges, so off-screen markers stop short of them.
+        if (edge && document.documentElement.dataset.input === 'touch') { const low = Math.abs(x) > 0.34 ? -0.1 : -0.62; x = Math.max(-0.88, Math.min(0.74, x)); y = Math.max(low, Math.min(0.52, y)); }
         q.el.style.display = ''; q.el.style.transform = `translate(${Math.round(720 + x * 720)}px, ${Math.round(405 - y * 405)}px)`;
       });
       for (let i = m.markers.length; i < pool.length; i++) pool[i].el.style.display = 'none';

@@ -58,7 +58,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
   });
   const quad = new Scene(); { const m = new Mesh(new PlaneGeometry(2, 2), post); m.frustumCulled = false; quad.add(m); }
 
-  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 }, goggles = false, shed = false;
+  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, steady = 0, before = 0, capped = false, last = 0, fpsCap = 0, inset = { x: 0, y: 0 }, goggles = false, shed = false;
   /** Phones draw fewer pixels and smaller shadows, and give shadows up sooner. */
   const phone = matchMedia('(pointer: coarse)').matches && navigator.maxTouchPoints > 0;
   let touched = false;
@@ -120,8 +120,10 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
       const touch = document.documentElement.dataset.input === 'touch';
       if (touch !== touched) { touched = touch; layout(); }
       // Late frames for two seconds turn shadows off, two more draw fewer pixels. It stays that way until the settings change.
-      slow = ms > (fpsCap && fpsCap < 60 ? 40 : 24) ? slow + dt : 0;
-      if (slow > 2000 && !(globalThis as { keepQuality?: boolean }).keepQuality) { slow = 0; if (shadowsOn) shadowsOn = false; else if (!shed && !goggles) { shed = true; layout(); } }
+      slow = !capped && ms > (fpsCap && fpsCap < 60 ? 40 : 24) ? slow + dt : 0;
+      // Phones saving battery hold the page at 30 frames a second. If drawing less changes nothing, that is why: put it all back.
+      if (shed && !capped && (steady += dt) > 2000) { capped = true; if (ms > before * 0.88 && before < 36) { shadowsOn = true; shed = false; layout(); } }
+      if (slow > 2000 && !(globalThis as { keepQuality?: boolean }).keepQuality) { slow = 0; if (shadowsOn) { shadowsOn = false; before = ms; } else if (!shed && !goggles) { shed = true; steady = 0; layout(); } }
       light.uShadowOn.value = shadowsOn ? 1 : 0;
       gl.info.reset();
       if (frame % 15 === 1 || frame < 4) mark(a.scene);
@@ -138,7 +140,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
       gl.setViewport(0, 0, main.width, main.height);
     },
     resize(w, h) { css = { w, h }; layout(); },
-    apply(s) { size = s.pixels; soft = s.flash === 'soft'; fpsCap = s.fps; shadowsOn = true; shed = false; slow = 0; layout(); },
+    apply(s) { size = s.pixels; soft = s.flash === 'soft'; fpsCap = s.fps; shadowsOn = true; shed = capped = false; slow = 0; layout(); },
     setGoggles(on) { goggles = on; layout(); },
     setLook(l, night) {
       sky.set(l);

@@ -42,7 +42,9 @@ export const link = { together: (_g: Game) => true };
 
 type Place = { pos: Vector3; quat: Quaternion };
 /** OUTRO leaves room for the replay of the winning kill, which starts from `end`. */
-const START_GAP = 7200, EDGE = 7600, OUTRO = 4.6;
+const START_GAP = 7200, EDGE = 7600, CEILING = 6000, OUTRO = 4.6;
+/** Seconds outside the fight before the jet is lost and the point with it, so nobody can lead and leave. */
+const LEAVE = 12;
 
 /** Highest ground on the way from (x, z) for `far` metres along (dx, dz), looking a wing to each side. */
 function ridge(w: World, x: number, z: number, dx: number, dz: number, far: number): number {
@@ -100,7 +102,8 @@ export function createDuel(setup: MatchSetup): Mode {
   let g: Game, off = () => {}, best: Moment | null = null, over = 0, ended = false, lastKill = -99, pass = Infinity;
   /** When both were in and the fight began. */
   let began = -1;
-  const places: Record<string, Place> = {};
+  const places: Record<string, Place> = {}, away: Record<string, number> = {};
+  const outside = (s: JetState) => Math.hypot(s.pos.x, s.pos.z) > EDGE || s.pos.y > CEILING;
   const jet = (id: string): JetState | undefined => g.jets.get(id);
   const foe = (id: string) => (id === mine.id ? other.id : mine.id);
   const remember = (score: number, text: string) => { if (!best || score > best.score) best = { score, text }; };
@@ -222,6 +225,11 @@ export function createDuel(setup: MatchSetup): Mode {
       for (const p of setup.players) {
         const s = jet(p.id);
         if (!s) continue;
+        away[p.id] = s.alive && outside(s) ? (away[p.id] ?? 0) + dt : 0;
+        if (s.local && away[p.id] > LEAVE) {
+          away[p.id] = 0; s.hull = 0; s.alive = false;
+          g.bus.emit({ t: 'down', target: s.id, by: s.id, weapon: 'left', dist: 0, pos: s.pos.toArray(), streak: 0 });
+        }
         // Never leave anyone stuck, even if the news of their end went missing.
         if (s.local && !s.alive && !out.has(p.id)) fell(p.id);
         const left = out.get(p.id);
@@ -245,12 +253,12 @@ export function createDuel(setup: MatchSetup): Mode {
         });
       }
       const point = Math.max(points[mine.id], points[other.id]) === rule.goal - 1, back = out.get(mine.id);
-      const lost = Math.hypot(me.pos.x, me.pos.z) > EDGE;
+      const lost = outside(me), high = me.pos.y > CEILING;
       const m: HudModel = { title: `${points[mine.id]} : ${points[other.id]}`, sub: point ? 'MATCH POINT' : `FIRST TO ${rule.goal}`, markers };
       if (over || ended) { m.sub = won() ? 'YOU WIN' : 'YOU LOSE'; m.subColour = won() ? MINT : RED; }
       else if (back !== undefined) m.alert = `BACK IN ${Math.max(1, Math.ceil(back))}`;
       else if (me.threat) m.alert = 'MISSILE';
-      else if (lost) m.alert = 'TURN BACK';
+      else if (lost) m.alert = `${high ? 'TOO HIGH, GO DOWN' : 'TURN BACK'}  ${Math.max(0, Math.ceil(LEAVE - (away[mine.id] ?? 0)))}`;
       else if (began >= 0 && g.time - began < 2) m.alert = 'FIGHT';
       if (!over && back === undefined && me.safe > 0) m.hint = `PROTECTED ${Math.ceil(me.safe)}`;
       return m;
