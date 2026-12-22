@@ -64,7 +64,7 @@ export class Mixer {
 
   setSpace(map: string) {
     const id = map === 'canyon' ? 'space.canyon' : map === 'snow' ? 'space.snow' : 'space.islands';
-    if (id !== this.space) { this.space = id; this.echo.buffer = this.bank.get(id, 0); }
+    if (id !== this.space) { this.space = id; this.echo.buffer = this.bank.echo(id, 0); }
   }
   /** Turn a group down by `by` dB for `sec` seconds. Overlapping ducks do not add up: the deepest wins. */
   duck(b: BusName, by: number, sec: number, tau = 0.012) {

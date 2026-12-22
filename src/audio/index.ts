@@ -31,7 +31,7 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
       try { ctx = new make({ latencyHint: 'interactive' }); build(); sound.play('menu.wake'); }
       catch (e) { ctx = null; desk = null; console.info('No sound on this machine:', e); return; }
     }
-    if (ctx instanceof AudioContext && ctx.state !== 'running' && !document.hidden) await ctx.resume().catch(() => {});
+    if (ctx instanceof AudioContext && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden) await ctx.resume().catch(() => {});
   };
 
   /** Screens, the shared menu keys and the page listener may all report one press. One press makes one sound, and the most particular wins. */
@@ -106,11 +106,24 @@ export function createSound(settings: Settings, offline?: BaseAudioContext): Sou
     },
   };
 
+  // Sound must never stop a match or a menu: after an error the game goes on in silence.
+  if (!offline) {
+    const mute = (e: unknown) => {
+      console.error('Sound is off after an error:', e);
+      desk = null;
+      if (ctx instanceof AudioContext) void ctx.close().catch(() => {});
+    };
+    for (const k of ['kill', 'play', 'loop', 'duck', 'update'] as const) {
+      const f = sound[k] as (...a: unknown[]) => void;
+      (sound as unknown as Record<string, unknown>)[k] = (...a: unknown[]) => { try { f(...a); } catch (e) { mute(e); } };
+    }
+  }
+
   if (!offline && typeof document !== 'undefined') {
     // The first press of anything turns sound on, and any press brings it back after a call or a lock screen.
     for (const t of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventListener(t, () => void unlock(), { capture: true, passive: true });
     document.addEventListener('visibilitychange', () => { if (ctx instanceof AudioContext) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => {}); });
-    listenToMenus((id, o) => { if (desk) menu(desk.mixer, id, o); }, () => !!desk && again(desk.mixer.now), () => desk?.mixer.now ?? 0, () => !!game && stillFor < 0.25);
+    listenToMenus((id, o) => { if (desk) try { menu(desk.mixer, id, o); } catch (e) { console.error(e); } }, () => !!desk && again(desk.mixer.now), () => desk?.mixer.now ?? 0, () => !!game && stillFor < 0.25);
   }
   return sound;
 }

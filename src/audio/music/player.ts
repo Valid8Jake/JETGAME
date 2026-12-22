@@ -47,7 +47,7 @@ export class Music {
 
   update() {
     const now = this.m.now;
-    this.hall.buffer ??= this.bank.get('space.hall', 0);
+    this.hall.buffer ??= this.bank.echo('space.hall', 0);
     const lifted = now >= this.liftFrom && now < this.liftUntil;
     glide(this.liftGain.gain, lifted ? db(3.5) : 1, now, 0.25);
     if (this.at < now) { this.at = now + 0.06; }

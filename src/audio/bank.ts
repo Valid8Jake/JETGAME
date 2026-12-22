@@ -29,7 +29,13 @@ export const jobs = (): [string, number][] => {
   return all.sort((a, b) => late(a[0]) - late(b[0]) || a[1] - b[1]);
 };
 
-export interface Bank { get(id: string, take: number): AudioBuffer | null; ready(): number; all: Promise<void> }
+export interface Bank { get(id: string, take: number): AudioBuffer | null; echo(id: string, take: number): AudioBuffer | null; ready(): number; all: Promise<void> }
+/** The same sound at another sample rate. */
+export function resample(d: Float32Array, from: number, to: number): Float32Array<ArrayBuffer> {
+  const out = new Float32Array(Math.max(1, Math.round((d.length * to) / from)));
+  for (let i = 0; i < out.length; i++) { const x = (i * from) / to, k = Math.floor(x), a = d[k] ?? 0; out[i] = a + ((d[k + 1] ?? 0) - a) * (x - k); }
+  return out;
+}
 export function createBank(ctx: () => BaseAudioContext | null): Bank {
   const raw = new Map<string, Take>(), buffers = new Map<string, AudioBuffer>(), list = jobs();
   let done = 0, finished = () => {};
@@ -49,7 +55,7 @@ export function createBank(ctx: () => BaseAudioContext | null): Bank {
     w.onmessage = (e: MessageEvent<{ id: string; k: number; t: Take }>) => { take(e.data.id, e.data.k, e.data.t); if (done === list.length) w.terminate(); };
     w.onerror = (e) => { e.preventDefault(); w.terminate(); here(done); };
   } catch { here(0); }
-  return {
+  const bank: Bank = {
     all, ready: () => done / list.length,
     get(id, k) {
       const key = `${id}#${k}`, c = ctx();
@@ -61,5 +67,16 @@ export function createBank(ctx: () => BaseAudioContext | null): Bank {
       buffers.set(key, b); raw.delete(key);
       return b;
     },
+    /** For a convolver. It refuses any buffer that is not at the context's own rate, which is 48 kHz on most Macs. */
+    echo(id, k) {
+      const b = bank.get(id, k), c = ctx();
+      if (!b || !c || b.sampleRate === c.sampleRate) return b;
+      // The convolvers do not normalise, and more samples a second would add up louder.
+      const chans = Array.from({ length: b.numberOfChannels }, (_, i) => resample(b.getChannelData(i), b.sampleRate, c.sampleRate).map((v) => (v * b.sampleRate) / c.sampleRate));
+      const out = c.createBuffer(chans.length, chans[0].length, c.sampleRate);
+      chans.forEach((d, i) => out.copyToChannel(d, i));
+      return out;
+    },
   };
+  return bank;
 }

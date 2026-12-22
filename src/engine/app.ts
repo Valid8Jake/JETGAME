@@ -12,6 +12,9 @@ import { loadProfile, saveProfile } from './profile';
 
 export const STAGE_W = 1440, STAGE_H = 810;
 
+/** Said on the menu, so a screenshot is enough to find the fault. */
+const why = (e: unknown) => String((e as Error)?.message ?? e).slice(0, 110);
+
 export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & { freeFlight(map: string): MatchSetup } {
   const profile = loadProfile();
   let match: Match | null = null, last: MatchSetup | null = null, overlay: HTMLElement | null = null;
@@ -43,7 +46,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
     async play(setup) {
       app.quit(); close(); trail.length = 0; last = structuredClone(setup);
       try { match = createMatch(app, setup, stage); app.input.capture(true); }
-      catch (e) { console.error(e); match = null; app.go('main', { message: 'That level would not start. Back at the menu.' }); }
+      catch (e) { console.error(e); match = null; app.go('main', { message: `That level would not start. ${why(e)}` }); }
     },
     pause(on) {
       if (!match) return;
@@ -83,7 +86,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
       fit();
     }
     try { if (match) match.frame(dt, draw); else app.sound.update(dt, null, menuCam); }
-    catch (e) { console.error(e); if (match) { try { app.quit(); } catch { match = null; } app.go('main', { message: 'The match stopped. Back at the menu.' }); } }
+    catch (e) { console.error(e); if (match) { try { app.quit(); } catch { match = null; } app.go('main', { message: `The match stopped. ${why(e)}` }); } }
   };
   /** Tests step the clock by hand: window.__step(ms). */
   if (new URLSearchParams(location.search).has('step')) {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bake, jobs, RECIPES, takesOf } from './bank';
+import { bake, jobs, RECIPES, resample, takesOf } from './bank';
 import { peak, SR, type Buf } from './dsp';
 import { ALIAS, metaOf, SOUNDS, step } from './ids';
 import { stuff } from './listen';
@@ -34,6 +34,14 @@ describe('sound', () => {
     expect(takesOf('kill.boom')).toBeGreaterThanOrEqual(5);
     expect(chans('kill.boom', 1)[0].slice(500, 600)).not.toEqual(chans('kill.boom', 2)[0].slice(500, 600));
     expect(chans('kill.tick')[0].length).toBeLessThan(SR * 0.12);
+  });
+  it('makes the echo the same length and shape at any sample rate', () => {
+    const wave = Float32Array.from({ length: 4410 }, (_, i) => Math.sin(i / 40));
+    for (const rate of [44100, 48000, 96000]) {
+      const out = resample(wave, 44100, rate);
+      expect(out.length).toBe(rate / 10);
+      for (let i = 0; i < out.length - 3; i += 97) expect(out[i]).toBeCloseTo(Math.sin((i * 44100) / rate / 40), 3);
+    }
   });
   it('writes whole bars', () => {
     expect([ROAD.length, TUNE.length, BATTLE.length, CALL.length]).toEqual([16, 16, 16, 16]);
