@@ -11,7 +11,7 @@ const def: ScreenDef = {
     let foot = false;
     const body = at({ inset: 0 }), picture = svg(PS5), found = mono('', 25, { position: 'absolute', left: 40, top: 546, color: '#cfc6e8', whiteSpace: 'nowrap' });
     found.setAttribute('role', 'status');
-    wall(root); root.append(heading('PS5 controller'), deviceTabs(app, 'controller'), menuButton(app, 364), picture, body, found);
+    wall(root); root.append(picture, body, found, heading('PS5 controller'), deviceTabs(app, 'controller'), menuButton(app, 364));
     const draw = (focus?: string) => {
       const s = app.profile.settings, where: Where = foot ? 'foot' : 'air', row = s.bindings.ps5[where];
       const label = (a: Action) => codeName(row[a]?.[0] ?? row[a]?.[1], 'ps5');

@@ -12,7 +12,7 @@ const def: ScreenDef = {
   mount(root, app) {
     let foot = false;
     const body = at({ inset: 0 });
-    wall(root); root.append(heading('Mouse and keys'), deviceTabs(app, 'keys'), menuButton(app, 364), body);
+    wall(root); root.append(body, heading('Mouse and keys'), deviceTabs(app, 'keys'), menuButton(app, 364));
     const draw = (focus?: string) => {
       const s = app.profile.settings, where: Where = foot ? 'foot' : 'air', row = s.bindings.mouse[where];
       const name = (a: Action) => codeName(row[a]?.[0] ?? row[a]?.[1], 'mouse');

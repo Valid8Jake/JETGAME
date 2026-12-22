@@ -12,7 +12,7 @@ const def: ScreenDef = {
     let cal: Calibrator | null = null, at0 = -1, wait: Action | null = null, line = false, note = '', gone = false, stop: AbortController | null = null, raf = 0, key = '', rest: number[][] = [];
     const row = () => app.profile.settings.bindings.dji.air;
     const body = at({ inset: 0 }), picture = svg(DJI), dots = [...picture.querySelectorAll<SVGElement>('[data-stick]')];
-    wall(root); root.append(heading('DJI controller'), deviceTabs(app, 'dji'), menuButton(app, 364), picture, body);
+    wall(root); root.append(picture, body, heading('DJI controller'), deviceTabs(app, 'dji'), menuButton(app, 364));
     const mine = () => allPads().filter((p) => kindOf(p) === 'dji');
     const known = () => mine().find((p) => extras.dji[p.id]);
     const drone = () => { const p = known(); return p ? extras.dji[p.id].drone : style; };
