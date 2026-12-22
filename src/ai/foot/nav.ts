@@ -1,19 +1,19 @@
 /**
- * Finding a way on foot. There is no map to prepare: spots 0.7 m apart are tried with world.sweep the first time someone
+ * Finding a way on foot. There is no map to prepare: spots 0.7 m apart are tried the first time someone
  * needs them and remembered, so stairs, roofs and rooms all work. After a blast the spots near what broke are forgotten.
  */
-import type { World } from '@/contracts';
 import { Vector3 } from '@/core/math';
-import { floorAt, STEP, wayClear } from './body';
+import { STEP } from './body';
+import type { Solids } from './solids';
 
 export const CELL = 0.7;
 export interface Node { x: number; y: number; z: number; pos: Vector3; next: (Node | null | undefined)[]; dead: boolean; /** Search bookkeeping. */ run: number; g: number; f: number; from: Node | null; shut: boolean }
 export interface Search { done: boolean; path: Vector3[] | null; /** Reached the place asked for, not just near it. */ whole: boolean; goal: Vector3; dropped: boolean }
 interface Job extends Search { start: Vector3; it: Generator<number> | null }
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-const TRY = 12, MOST = 9000;
+const TRY = 3, MOST = 9000;
 
-export function createNav(w: World) {
+export function createNav(w: Solids) {
   const cols = new Map<number, Node[]>(), jobs: Job[] = [];
   let run = 0, version = 0, tried = 0;
   const key = (x: number, z: number) => (x + 32768) * 65536 + z + 32768;
@@ -31,8 +31,10 @@ export function createNav(w: World) {
     const had = n.next[i];
     if (had !== undefined) return had;
     tried++;
-    const [dx, dz] = DIRS[i], x = (n.x + dx) * CELL, z = (n.z + dz) * CELL, y = floorAt(w, x, n.y, z, STEP);
-    const to = y !== null && wayClear(w, n.pos, x, y, z) ? spot(n.x + dx, n.z + dz, y) : null;
+    const [dx, dz] = DIRS[i], x = (n.x + dx) * CELL, z = (n.z + dz) * CELL, mid = w.floor(n.pos.x + dx * CELL * 0.5, n.y, n.pos.z + dz * CELL * 0.5, STEP);
+    // Half way first: stairs climb more than one step in a whole spot.
+    const y = mid === null ? null : w.floor(x, mid, z, STEP);
+    const to = y !== null && w.clear(n.pos, x, y, z) ? spot(n.x + dx, n.z + dz, y) : null;
     return (n.next[i] = to);
   };
   const near = (p: Vector3): Node | null => {
@@ -40,9 +42,9 @@ export function createNav(w: World) {
     let best: Node | null = null, far = 1e9;
     for (let r = 0; r < 3 && !best; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-      const x = (cx + i) * CELL, z = (cz + j) * CELL, y = floorAt(w, x, p.y + 0.1, z, 1.2);
+      const x = (cx + i) * CELL, z = (cz + j) * CELL, y = w.floor(x, p.y + 0.1, z, 1.2);
       if (y === null) continue;
-      const d = Math.hypot(x - p.x, z - p.z) + (wayClear(w, p, x, y, z) ? 0 : 3);
+      const d = Math.hypot(x - p.x, z - p.z) + (w.clear(p, x, y, z) ? 0 : 3);
       if (d < far) { far = d; best = spot(cx + i, cz + j, y); }
     }
     return best;
@@ -90,7 +92,7 @@ export function createNav(w: World) {
   }
   /** Leave out the corners nobody would walk. */
   const pull = (start: Vector3, pts: Vector3[], end: Vector3 | null): Vector3[] => {
-    if (end && pts.length && wayClear(w, pts[pts.length - 1], end.x, pts[pts.length - 1].y, end.z)) pts.push(new Vector3(end.x, pts[pts.length - 1].y, end.z));
+    if (end && pts.length && w.clear(pts[pts.length - 1], end.x, pts[pts.length - 1].y, end.z)) pts.push(new Vector3(end.x, pts[pts.length - 1].y, end.z));
     const out: Vector3[] = [];
     let at = start, i = 0;
     while (i < pts.length) {
@@ -101,14 +103,14 @@ export function createNav(w: World) {
     return out;
   };
   const straight = (a: Vector3, b: Vector3): boolean => {
-    if (Math.abs(a.y - b.y) > 0.3 || !wayClear(w, a, b.x, b.y, b.z)) return false;
+    if (Math.abs(a.y - b.y) > 0.3 || !w.clear(a, b.x, b.y, b.z)) return false;
     const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.5);
-    for (let i = 1; i < n; i++) { const f = floorAt(w, a.x + ((b.x - a.x) * i) / n, Math.max(a.y, b.y), a.z + ((b.z - a.z) * i) / n, 0.8); if (f === null) return false; }
+    for (let i = 1; i < n; i++) { const f = w.floor(a.x + ((b.x - a.x) * i) / n, Math.max(a.y, b.y), a.z + ((b.z - a.z) * i) / n, 0.8); if (f === null) return false; }
     return true;
   };
   return {
     get version() { return version; },
-    near, next,
+    near, next, clear: w.clear,
     ask(start: Vector3, goal: Vector3): Search { const j: Job = { start: start.clone(), goal: goal.clone(), it: null, done: false, path: null, whole: false, dropped: false }; jobs.push(j); return j; },
     /** One search at a time, a set amount of work each tick. Counted, not timed, so it runs the same every time. */
     work(budget = 700) {
@@ -139,7 +141,7 @@ export function createNav(w: World) {
         if (!l) continue;
         for (const n of l) n.next.fill(undefined);
         // The floor itself may have gone or moved. Paths already planned are planned again.
-        const keep = l.filter((n) => { const f = floorAt(w, n.pos.x, n.y, n.pos.z, STEP); return !(n.dead = f === null || Math.abs(f - n.y) > 0.1); });
+        const keep = l.filter((n) => { const f = w.floor(n.pos.x, n.y, n.pos.z, STEP); return !(n.dead = f === null || Math.abs(f - n.y) > 0.1); });
         if (keep.length) cols.set(key(x, z), keep); else cols.delete(key(x, z));
       }
     },

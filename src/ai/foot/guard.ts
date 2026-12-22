@@ -5,11 +5,11 @@ import { createAgent, HURRY, RUN, WALK } from './agent';
 import { eyeOf } from './body';
 import { type Cover, findCover, stillCover } from './cover';
 import type { Nav } from './nav';
-import type { Known } from './sight';
+import { type Known, open } from './sight';
 import type { FootSkill } from './skill';
 
 export type GuardKind = 'yard' | 'tower' | 'room' | 'target';
-export interface Post {
+export interface GuardPost {
   id: string; kind: GuardKind; at: Vector3;
   /** Heading it stands and looks along: 0 is -Z, + turns left. */
   yaw: number;
@@ -30,7 +30,7 @@ export interface Squad {
 const LEASH: Record<GuardKind, number> = { yard: 60, tower: 3, room: 9, target: 6 };
 const eye = new Vector3(), v = new Vector3();
 
-export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: Post, skill: FootSkill, seed: number) {
+export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: GuardPost, skill: FootSkill, seed: number) {
   const me = createAgent(g, nav, s, skill, seed), r = me.rng, spot = new Vector3().copy(post.at), look = new Vector3();
   let state: GuardState = 'patrol', kind = post.kind, t = r.range(0, 2), leg = 0, wary = false, startle = 0, shouted = 0;
   let cover: Cover | null = null, sub: 'find' | 'run' | 'hide' | 'peek' | 'open' = 'find', hold = 0, seek = 0, blind = 0, cycles = 0, range = 9 + r.range(0, 9), duck = 0, left = 0, bursts = 0, told = false;
@@ -39,7 +39,20 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: P
   const free = () => kind === 'yard';
   const inLeash = (p: Vector3) => Math.hypot(p.x - post.at.x, p.z - post.at.z) < LEASH[kind];
 
+  /** Helicopters in range of a tower, nearest first. */
+  const chopper = () => {
+    let best = null, far = 260;
+    for (const j of g.jets.values()) { const d = j.pos.distanceTo(s.pos); if (j.alive && j.team !== s.team && !j.onDeck && j.loadout.jet === 'uh60' && d < far && open(g, eyeOf(s, eye), j.pos)) { far = d; best = j; } }
+    return best;
+  };
+  let bird: ReturnType<typeof chopper> = null, scan = r.range(0, 0.5), warm = 0;
   const patrol = (dt: number) => {
+    if (kind === 'tower') {
+      if ((scan -= dt) < 0) { scan = 0.5; bird = chopper(); }
+      // The same slow first shot as for people.
+      warm = bird ? warm + dt : 0;
+      if (bird && warm > skill.first + 0.6) { me.potshot(v.copy(bird.pos), bird.id, dt); return; }
+    }
     s.aiming = wary;
     if (post.route?.length && kind !== 'tower') {
       if (me.moving) return;
@@ -82,10 +95,10 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: P
       if (me.bursting) { me.fire(k, dt); hold = 0.35; } else { me.aimAt(k); if (ready && hold < 0 && squad.may(s.id, k.who.id)) me.burst(Math.round(between(skill.burst))); }
       return;
     }
-    if (cover && seek < 0) { seek = 0.4; if (!stillCover(g, cover, eye)) { cover = null; sub = 'find'; } }
+    if (cover && seek < 0) { seek = 0.4; if (!stillCover(g, cover, eye)) { cover = null; sub = 'find'; me.burst(0); squad.done(s.id); } }
     if (!cover && (sub === 'find' || seek < 0) && squad.turn()) {
       seek = 1.6;
-      cover = findCover(g, nav, s, { eye, reach: free() ? 16 : LEASH[kind] * 1.5, range: free() ? range : d, taken: squad.taken(s.id), leash: { at: post.at, r: LEASH[kind] }, seed: seed + cycles });
+      cover = findCover(g, nav, s, { eye, reach: free() ? 20 : LEASH[kind] * 1.5, range: free() ? range : d, taken: squad.taken(s.id), leash: { at: post.at, r: LEASH[kind] }, seed: seed + cycles });
       if (cover) { sub = 'run'; me.look(null); me.go(cover.at, RUN); } else sub = 'open';
     }
     if (sub === 'find') { me.aimAt(k); return; }
@@ -117,8 +130,12 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: P
     }
     // Nothing to hide behind: kneel, shoot, shift about.
     s.crouch = !me.moving; me.aimAt(k);
-    if (me.bursting) { if (k.seen && me.fire(k, dt)) { squad.done(s.id); hold = between(skill.hide) * 0.7; } }
-    else if (k.seen && ready && hold < 0 && squad.may(s.id, k.who.id)) me.burst(Math.round(between(skill.burst)));
+    if (me.bursting) { if (k.seen && me.fire(k, dt)) {
+      squad.done(s.id); hold = between(skill.hide) * 0.7;
+      const near = nav.around(s.pos, 6, 160).filter((n) => inLeash(n.pos) && n.pos.distanceTo(s.pos) > 2);
+      if (near.length && kind !== 'tower') me.go(near[r.int(near.length)].pos, RUN);
+    } }
+    else if (k.seen && ready && hold < 0 && !me.moving && squad.may(s.id, k.who.id)) me.burst(Math.round(between(skill.burst)));
     if (!k.seen && k.lost > 2.5 && free() && !me.moving) me.go(k.pos, HURRY);
   };
   return {

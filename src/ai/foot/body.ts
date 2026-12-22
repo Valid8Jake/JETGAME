@@ -20,18 +20,6 @@ export function floorAt(w: World, x: number, y: number, z: number, drop: number)
   if (hit?.what === 'block' && hit.dist > 0) { const top = hit.pos.y - r * 0.7; if (f === null || top > f) f = top; }
   return f;
 }
-/** Nothing in the way of a body going from one spot to another on the same level. */
-export function wayClear(w: World, from: Vector3, x: number, y: number, z: number, tall = TALL): boolean {
-  const lift = Math.max(0, y - from.y);
-  for (const h of [0.82, tall - 0.3]) {
-    a.set(from.x, from.y + h + lift, from.z); b.set(x, y + h, z);
-    // Going down, keep the ray level so the edge just left does not count.
-    if (y < from.y) b.y = a.y;
-    const hit = w.sweep(a, b, RADIUS);
-    if (hit) return false;
-  }
-  return true;
-}
 export interface Body { fall: number; ground: boolean }
 /** Walk by (dx, dz), slide along walls, step up, fall. Returns the landing speed, 0 if it did not land. */
 export function moveBody(w: World, s: Soldier, body: Body, dx: number, dz: number, dt: number): number {

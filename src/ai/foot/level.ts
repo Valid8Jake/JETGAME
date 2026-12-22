@@ -2,12 +2,11 @@
 import { Scene, Vector3 } from 'three';
 import type { BlockDef, Boom, Broken, World } from '@/contracts';
 import { createStructures } from '@/world/structures';
-import type { Post } from './guard';
+import type { Post, RaidSite } from '@/raid/types';
 
 const box = (x: number, y: number, z: number, w: number, h: number, d: number, color: string, strength: number, anchor = false): BlockDef => ({ pos: [x, y + h / 2, z], size: [w, h, d], color, strength, anchor });
 const CRATE = '#7d8a58', WALL = '#c99a7a', FLOOR = '#8a6248';
-export const at = (x: number, y: number, z: number) => new Vector3(x, y, z);
-export function createTestLevel(look = {} as World['look']): World & { posts: Post[] } {
+export function createTestLevel(look = {} as World['look']): { world: World; site: RaidSite } {
   const crates = [[-9, 2], [-3, -4], [5, 0], [11, -6], [-13, -8], [2, 9], [-7, 12], [9, 11]].map(([x, z], i) => ({ id: `crate-${i}`, def: { id: `crate-${i}`, blocks: [box(0, 0, 0, 2, 1.1, 1.2, CRATE, 1, true)] }, x, y: 0, z, yaw: 0 }));
   // House: 14 x 10, door in the +Z side, stairs up the left, a room on top.
   const h: BlockDef[] = [];
@@ -31,16 +30,17 @@ export function createTestLevel(look = {} as World['look']): World & { posts: Po
   const structures = [...crates, { id: 'house', def: { id: 'test-house', blocks: h }, x: 0, y: 0, z: -22, yaw: 0 }, { id: 'tower', def: { id: 'test-tower', blocks: t }, x: 18, y: 0, z: -14, yaw: 0 }];
   const ground = () => 0, built = createStructures(structures, ground), scene = new Scene();
   scene.add(built.root);
+  const post = (id: string, kind: Post['kind'], x: number, y: number, z: number, yaw: number, o: Partial<Post> = {}): Post => ({ id, kind, x, y, z, yaw, ...o });
   const posts: Post[] = [
-    { id: 'yard-1', kind: 'yard', at: at(-10, 0, -10), yaw: Math.PI, route: [at(-10, 0, -10), at(8, 0, -9), at(8, 0, 4), at(-10, 0, 5)] },
-    { id: 'yard-2', kind: 'yard', at: at(3, 0, -14), yaw: Math.PI },
-    { id: 'yard-3', kind: 'yard', at: at(-3, 0, -14), yaw: Math.PI },
-    { id: 'tower-1', kind: 'tower', at: at(18, 6.3, -14), yaw: Math.PI * 0.75 },
-    { id: 'room-1', kind: 'room', at: at(4, 0.2, -24), yaw: Math.PI / 2 },
-    { id: 'target', kind: 'target', at: at(4, 3.4, -23), yaw: Math.PI / 2 },
+    post('yard-1', 'yard', -10, 0, -10, Math.PI, { route: [[-10, 0, -10], [8, 0, -9], [8, 0, 4], [-10, 0, 5]] }),
+    post('yard-2', 'yard', 3, 0, -14, Math.PI),
+    post('yard-3', 'yard', -3, 0, -14, Math.PI),
+    post('tower-1', 'tower', 18, 6.3, -14, Math.PI * 0.75),
+    post('room-1', 'room', 4, 0.2, -24, Math.PI / 2),
+    post('target', 'target', 4, 3.4, -23, Math.PI / 2),
   ];
-  return {
-    scene, map: 'compound', spec: { map: 'compound', seed: 1 }, look, water: null, route: [], posts,
+  const world: World = {
+    scene, map: 'compound', spec: { map: 'compound', seed: 1 }, look, water: null, route: [], near: built.near,
     height: ground, ground, normal: (_x, _z, o) => o.set(0, 1, 0),
     spawn: () => { throw new Error('no jets here'); },
     sweep(a, b, r) {
@@ -54,4 +54,5 @@ export function createTestLevel(look = {} as World['look']): World & { posts: Po
     update(dt, cam) { built.update(dt, new Vector3().setFromMatrixPosition(cam.matrixWorld), () => {}); },
     dispose() { built.dispose(); },
   };
+  return { world, site: { posts, rooms: [{ id: 'office', name: 'Office', min: [-7, 3.4, -27], max: [7, 6.4, -17] }] } as unknown as RaidSite };
 }

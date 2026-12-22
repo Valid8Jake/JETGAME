@@ -6,23 +6,17 @@ import { eyeOf, facing } from './body';
 import { type Cover, findCover, stillCover } from './cover';
 import type { Nav } from './nav';
 import { open } from './sight';
+import type { Guards } from '@/raid/types';
 import type { FootSkill } from './skill';
 
-export type MateOrder =
-  /** Stay near someone, usually the player. */
-  | { do: 'follow'; who: string }
-  /** Go there and wait, e.g. beside the door. Shoots only what it sees. */
-  | { do: 'hold'; at: Vector3; yaw: number }
-  /** Straight there as fast as it can, e.g. back to the helicopter. */
-  | { do: 'run'; to: Vector3 };
+export type MateOrder = Parameters<Guards['order']>[1];
 /** Good company, but the player should win the fight. */
 export const MATE: FootSkill = { notice: 0.35, first: 0.5, react: 0.25, spread: 0.045, damage: 14, burst: [2, 4], hide: [0.9, 1.8], guns: 9 };
-export const PICKUP = 1.4;
 const eye = new Vector3(), v = new Vector3();
 
-export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, first: MateOrder, seed: number) {
+export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, seed: number) {
   const me = createAgent(g, nav, s, MATE, seed), r = me.rng;
-  let order = first, cover: Cover | null = null, up = false, hold = 0, seek = 0, helping = 0, lost = 0;
+  let order: MateOrder | null = null, cover: Cover | null = null, up = false, hold = 0, seek = 0, helping = '', helped = 0, lost = 0;
   const place = new Vector3();
   const shoot = (dt: number, near: Vector3): boolean => {
     const k = me.sight.worst(s);
@@ -43,28 +37,30 @@ export function createMate(g: Game, nav: Nav, s: Soldier, loud: () => boolean, f
   };
   return {
     s, me,
-    /** Seconds spent beside a downed friend. The one who owns that soldier gets them up at PICKUP. */
-    get helping() { return helping; },
-    set order(o: MateOrder) { order = o; cover = null; lost = 0; }, get order() { return order; },
+    /** Who it is getting back up, and for how many seconds so far. */
+    get helping() { return helping; }, get helped() { return helped; }, set helped(n: number) { helped = n; },
+    set order(o: MateOrder | null) { order = o; cover = null; lost = 0; }, get order() { return order; },
     think(dt: number) {
       if (!s.alive) return;
       me.sight.update(g, s, dt, true);
       // A friend down comes before everything.
-      for (const o of g.soldiers.values()) if (o !== s && o.team === s.team && !o.alive) {
+      for (const o of g.soldiers.values()) if (o !== s && o.team === s.team && !o.alive && !o.riding && o.down < 20) {
         s.aiming = false; cover = null;
-        if (s.pos.distanceTo(o.pos) < 1.5) { me.stop(); s.crouch = true; me.look(o.pos); helping += dt; } else { helping = 0; s.crouch = false; me.look(null); me.go(o.pos, RUN); }
+        if (s.pos.distanceTo(o.pos) < 1.5) { me.stop(); s.crouch = true; me.look(o.pos); helping = o.id; helped += dt; } else { helping = ''; helped = 0; s.crouch = false; me.look(null); me.go(o.pos, RUN); }
         return;
       }
-      helping = 0;
-      if (order.do === 'run') { me.look(null); s.crouch = s.aiming = false; me.go(order.to, 6.4); return; }
-      if (order.do === 'hold') {
-        if (me.there && s.pos.distanceTo(order.at) < 1.2) {
+      helping = ''; helped = 0;
+      if (!order) { me.stop(); return; }
+      if (order.do === 'board') { me.look(null); s.crouch = s.aiming = false; place.set(order.at.x, order.at.y, order.at.z); me.go(place, 6.4); return; }
+      if (order.do === 'go') {
+        place.set(order.at.x, order.at.y, order.at.z);
+        if (me.there && s.pos.distanceTo(place) < 1.2) {
           const k = me.sight.worst(s);
-          if (k?.seen && loud()) { if (!me.bursting && (hold -= dt) < 0) { me.burst(3); hold = 1; } me.fire(k, dt); s.crouch = false; } else { me.heading(order.yaw, 5); s.aiming = true; s.crouch = false; }
-        } else { me.look(null); s.crouch = false; me.go(order.at, RUN); }
+          if (k?.seen && loud()) { if (!me.bursting && (hold -= dt) < 0) { me.burst(3); hold = 1; } me.fire(k, dt); s.crouch = false; } else { me.heading(order.at.yaw, 5); s.aiming = true; s.crouch = false; }
+        } else { me.look(null); s.crouch = false; me.go(place, RUN); }
         return;
       }
-      const lead = g.soldiers.get(order.who);
+      const lead = order.do === 'follow' ? g.soldiers.get(order.who) : null;
       if (!lead) { me.stop(); return; }
       if (shoot(dt, lead.pos)) return;
       const d = lead.pos.distanceTo(s.pos);

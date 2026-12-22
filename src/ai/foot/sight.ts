@@ -33,12 +33,12 @@ export function createSight(skill: FootSkill, phase: number) {
       if (sure) { k.notice = 1; k.lost = Math.min(k.lost, 0.5); }
     },
     update(g: Game, me: Soldier, dt: number, alert: boolean) {
-      for (const [id, k] of all) if (!g.soldiers.has(id) || g.soldiers.get(id) !== k.who || !k.who.alive) all.delete(id);
+      for (const [id, k] of all) if (!g.soldiers.has(id) || g.soldiers.get(id) !== k.who || !k.who.alive || k.who.riding) all.delete(id);
       wait -= dt;
       const look = wait <= 0;
       if (look) wait += 0.1;
       for (const s of g.soldiers.values()) {
-        if (s.team === me.team || !s.alive) continue;
+        if (s.team === me.team || !s.alive || s.riding) continue;
         let k = all.get(s.id);
         if (look) {
           const d = a.subVectors(s.pos, me.pos).length();

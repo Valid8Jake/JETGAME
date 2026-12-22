@@ -2,7 +2,6 @@
 import type { Game, Soldier } from '@/contracts';
 import { Vector3 } from '@/core/math';
 import { hash2 } from '@/core/noise';
-import { wayClear } from './body';
 import type { Nav, Node } from './nav';
 import { open } from './sight';
 
@@ -26,13 +25,13 @@ export function coverAt(g: Game, n: Node, eye: Vector3, nav: Nav): Cover | null 
   const dx = eye.x - n.pos.x, dz = eye.z - n.pos.z, side = Math.abs(dx) > Math.abs(dz) ? [1, 3] : [0, 2];
   for (const i of side) {
     const p = nav.next(n, i), q = p && nav.next(p, i);
-    for (const k of [p, q]) if (k && open(g, from(k.pos, 1.55, a), eye) && wayClear(g.world, n.pos, k.pos.x, k.pos.y, k.pos.z)) return { at: n.pos.clone(), how: 'side', peek: k.pos.clone() };
+    for (const k of [p, q]) if (k && open(g, from(k.pos, 1.55, a), eye) && nav.clear(n.pos, k.pos.x, k.pos.y, k.pos.z)) return { at: n.pos.clone(), how: 'side', peek: k.pos.clone() };
   }
   return null;
 }
 export interface CoverWish { eye: Vector3; reach: number; /** Best distance from the threat. */ range: number; taken: Vector3[]; leash?: { at: Vector3; r: number }; seed: number }
 export function findCover(g: Game, nav: Nav, me: Soldier, o: CoverWish): Cover | null {
-  const all = nav.around(me.pos, o.reach).filter((n) => {
+  const all = nav.around(me.pos, o.reach, 1100).filter((n) => {
     if (!n.next.includes(null) || (o.leash && Math.hypot(n.pos.x - o.leash.at.x, n.pos.z - o.leash.at.z) > o.leash.r)) return false;
     return !o.taken.some((t) => t.distanceTo(n.pos) < 1.6);
   });
