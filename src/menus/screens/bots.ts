@@ -47,7 +47,7 @@ const def: ScreenDef = {
     root.append(
       picture('duel'),
       h('h1', { position: 'absolute', left: 48, top: 30, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 96, lineHeight: 1, color: CREAM, textShadow: `6px 6px 0 ${INK}` }, 'Bot fights'),
-      mono(`${WAVES.solo.length} waves. Clear them all.`, 32, { position: 'absolute', left: 52, top: 130, textShadow: `2px 2px 0 ${INK}` }),
+      mono(`Clear all ${WAVES.solo.length} waves to win.`, 28, { position: 'absolute', left: 48, top: 134, padding: '5px 12px', background: INK }),
       plate(48, 190, MINT, app.profile.callsign || 'Player 1', `${SPECS[app.profile.loadout.jet].name}, ready`),
       plate(400, 190, MINT, 'Finch, bot wingman', `${SPECS[WINGMAN.jet].name}, ready`),
       at({ left: 48, top: 540 }, note), panel, key('menu', button('Menu', menu, { position: 'absolute', right: 40, top: 28, width: 120 })),

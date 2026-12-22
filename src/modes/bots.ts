@@ -6,7 +6,7 @@
  */
 import type { Game, GameEvent, HudMarker, HudModel, JetId, JetState, Loadout, MatchSetup, Mode, ModeDef, ResultsParams, Settings, Skin, Target, World } from '@/contracts';
 import { giveOrder } from '@/ai';
-import { clamp, lerp, lookQuat, Vector3 } from '@/core/math';
+import { clamp, forwardOf, lerp, lookQuat, Vector3 } from '@/core/math';
 import { hash2 } from '@/core/noise';
 import { fmtClock } from '@/core/units';
 import { SPECS } from '@/flight';
@@ -88,6 +88,7 @@ export function createBotFight(setup: MatchSetup): Mode {
   let wave = 0, since = 0, sent = false, clearAt = -1, began = -1;
   let over: { won: boolean; at: number } | null = null, ended = false, bonus = false, left = 0;
   let best: { score: number; text: string } | null = null, lastKill = -99;
+  const nose = new Vector3(), to = new Vector3();
 
   const seatOf = (id: string) => seats.find((s) => s.id === id);
   const flying = () => seats.filter((s) => s.j.alive);
@@ -106,10 +107,10 @@ export function createBotFight(setup: MatchSetup): Mode {
         if (next === wave && began >= 0 && since === (e.at ?? g.time)) return;
         const fresh = next !== wave;
         wave = next; since = e.at ?? g.time; sent = g.time - since > GAP + 0.5; clearAt = -1; began = Math.max(began, 0);
-        // A cleared wave mends the jets, and brings back a player who had run out.
+        // A cleared wave mends the jets and is worth one more, which brings back a player who had run out.
         if (fresh) for (const s of seats) {
-          if (s.jets <= 0) { s.jets = 1; s.down = Math.max(s.down, BACK); }
           if (s.j.local && s.j.alive) s.j.hull = 100;
+          if (!s.bot && s.jets++ <= 0) s.down = Math.max(s.down, BACK);
         }
       } else if (e.name === 'won' || e.name === 'lost') end(e.name === 'won');
       return;
@@ -247,7 +248,9 @@ export function createBotFight(setup: MatchSetup): Mode {
           const lock = j.lock.targetId === f.id ? j.lock.progress : 0, who = f.id === LEADER ? 'LEADER  ' : '';
           markers.push({ id: f.id, pos: f.viewPos, colour: RED, size: lock >= 1 ? 92 : Math.round(lerp(46, 92, clamp(lock, 0, 1))), label: `${lock >= 1 ? 'LOCK  ' : who}${km(f.pos)}` });
         }
-        for (const t of g.targets.values()) if (t.hull > 0 && t.pos.distanceTo(j.pos) < 2600) markers.push({ id: t.id, pos: t.pos, colour: j.lock.targetId === t.id && j.lock.progress >= 1 ? CREAM : AMBER, size: 34, label: t.kind === 'ship' ? 'BOAT' : 'TRUCK' });
+        // Ground targets only ahead, so they never crowd the edges.
+        forwardOf(j.quat, nose);
+        for (const t of g.targets.values()) if (t.hull > 0 && t.pos.distanceTo(j.pos) < 2600 && to.subVectors(t.pos, j.pos).normalize().dot(nose) > 0.6) markers.push({ id: t.id, pos: t.pos, colour: j.lock.targetId === t.id && j.lock.progress >= 1 ? CREAM : AMBER, size: 34, label: t.kind === 'ship' ? 'BOAT' : 'TRUCK' });
       }
       const wait = GAP - (g.time - since);
       if (!j.alive) { if (me.jets > 0) m.alert = `BACK IN ${Math.max(1, Math.ceil(me.down))}`; else { m.alert = 'OUT OF JETS'; m.hint = `Back in the next wave, if ${nameOf(mate)} clears this one`; } }
