@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, Camera, Color, ConeGeometry, CylinderG
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { Boom, Broken, MapId, World } from '@/contracts';
 import { makeToon } from '@/render/toon';
+import { palm } from '@/world/compound/palm';
 import type { FxCore } from './index';
 
 const FALLERS = 48;
@@ -20,12 +21,15 @@ function treeShape(pine: boolean): BufferGeometry {
     : [[0, 0.62, 0, 0.36], [0.2, 0.53, 0.06, 0.26], [-0.12, 0.56, 0.17, 0.25], [-0.08, 0.52, -0.18, 0.27]].map(([x, y, z, r]) => paint(new IcosahedronGeometry(r, 1).translate(x, y, z), 1, 1, 1));
   return mergeGeometries([trunk, ...crown]);
 }
-interface Faller { x: number; y: number; z: number; h: number; c: Color; colour: string; axis: Vector3; angle: number; turn: number; vel: Vector3 | null; age: number }
+/** Below this height a falling tree on the compound map is thorn scrub; the palms are all taller. */
+const PALM_FROM = 5;
+interface Faller { palm: boolean; x: number; y: number; z: number; h: number; c: Color; colour: string; axis: Vector3; angle: number; turn: number; vel: Vector3 | null; age: number }
 
 /** Shows what a boom broke: trees topple or fly, earth and water leap up, buildings shed rubble and raise dust where they land. */
 export function createBreaks(fx: FxCore, world: World) {
-  const earth = EARTH[world.map], geo = treeShape(world.map === 'snow'), mat = makeToon({ vertexColors: true, shadow: true }), mesh = new InstancedMesh(geo, mat, FALLERS);
-  mesh.count = 0; mesh.frustumCulled = false; mesh.boundingSphere = new Sphere(new Vector3(), 1e9); mesh.setColorAt(0, new Color()); fx.scene.add(mesh);
+  const earth = EARTH[world.map], mat = makeToon({ vertexColors: true, shadow: true });
+  const pool = (geo: BufferGeometry) => { const m = new InstancedMesh(geo, mat, FALLERS); m.count = 0; m.frustumCulled = false; m.boundingSphere = new Sphere(new Vector3(), 1e9); m.setColorAt(0, new Color()); fx.scene.add(m); return m; };
+  const usual = pool(world.map === 'compound' ? treeShape(false).translate(0, -0.3, 0) : treeShape(world.map === 'snow')), palms = world.map === 'compound' ? pool(palm('', [], [0, 0]).geometry()) : null;
   const list: Faller[] = [], r = fx.random, m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3();
   const side = (k: number) => (r() - 0.5) * 2 * k;
   const dust = (at: Vector3, size: number, n: number, colour = earth.dust, up = 0.6) => {
@@ -52,11 +56,14 @@ export function createBreaks(fx: FxCore, world: World) {
         list.splice(i, 1);
       }
     }
-    mesh.count = list.length;
-    list.forEach((t, i) => { mesh.setMatrixAt(i, m.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(t.axis, t.angle), s.setScalar(t.h))); mesh.setColorAt(i, t.c); });
-    if (list.length) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
+    for (const mesh of palms ? [usual, palms] : [usual]) {
+      let n = 0;
+      for (const t of list) if (t.palm === (mesh === palms)) { mesh.setMatrixAt(n, m.compose(p.set(t.x, t.y, t.z), q.setFromAxisAngle(t.axis, t.angle), s.setScalar(t.h))); mesh.setColorAt(n++, t.c); }
+      mesh.count = n;
+      if (n) { mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor!.needsUpdate = true; }
+    }
   });
-  fx.onDispose(() => { mesh.dispose(); geo.dispose(); mat.dispose(); });
+  fx.onDispose(() => { for (const k of palms ? [usual, palms] : [usual]) { k.dispose(); k.geometry.dispose(); } mat.dispose(); });
 
   return (b: Boom, broken: Broken) => {
     const at = new Vector3(b.x, b.y, b.z), R = b.radius, small = b.kind === 'clip' || R < 4;
@@ -77,7 +84,7 @@ export function createBreaks(fx: FxCore, world: World) {
       const dx = d > 0.1 ? (t.x - b.x) / d : 1, dz = d > 0.1 ? (t.z - b.z) / d : 0;
       if (list.length >= FALLERS || (i > 8 && i % 3 === 0)) { leaves(p.set(t.x, t.y + t.height * 0.5, t.z).clone(), t.height, t.color); return; }
       const thrown = !small && d < R * 0.75, push = R * (1.4 - d / R);
-      list.push({ x: t.x, y: t.y, z: t.z, h: t.height, c: new Color(t.color), colour: t.color, axis: new Vector3(dz, 0, -dx), angle: 0.02, turn: thrown ? 2 + 4 * r() : 0.5 + (small ? 1.6 : 0.8) * r(), vel: thrown ? new Vector3(dx * push * 0.9, 11 + push * (0.5 + 0.5 * r()), dz * push * 0.9) : null, age: 0 });
+      list.push({ palm: !!palms && t.height >= PALM_FROM, x: t.x, y: t.y, z: t.z, h: t.height, c: new Color(t.color), colour: t.color, axis: new Vector3(dz, 0, -dx), angle: 0.02, turn: thrown ? 2 + 4 * r() : 0.5 + (small ? 1.6 : 0.8) * r(), vel: thrown ? new Vector3(dx * push * 0.9, 11 + push * (0.5 + 0.5 * r()), dz * push * 0.9) : null, age: 0 });
       if (small || i < 12) fx.chunks(p.set(t.x, t.y + t.height * 0.6, t.z), new Vector3(dx * 6, 7, dz * 6), t.color, t.height * 0.045, small ? 10 : 4);
     });
     // Blocks: rubble where they were, dust and spray where they land.
