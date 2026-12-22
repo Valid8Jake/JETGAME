@@ -24,7 +24,7 @@ describe('loadouts', () => {
 });
 describe('into the air', () => {
   afterEach(() => { vi.unstubAllGlobals(); });
-  const fake = (works: boolean) => { const app = { game: null as unknown, profile: { loadout: load({ jet: 'sr71' }) }, save: vi.fn(), go: vi.fn(), play: vi.fn(async () => { if (works) app.game = {}; }), restart: vi.fn() }; return app; };
+  const fake = (works: boolean) => { const app = { game: null as unknown, profile: { loadout: load({ jet: 'uh60' }) }, save: vi.fn(), go: vi.fn(), play: vi.fn(async () => { if (works) app.game = {}; }), restart: vi.fn() }; return app; };
   it('goes straight to a flight with a jet that may fly', async () => {
     const app = fake(true); fly(app as unknown as App); await Promise.resolve();
     expect(app.play).toHaveBeenCalledTimes(1); expect(app.play.mock.calls[0 as never]).toMatchObject([{ mode: 'free', players: [{ loadout: { jet: 'f22' } }] }]); expect(app.go).not.toHaveBeenCalled();
