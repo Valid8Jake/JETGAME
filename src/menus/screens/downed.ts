@@ -1,5 +1,5 @@
 import type { ScreenDef } from '@/contracts';
-import { at, h, INK, mono, PLATE, RED, SHADOW, title } from '@/ui/kit';
+import { at, h, INK, mono, RED, SHADOW, title } from '@/ui/kit';
 /**
  * design/screens/Downed.dc.html, for stage one: shot down in the strike and waiting to be back in the air. It lies over the
  * running match, so a mode opens it with app.go('downed', { seconds: 10, mate: 'Player 2' }) and it closes itself.
@@ -14,7 +14,7 @@ const def: ScreenDef = {
     root.append(
       title('YOU ARE DOWN', 72, { position: 'absolute', left: 0, top: 28, width: 1440, textAlign: 'center', color: RED, textShadow: SHADOW }),
       at({ left: 0, width: 1440, top: 106, display: 'flex', justifyContent: 'center' }, mono(mate ? `${mate} is still flying. You come back behind them` : 'You come back in a moment', 30, { padding: '5px 16px', background: INK })),
-      at({ right: 32, bottom: 28, padding: '14px 18px', background: PLATE, display: 'flex', flexDirection: 'column', gap: 6 }, mono('BACK IN THE AIR', 24), h('div', { width: 220, height: 16, border: '2px solid #fff3d0', background: INK }, fill), h('div', { fontSize: 30, lineHeight: 1 }, left)));
+      at({ right: 32, bottom: 28, width: 260, height: 156, boxSizing: 'border-box', padding: '14px 18px', background: INK, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 10 }, mono('BACK IN THE AIR', 24), h('div', { width: 220, height: 16, border: '2px solid #fff3d0', background: INK }, fill), h('div', { fontSize: 30, lineHeight: 1 }, left)));
     let raf = 0;
     const tick = () => {
       // The match clock, so a pause stops the wait too.
