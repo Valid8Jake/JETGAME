@@ -6,7 +6,7 @@ import { createCombat } from '@/combat';
 import { fits } from '@/combat/weapons';
 import { defaultProfile } from '@/engine/profile';
 import { newJet, resetJet, stepJet } from '@/flight';
-import { boats, BOATS, THROUGH } from '@/halla/convoy';
+import { boats, BOATS, boatsPast, THROUGH, timeToDrop } from '@/halla/convoy';
 import { decide, FINCH } from '@/halla/finch';
 import { BERGS, FORT_Z, KITE, KITE_HOLD, laneX, legAim, MINES, MOORINGS } from '@/halla/site';
 import { BRIEF, OPENING, SAY, type StageName } from '@/halla/story';
@@ -51,9 +51,9 @@ function play(human: Hand, o: { players?: MatchSetup['players']; me?: string; di
 type Play = ReturnType<typeof play>;
 
 /** A player who knows the job: the shared bot, with Finch's own plan and no waiting. */
-function able(): Hand {
+function able(from: StageName = 'swell'): Hand {
   const pilot = createPilot('normal');
-  let last = '', stage: StageName = 'swell', on: Game | null = null;
+  let last = '', stage = from, on: Game | null = null;
   return (g, me, i) => {
     if (on !== g) { on = g; g.bus.on((e) => { if (e.t === 'stage' && e.name in OPENING) stage = e.name as StageName; }); }
     const z = g.targets.get('patience')!.pos.z, has = (id: string) => g.targets.has(id);
@@ -129,6 +129,45 @@ describe('Light for Halla', () => {
     m.run(40, () => m.stages().includes('kite'));
     expect(m.stages()).toContain('kite'); expect(boats(m.g)).toHaveLength(0);
     expect(m.log.filter((e) => e.t === 'down' && e.by === 'arch').length).toBeGreaterThanOrEqual(BOATS - 2);
+  }, 60000);
+
+  /** One leg is gone and she has just gone under. Finch is sent off, so the second leg is up to the test. */
+  const under = (hand: Hand = idle, difficulty: 'easy' | 'normal' = 'normal') => {
+    const m = play(hand, { difficulty }); m.ship.pos.z = 300; m.jump('door'); away(m); m.g.jets.get('finch')!.loadout.stations.fill('heat');
+    blast(m, legAim(-1), 24); m.run(60, () => m.ship.pos.z < THROUGH); m.step(); return m;
+  };
+  const title = (m: Play) => m.mode.hud().title ?? '';
+
+  it('counts down to the last moment the arch can catch them all, and means it', () => {
+    const m = under(), given = timeToDrop(m.g)!.first;
+    expect(given).toBeGreaterThan(30); expect(title(m)).toBe(`DROP THE ARCH: ${Math.ceil(given)}`);
+    m.run(given - 2); expect(boatsPast(m.g)).toHaveLength(0); expect(title(m)).toBe('DROP THE ARCH: 2');
+    blast(m, legAim(1), 24); m.run(20, () => m.stages().includes('kite'));
+    expect(m.stages().at(-1)).toBe('kite'); expect(m.log.filter((e) => e.t === 'down' && e.by === 'arch')).toHaveLength(BOATS);
+  }, 60000);
+
+  it('says so when boats get through, and stops asking for the arch once none are left to catch', () => {
+    const m = under(); m.run(timeToDrop(m.g)!.first + 1);
+    const some = boatsPast(m.g).length; expect(some).toBeGreaterThan(0); expect(some).toBeLessThan(BOATS);
+    expect(m.mode.hud().alert).toContain('GOT THROUGH'); expect(title(m)).toContain('DROP THE ARCH');
+    m.run(12, () => !timeToDrop(m.g)); m.step(); const late = m.mode.hud();
+    expect(late.title ?? '').not.toContain('ARCH'); expect(late.alert).toBe(`${BOATS} BOATS GOT THROUGH, SINK THEM`); expect(late.topLeft).toContain('Too late for the arch. Sink them');
+    m.ship.hull = 1; m.run(10, () => m.stages().includes('sunk')); m.step(); expect(m.mode.hud().sub).toContain('DROP THE ARCH'); m.run(12);
+    expect(JSON.stringify(m.left!.params)).toContain('Sunk by the raider boats');
+  }, 60000);
+
+  for (const difficulty of ['easy', 'normal'] as const) it(`missing the arch altogether can still be saved with guns, ${difficulty}`, () => {
+    const fly = able('door'); let free = false;
+    const m = under((g, me, i) => (free ? fly(g, me, i) : idle(g, me, i)), difficulty);
+    m.run(60, () => !timeToDrop(m.g)); free = true; away(m); m.g.jets.get('finch')!.loadout.stations = [...FINCH.stations];
+    m.run(240, () => m.stages().includes('kite') || m.stages().includes('sunk'));
+    expect(m.stages().at(-1)).toBe('kite'); expect(m.ship.hull, 'hull').toBeGreaterThan(20);
+  }, 120000);
+
+  it('an arch dropped before she gets there still stops the boats, and lets her by', () => {
+    const m = play(idle); m.ship.pos.z = 500; m.jump('door'); away(m); m.run(0.1);
+    blast(m, legAim(-1), 24); blast(m, legAim(1), 24); m.run(120, () => m.stages().includes('kite') || m.stages().includes('sunk'));
+    expect(m.stages().at(-1)).toBe('kite');
   }, 60000);
 
   it('the Kite hangs on by any one cable, and one bomb on a cable is as good as on its winch', () => {

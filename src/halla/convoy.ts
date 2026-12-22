@@ -31,16 +31,26 @@ export function stepShip(g: Game, t: Target, way: Way, stop: number, top: number
 }
 
 export function addBoats(g: Game, z: number) {
-  for (let i = 0; i < BOATS; i++) g.targets.set(boatId(i), { id: boatId(i), kind: 'truck', team: 'red', pos: lane(z + 1150 + row(i), 4, side(i)), radius: 9, hull: 130 });
+  for (let i = 0; i < BOATS; i++) g.targets.set(boatId(i), { id: boatId(i), kind: 'truck', team: 'red', pos: lane(z + 1150 + row(i), 4, side(i)), radius: 9, hull: 90 });
 }
 export const boats = (g: Game) => { const out: Target[] = []; for (let i = 0; i < BOATS; i++) { const t = g.targets.get(boatId(i)); if (t && t.hull > 0) out.push(t); } return out; };
+/** Beyond this the arch can no longer stop a boat. */
+const PASSED = SPAN.z - 40;
+export const boatsPast = (g: Game) => boats(g).filter((b) => b.pos.z < PASSED);
+/** They feel their way through the narrows, then open up behind her. Once it falls they run at the gap. */
+const NARROWS = 17, CHASE = 34, RUSH = 50;
+/** Seconds until the first and the last boat still south of the arch are through it, or null when none is left there. */
+export function timeToDrop(g: Game): { first: number; last: number } | null {
+  const left = boats(g).filter((b) => b.pos.z >= PASSED).map((b) => (b.pos.z - PASSED) / NARROWS);
+  return left.length ? { first: Math.min(...left), last: Math.max(...left) } : null;
+}
 /** They hang back until she is under the arch, then come on through. Returns the ones that have run into a fallen arch. */
 export function stepBoats(g: Game, ship: Target, shut: boolean, dt: number): Target[] {
   const wreck: Target[] = [], past = ship.pos.z < THROUGH;
   for (let i = 0; i < BOATS; i++) {
     const t = g.targets.get(boatId(i));
     if (!t || t.hull <= 0) continue;
-    const want = ship.pos.z + (past ? 190 : 600) + row(i), z = t.pos.z - clamp((t.pos.z - want) * 0.3, 0, shut ? 50 : past ? 31 : 42) * dt;
+    const want = ship.pos.z + (past ? 190 : 600) + row(i), z = t.pos.z - clamp((t.pos.z - want) * 0.3, 0, !past ? 42 : t.pos.z < PASSED ? CHASE : shut ? RUSH : NARROWS) * dt;
     t.pos.set(laneX(z) + side(i), 4, z);
     if (shut && Math.abs(z - SPAN.z) < 40) wreck.push(t);
   }
