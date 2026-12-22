@@ -1,5 +1,6 @@
 import type { ScreenDef } from '@/contracts';
 import { SPECS } from '@/flight/specs';
+import { ALL } from '@/core/unlock';
 import { screens } from '@/engine/content';
 import { fullscreenButton } from '@/menus/controls/parts';
 import { AMBER, at, CREAM, h, INK, MONO, picture, title } from '../kit';
@@ -12,6 +13,7 @@ const def: ScreenDef = {
       ['Carrier strike', 'Solo or 2-player', 'briefing'], ['1v1', 'Mate or bot', 'duel'], ['Time trials', '20 levels, easy to brutal', 'trials'],
       ['Hangar', `${Object.values(SPECS).filter((s) => s.stage1).length} jets`, 'hangar'], ['Settings', 'Keys, sound, screen', 'settings'],
     ];
+    if (ALL) items.splice(1, 0, ['Compound raid', 'Solo or 2-player', 'raid']);
     const note = at({ left: 64, bottom: 18, fontSize: 26, lineHeight: 1 }, String(params.message ?? ''));
     note.setAttribute('role', 'status');
     // Until the trials exist, the menu offers a plain test flight.

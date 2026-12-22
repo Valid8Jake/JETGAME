@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Euler, type PerspectiveCamera, Vector3 } from 'three';
 import type { Game, GameEvent, HudModel, JetState, Loadout, Mode, ModeDef, ResultsParams, Soldier } from '@/contracts';
 import { createGuards, createSoldierViews } from '@/ai/foot';
 import { clamp, lerp, lookQuat, Quaternion, smoothstep } from '@/core/math';
@@ -14,7 +14,7 @@ import { GOALS, OPENING, Radio, SAY, type StageName } from '@/raid/story';
 import type { Foot, Guards, SoldierViews, Spot, Usable } from '@/raid/types';
 import { createWire, type Wire } from '@/raid/wire';
 import { AMBER, MINT, RED } from '@/ui/kit';
-import { SITE } from '@/world/compound';
+import { LAMPS, SITE } from '@/world/compound';
 
 const DT = 1 / 60;
 /** Seconds from the call to the bombs, and from those to the ones on the yard. */
@@ -31,6 +31,8 @@ export const footOf = (id: string) => `${id}-foot`;
 
 interface Seat { id: string; n: number; j: JetState; s: Soldier; bot: boolean; lost: number; downs: number; guards: number; ordered: string; left: number }
 const W = SITE.walls, MID = new Vector3((W.minX + W.maxX) / 2, SITE.ground, (W.minZ + W.maxZ) / 2);
+const euler = new Euler(0, 0, 0, 'YXZ');
+const lookYaw = (q: Quaternion) => euler.setFromQuaternion(q, 'YXZ').y;
 const inYard = (p: Vector3, extra = 0) => p.x > W.minX - extra && p.x < W.maxX + extra && p.z > W.minZ - extra && p.z < W.maxZ + extra;
 const fromMid = (p: Vector3) => Math.hypot(p.x - MID.x, p.z - MID.z);
 /** How far along the way in, metres, and the point at a distance. */
@@ -66,6 +68,8 @@ const def: ModeDef = {
     const said = new Set<string>(), v = new Vector3(), w = new Vector3(), eyeQ = new Quaternion(), tags: Tag[] = [];
     /** Pressing E both leaves a helicopter and opens doors, so it must be let go of in between. */
     let let_go = true;
+    /** At the front door before the other one is. */
+    let waiting = false;
 
     const once = (key: string, f: () => void) => { if (!said.has(key)) { said.add(key); f(); } };
     const seatOf = (id: string) => seats.find((s) => s.id === id || footOf(s.id) === id);
@@ -73,6 +77,7 @@ const def: ModeDef = {
     const callOf = (s: Seat) => (s.bot && s.id === 'mate' ? 'Wren' : nameFor(s.j.loadout.callsign, s.id));
     const key = (a: 'use') => (host()?.input.prompt(a) ?? 'E');
     const open = (id: string) => g.world.standing(id) < 0.5;
+    const clear = (s: Seat) => !!s.s.riding && s.j.alive && !s.j.onDeck && fromMid(s.j.pos) > CLEAR;
     const sayOnce = (k: string, l: (typeof SAY)[keyof typeof SAY]) => once(k, () => radio.say(l));
     const go = (name: StageName) => { if (g.isHost && stage !== name) g.bus.emit({ t: 'stage', name, at: g.time }); };
     const finish = (how: Ending) => { if (g.isHost && !over) g.bus.emit({ t: 'stage', name: `end-${how}`, at: g.time }); };
@@ -134,13 +139,15 @@ const def: ModeDef = {
 
     function uses(): Usable[] {
       const list: Usable[] = [], s = me.s;
+      waiting = false;
       const near = (p: Spot, r: number) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < r;
       for (const d of SITE.doors) {
         if (!near(d, 5) || open(d.structure)) continue;
         const kick = (r: number) => () => { const b = { x: d.x, y: d.y + d.height / 2, z: d.z }; g.boom({ kind: 'blast', ...b, radius: r, dig: 0, power: 2, by: s.id }); g.sound.play('break.wood', { pos: v.set(b.x, b.y, b.z).clone() }); };
         // The front door takes both of you, one each side, unless your partner cannot come.
         const o = mate.s, ready = d.id !== 'front' || !o.alive || !!o.riding || Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 5.5 || (stage === 'breach' && g.time - since > 18);
-        list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id !== 'front' ? 'Kick' : ready ? 'Breach' : `Wait for ${callOf(mate)}`, hold: 0, done: ready ? kick(d.width * 0.55) : () => {} });
+        waiting ||= !ready && near(d, 3.4);
+        if (ready) list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id === 'front' ? 'Breach' : 'Kick', hold: 0, done: kick(d.width * 0.55) });
       }
       if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.4, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.sound.play('ground.switch'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id }); } });
       const p = me.j.pos;
@@ -185,14 +192,35 @@ const def: ModeDef = {
         if (open(front.structure)) go('office');
         else if (stage === 'yard' && up.some((s) => s.s.pos.distanceTo(door) < 9)) go('breach');
       } else if (stage === 'jets') {
-        const out = (s: Seat) => !!s.s.riding && s.j.alive && !s.j.onDeck && fromMid(s.j.pos) > CLEAR, people = seats.filter((s) => !s.bot);
-        const gone = people.every(out);
+        const people = seats.filter((s) => !s.bot);
+        const gone = people.every(clear);
         // Everyone is out early: no need to wait for the minute.
         if (gone && !bombed && strikeAt - g.time > 5) g.bus.emit({ t: 'raid', do: 'jets', id: me.id, by: me.id, at: g.time + 4 });
         if (gone && bombed && g.time > strikeAt + 3) finish('won');
         else if (g.time > strikeAt + SECOND + 2 && !gone) finish('late');
       }
       if (!over && seats.every((s) => !s.s.riding && !s.s.alive)) finish('down');
+    }
+
+    const lens = new Vector3(), eyeAt = new Vector3(), aim = new Vector3();
+    let lensOn = false;
+    /** Nearer and higher than the jets' camera, and it looks down more the lower and slower you are, so you can see the pad. False in the cockpit. */
+    function follow(cam: PerspectiveCamera, dt: number): boolean {
+      const j = me.j, p = j.viewPos;
+      if (!j.alive || cam.position.distanceTo(p) < 9) { lensOn = false; return false; }
+      const e = lookYaw(j.viewQuat), slow = 1 - smoothstep(8, 45, j.speed), back = lerp(25, 21, slow), up = lerp(8.5, 11, slow);
+      eyeAt.set(p.x + Math.sin(e) * back, p.y + up, p.z + Math.cos(e) * back);
+      // Out and clear as the bombs arrive: the picture swings round to see the roof go.
+      const watch = strikeAt - g.time < 3 && clear(me);
+      if (watch) { aim.set(p.x - MID.x, 0, p.z - MID.z).normalize(); eyeAt.set(p.x + aim.x * 26 - aim.z * 12, p.y + 9, p.z + aim.z * 26 + aim.x * 12); }
+      eyeAt.y = Math.max(eyeAt.y, g.world.height(eyeAt.x, eyeAt.z) + 2.5);
+      if (!lensOn || lens.distanceTo(eyeAt) > 60) lens.copy(eyeAt);
+      else { lens.addScaledVector(j.vel, dt); lens.lerp(eyeAt, 1 - Math.exp(-5 * dt)); }
+      lensOn = true;
+      if (watch) aim.set(MID.x, SITE.ground + 30, MID.z); else aim.set(p.x - Math.sin(e) * 34, p.y + lerp(1.5, -4, slow), p.z - Math.cos(e) * 34);
+      cam.position.copy(lens); cam.quaternion.copy(lookQuat(aim.sub(lens)));
+      cam.fov = watch ? 48 : lerp(66, 62, slow); cam.updateProjectionMatrix();
+      return true;
     }
 
     /** Two jets from the west, over the roof at strikeAt, and once more over the yard. */
@@ -297,12 +325,14 @@ const def: ModeDef = {
       if (s.bot && !s.s.riding) direct(s);
     }
 
-    function results(): ResultsParams {
+    function results(): ResultsParams & { again?: { label: string; screen: string; params: Record<string, unknown> } } {
       const cols = [me, mate], row = (label: string, f: (s: Seat) => string | number) => ({ label, values: cols.map((s) => String(f(s))) });
       const won = over!.how === 'won', clean = me.downs + mate.downs === 0;
       return {
         won, title: ENDINGS[over!.how], sub: won ? `Out in ${fmtClock(over!.at)}, with the book` : over!.how === 'late' ? 'The helicopter was right there' : 'The book is still on the desk',
         heads: [callOf(me), callOf(mate)], rows: [row('Guards down', (s) => s.guards), row('Times hit the floor', (s) => s.downs), row('Helicopters lost', (s) => s.lost)],
+        // Only the host can start a raid for two.
+        ...(host()?.session.role === 'guest' && g.online ? { again: { label: 'Fly again', screen: 'net', params: { mode: 'raid', back: 'raid' } } } : {}),
         best: !won ? undefined : clean ? 'Neither of you went down once' : undefined,
       };
     }
@@ -336,6 +366,7 @@ const def: ModeDef = {
         const stageEl = typeof document === 'undefined' ? null : document.querySelector('#stage');
         if (stageEl) { panel = createPanel(); stageEl.prepend(panel.root, foot.hud); foot.hud.style.display = 'none'; }
         off = g.bus.on(listen);
+        host()?.renderer.setLamps(LAMPS);
       },
       fly(j) {
         const s = seats.find((x) => x.j === j);
@@ -376,6 +407,8 @@ const def: ModeDef = {
       eye(cam, dt) {
         const on = !me.s.riding;
         if (foot.hud.style) foot.hud.style.display = on && !glide && !over ? '' : 'none';
+        // Getting in and out glides from the same picture you fly with.
+        if (glide) follow(cam, dt);
         if (glide) {
           const a = smoothstep(0, 1, glide.out ? glide.t : 1 - glide.t), e = foot.eye(), from = cam.position.clone(), turn = cam.quaternion.clone(), fov = cam.fov;
           eyeQ.setFromEuler(cam.rotation.clone().set(e.pitch, e.yaw, 0, 'YXZ'));
@@ -384,16 +417,17 @@ const def: ModeDef = {
           foot.frame(dt, null);
         } else if (on) foot.frame(dt, cam);
         else foot.frame(dt, null);
+        const chased = !on && !glide && follow(cam, dt);
         cam.updateMatrixWorld();
         panel?.draw(words(), cam);
-        return on || !!glide;
+        return on || !!glide || chased;
       },
       hud(): HudModel {
         const m: HudModel = { markers: [], hideFlight: !me.s.riding || !!glide };
         if (radio.now && g.settings.subtitles !== false) m.hint = `${radio.now.who}: ${radio.now.text}`;
         return m;
       },
-      stop() { off(); g.wire = undefined; foot.dispose(); guards.dispose(); bodies.root.removeFromParent(); bodies.dispose(); panel?.dispose(); foot.hud.remove?.(); },
+      stop() { off(); host()?.renderer.setLamps([]); g.wire = undefined; foot.dispose(); guards.dispose(); bodies.root.removeFromParent(); bodies.dispose(); panel?.dispose(); foot.hud.remove?.(); },
     };
     return mode;
 
@@ -410,9 +444,9 @@ const def: ModeDef = {
       if (stage === 'jets') {
         const left = strikeAt - t;
         if (left > 0) { m.clock = `0:${String(Math.ceil(left)).padStart(2, '0')}`.replace('0:60', '1:00'); m.late = left < 11; }
-        else if (left > -SECOND) { m.clock = `0:${String(Math.ceil(left + SECOND)).padStart(2, '0')}`; m.late = true; m.clockSub = 'JETS COMING BACK FOR THE YARD'; }
+        else if (left > -SECOND && !clear(me)) { m.clock = `0:${String(Math.ceil(left + SECOND)).padStart(2, '0')}`; m.late = true; m.clockSub = 'JETS COMING BACK FOR THE YARD'; }
         if (on) tag(v.copy(me.j.pos).setY(me.j.pos.y + 2.4), `Helicopter ${Math.round(dist(me.j.pos))} M`);
-        else { m.steps = fromMid(me.j.pos) > CLEAR ? 'Clear. Wait for the roof' : 'Take off and get clear'; if (me.j.onDeck) m.prompt = 'Climb to take off'; }
+        else { m.steps = clear(me) ? (bombed ? '' : 'Clear. Watch the roof') : 'Take off and get clear'; if (me.j.onDeck) m.prompt = 'Climb to take off'; }
       }
       if (!on && stage !== 'jets') {
         if (!me.j.alive) { m.big = 'HELICOPTER LOST'; m.bigColour = RED; m.bigSub = `NEW ONE IN ${Math.max(1, Math.ceil(NEW_HELI - (t - me.left)))}`; }
@@ -430,6 +464,7 @@ const def: ModeDef = {
       if (down) tag(v.copy(o.pos).setY(o.pos.y + 1.3), `Pick up ${callOf(mate)}`, RED);
       const p = foot.prompt();
       if (p && !glide) m.prompt = p;
+      else if (waiting && !glide) m.prompt = `Wait for ${callOf(mate)}`;
       else if (stage === 'yard' || stage === 'breach') tag(v.copy(door).setY(front.y + front.height + 0.5), dist(door) > 14 ? `Front door ${Math.round(dist(door))} M` : stage === 'breach' ? 'Stack up' : 'Front door', AMBER);
       if (stage === 'office') { const x = g.soldiers.get('target'); if (x?.alive && x.pos.distanceTo(me.s.pos) < 14 && me.s.inside === x.inside) tag(v.copy(x.viewPos).setY(x.viewPos.y + 2.1), 'TARGET', RED); }
       if (stage === 'papers' && !p) tag(v.copy(desk).setY(desk.y + 0.6), `The book ${Math.round(dist(desk))} M`, MINT);
