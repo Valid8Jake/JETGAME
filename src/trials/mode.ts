@@ -1,6 +1,6 @@
 /** Time trials: start lights, the race against the clock and the ghost, instant restart, medals. */
 import { Vector3 } from 'three';
-import type { Game, HudModel, JetState, MatchSetup, Mode, ModeDef, ResultsParams } from '@/contracts';
+import type { Game, HudModel, JetState, MapLook, MatchSetup, Mode, ModeDef, ResultsParams } from '@/contracts';
 import { lookQuat, upOf } from '@/core/math';
 import { fmtTime, toFt } from '@/core/units';
 import { SPECS } from '@/flight';
@@ -27,6 +27,9 @@ const FIRST_LIGHTS = 3.2, QUICK_LIGHTS = 1.3, HOLD = 0.25, FAILED: Record<Extrac
 /** Five-note scale, up and up, so a clean run plays a tune. */
 const NOTES = [0, 3, 5, 7, 10], pitchOf = (n: number) => 2 ** ((NOTES[n % 5] + 12 * (Math.floor(n / 5) % 3)) / 12) * 0.5;
 
+const NIGHT = {
+  sky: ['#3b2f63', '#252252', '#17173f', '#0d0e2c'], cloudLight: '#4a4378', cloudDark: '#1f1c45', sun: '#7f8fd8', sunSize: 0.045, sunPower: 0.42, shade: '#1f1b46', fog: '#231f4c', fogNear: 500, fogFar: 5200,
+} satisfies Partial<MapLook>;
 const legOf = (s: MatchSetup) => Math.max(0, levelOf(s.trial).legs.findIndex((l) => l.map === s.map));
 const def: ModeDef = {
   id: 'trial',
@@ -61,6 +64,8 @@ class Trial implements Mode {
     const { rules } = this.level;
     g.rules.groundAssist = false;
     g.rules.brake = !rules.includes('noBrake'); g.rules.boostRefill = !rules.includes('gateBoost'); g.rules.holdInverted = rules.includes('inverted');
+    // Moonlight. The renderer reads the map's look just after this.
+    if (rules.includes('night')) Object.assign(g.world.look, NIGHT);
     this.ready(this.from ? 1.6 : FIRST_LIGHTS);
     // Started half way through Pole Position, for example from "Fly again": go back to the first map.
     if (this.leg > 0 && !this.from) { g.finish('trial-go', { n: this.level.n }); return; }
@@ -93,8 +98,8 @@ class Trial implements Mode {
   private get speed() { return SPECS[this.g.me.loadout.jet].cruise; }
   /** Before the start the jet rolls in by itself, and crosses the line as the lights go out. */
   private rails(me: JetState) {
-    const d = this.c.line.dir(this.c.start, a);
-    this.c.line.at(this.c.start, me.pos).addScaledVector(d, -this.speed * this.left);
+    const s = this.c.start - this.speed * this.left, d = this.c.line.dir(s, a);
+    this.c.line.at(s, me.pos);
     me.quat.copy(lookQuat(d)); me.vel.copy(d).multiplyScalar(this.speed); me.speed = this.speed;
     me.boost = this.from?.boost ?? 100; me.hull = 100; me.alive = true; me.g = 1;
   }
@@ -138,7 +143,7 @@ class Trial implements Mode {
     this.run.wind(g.rules.wind);
     if (!this.run.done) this.tape.add(this.run.t - this.run.t0, me);
     me.threat = this.run.sams.length > 0;
-    if (this.run.rules.includes('chase')) { const gap = this.run.s - this.run.wave(); g.sound.loop('trial.avalanche', gap < 900, { gain: Math.max(0, 1 - gap / 900) }); if (gap < 160) g.fx.shake(dt * 1.6); }
+    if (this.run.rules.includes('chase')) { const gap = this.run.s - this.run.front; g.sound.loop('trial.avalanche', gap < 900, { gain: Math.max(0, 1 - gap / 900) }); if (gap < 160) g.fx.shake(dt * 1.6); }
     // On the kinder levels a crash costs time, not the run.
     if (!me.alive && this.phase === 'race' && (this.dead += dt) > 1.1) {
       this.dead = 0;
@@ -210,8 +215,10 @@ class Trial implements Mode {
   frame(dt: number) {
     const g = this.g, me = g.me;
     this.view.update(dt, g, this.run);
-    this.view.lights(this.phase === 'lights' ? this.beeps : null, me.viewPos, this.c.line.dir(this.c.start, b));
+    this.view.lights(this.phase === 'lights' ? this.beeps : null, me.viewPos, this.c.line.dir(this.c.start - this.speed * this.left, b));
     const t = this.phase === 'lights' ? 0 : this.run.t - this.run.t0;
+    // In the dark the gates light the rock round them.
+    if (this.run.rules.includes('night')) theApp()?.renderer.setLamps([...this.run.gates.slice(this.run.next, this.run.next + 4).map((x, i) => ({ pos: x.pos, colour: i ? '#46dccb' : '#ffb23e', range: 230, power: 1.5 })), { pos: me.viewPos, colour: '#ff9226', range: 90, power: me.input.boost ? 0.9 : 0.4 }]);
     this.ghost?.update(t, me.viewPos); this.pace?.update(t, me.viewPos);
   }
 
@@ -244,13 +251,13 @@ class Trial implements Mode {
       const near = gate ? gate.pos.distanceTo(me.pos) : 1e9, up = upOf(me.quat, a).y;
       if (run.rules.includes('ceiling')) {
         const agl = me.pos.y - g.world.height(me.pos.x, me.pos.z);
-        m.meter = { label: `${toFt(Math.max(0, agl))} FT, STAY UNDER 100`, value: Math.min(1, agl / (CEILING * 1.25)), colour: agl > CEILING ? RED : agl > CEILING * 0.8 ? YELLOW : MINT };
+        m.meter = { label: `${toFt(Math.max(0, agl))} FT OF 100`, value: Math.min(1, agl / (CEILING * 1.25)), colour: agl > CEILING ? RED : agl > CEILING * 0.8 ? YELLOW : MINT };
         if (agl > CEILING) m.alert = 'TOO HIGH';
       }
       if (run.rules.includes('inverted') && near < 700 && up > -0.2) m.alert = 'ROLL OVER';
       if (run.rules.includes('chase')) {
-        const gap = Math.max(0, run.s - run.wave());
-        m.meter = { label: `AVALANCHE ${Math.round(gap / 10) * 10} M BEHIND`, value: 1 - Math.min(1, gap / 1500), colour: gap < 250 ? RED : gap < 600 ? YELLOW : CREAM };
+        const gap = Math.max(0, run.s - run.front);
+        m.meter = { label: `AVALANCHE ${Math.round(gap / 10) * 10} M`, value: 1 - Math.min(1, gap / 900), colour: gap < 250 ? RED : gap < 600 ? YELLOW : CREAM };
       }
     }
     if (this.note.left > 0) m.alert = this.note.text;
@@ -266,6 +273,6 @@ class Trial implements Mode {
     if (r.includes('gateBoost')) return 'FLY THROUGH THE MIDDLE FOR MORE BOOST';
     return `HOLD ${key} TO RESTART`;
   }
-  stop() { this.stopped = true; this.g?.sound.loop('trial.avalanche', false); this.view.dispose(); }
+  stop() { this.stopped = true; if (this.level.rules.includes('night')) theApp()?.renderer.setLamps([]); this.g?.sound.loop('trial.avalanche', false); this.view.dispose(); }
 }
 const a = new Vector3(), b = new Vector3(), c = new Vector3();

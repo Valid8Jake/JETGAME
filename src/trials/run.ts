@@ -31,9 +31,11 @@ export class Run {
   done = false; ok = true;
   /** Seconds spent over the ceiling, for the warning. */
   high = 0; sams: Sam[] = [];
+  /** Front of the avalanche, metres along the course. */
+  front: number;
   readonly gates: Gate[];
   private last = new Vector3(); private hull = 100; private relaunch = 0; private gust = -1;
-  constructor(readonly c: Course, private world: Pick<World, 'height'>, readonly t0 = 0) { this.gates = c.gates; this.s = c.start; this.penalty = 0; this.t = t0; }
+  constructor(readonly c: Course, private world: Pick<World, 'height'>, readonly t0 = 0) { this.gates = c.gates; this.s = c.start; this.front = c.start - 420; this.t = t0; }
   get time() { return this.t + this.penalty; }
   get rules() { return this.c.level.rules; }
   /** Call when the jet is put somewhere by hand. */
@@ -73,12 +75,12 @@ export class Run {
     if (this.done) return out;
 
     if (this.rules.includes('ceiling')) this.ceiling(me, dt, out);
-    if (this.rules.includes('chase') && this.wave() > this.s) fail('avalanche');
+    if (this.rules.includes('chase')) { this.slide(dt); if (this.front > this.s) fail('avalanche'); }
     if (this.rules.includes('wind')) { const i = this.c.gusts.findIndex((w) => this.s > w.from - 260 && this.s < w.to); if (i !== this.gust && (this.gust = i) >= 0) out.push({ t: 'gust', side: this.c.gusts[i].side }); }
     return out;
   }
-  /** Front of the avalanche in metres along the course. It would finish just after the bronze time. */
-  wave(): number { const l = this.c.level; return this.c.start - 420 + ((this.c.end - this.c.start + 420) * this.t) / (l.ace * 1.46); }
+  /** The avalanche would reach the end just after the bronze time. Get far ahead and it still keeps you in sight. */
+  private slide(dt: number) { const { level, start, end } = this.c; this.front = Math.max(this.front + ((end - start + 420) * dt) / (level.ace * 1.46), this.s - 800); }
 
   private through(g: Gate, clean: boolean, alt: boolean, early: number, me: JetState, out: RunEvent[]) {
     const time = this.time - early;

@@ -49,9 +49,10 @@ function build(level: Level, legIndex: number): Course {
   const centre = leg.map === 'canyon' ? canyonCentre(leg) : drawnCentre(leg);
   const spec: LevelSpec = { map: leg.map, seed: 7, night: level.rules.includes('night') };
   // The canyon is one fixed place that is already clear. The other maps make room along the route.
-  if (leg.map !== 'canyon') { spec.route = simplify(centre.p, 1.5); spec.routeWidth = leg.width; }
+  if (leg.map !== 'canyon') { spec.route = simplify(centre.p, 1.5).map((q) => q.clone()); spec.routeWidth = leg.width; }
   const base = maps.get(leg.map).create(spec).base, floor = (x: number, z: number) => Math.max(0, base(x, z));
   if (leg.hover !== undefined) settle(centre.p, floor, leg.hover);
+  else if (leg.lift) for (const q of centre.p) q.y += leg.lift;
   const line = new Line(centre.p), start = line.s[Math.round(RUN_IN / STEP)], end = start + leg.length;
   const first = Math.min(700, leg.length / leg.gates), gates: Gate[] = [];
   const place = (l: Line, half: number[], s: number, k: number, radius: number, sway = leg.sway): Gate => {
@@ -62,7 +63,7 @@ function build(level: Level, legIndex: number): Course {
     const tight = leg.map === 'canyon' && wide < 45, room = tight ? 4 : Math.max(0, wide - radius - 6);
     pos.addScaledVector(side, clamp((k % 2 ? 1 : -1) * sway * amount, -room, room));
     pos.y += last || tight ? 0 : leg.bob * (hash2(k, 2, seed) * 2 - 1);
-    pos.y = Math.max(pos.y, floor(pos.x, pos.z) + Math.min(radius + 4, 16));
+    pos.y = Math.max(pos.y, floor(pos.x, pos.z) + Math.min(radius + 3, level.rules.includes('ceiling') ? 16 : 30));
     return { pos, dir: dir.clone(), radius, s };
   };
   for (let k = 0; k < leg.gates; k++) {

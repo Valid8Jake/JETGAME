@@ -114,7 +114,7 @@ export class Scenery {
   }
   /** A tumbling front of snow as wide as the valley. */
   private slide(g: Game, run: Run) {
-    const mesh = this.snow!, front = run.wave(), hover = this.c.level.legs[this.c.leg].hover ?? 40;
+    const mesh = this.snow!, front = run.front, hover = this.c.level.legs[this.c.leg].hover ?? 40;
     mesh.count = 300;
     for (let i = 0; i < 300; i++) {
       // Each lump rolls forward, is run over and comes round again.

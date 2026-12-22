@@ -21,6 +21,8 @@ export interface Leg {
   width: number;
   /** Height of the gates over the ground. Without it they sit at the recipe's own heights. */
   hover?: number;
+  /** Islands: metres to raise the gates over the recipe's heights, which also set how low the ground is pressed. */
+  lift?: number;
   /** Gates sit up to this far either side of the middle, and this far above or below. */
   sway: number; bob: number;
   radius: number;
@@ -40,9 +42,9 @@ const at = (x: number, z: number, deg: number, y: number) => ({ x, z, yaw: (deg 
 /** Yaw 0 flies toward -Z, 90 toward -X. */
 const COURSES: Record<string, { rules?: TrialRule[]; legs: Draft[] }> = {
   'first-light': { legs: [{ width: 60, radius: 55, start: at(-600, 3600, 0, 70), recipe: 'S1100 R45/1200@60 S500 L80/1000@85 S500 R75/1000@60 S900 L40/1200@70 S500' }] },
-  'river-run': { legs: [{ width: 42, radius: 44, start: at(2600, 4300, 20, 24), recipe: 'S700 L55/520 R95/480 S250 L100/460 S200 R105/440 S300 L80/500 S250 R70/520@30 S700@24' }] },
+  'river-run': { legs: [{ width: 42, radius: 38, lift: 14, start: at(2600, 4300, 20, 24), recipe: 'S700 L55/520 R95/480 S250 L100/460 S200 R105/440 S300 L80/500 S250 R70/520@30 S700@24' }] },
   'red-door': { legs: [{ width: 60, radius: 42, hover: 42, from: 600, sway: 8, bob: 6 }] },
-  'boat-race': { legs: [{ width: 60, radius: 36, sway: 14, start: at(-900, 5200, 0, 20), recipe: 'S600 R40/600 L80/600 R80/600 L75/560 S300 R110/560 S300 L60/480 R90/480 L90/480 R45/600 S400' }] },
+  'boat-race': { legs: [{ width: 60, radius: 28, lift: 11, sway: 14, start: at(-900, 5200, 0, 20), recipe: 'S600 R40/600 L80/600 R80/600 L75/560 S300 R110/560 S300 L60/480 R90/480 L90/480 R45/600 S400' }] },
   'rock-arch': { legs: [{ width: 55, radius: 34, start: at(3200, 4200, 40, 60), recipe: 'S600 L50/600@34 S500 R100/500@90 S300 L70/500@34 S500 L60/420@80 R130/420@34 S500 L90/420@110 S300 R60/500@34 S600' }] },
   switchback: { legs: [{ width: 60, radius: 34, hover: 40, from: 3600, sway: 16, bob: 6 }] },
   'snow-line': { legs: [{ width: 75, radius: 38, hover: 46, sway: 10, bob: 8, start: at(0, 2200, 0, 90), recipe: 'S700 R60/700@150 L90/600@260 S300 R110/520@400 L80/500@520 S400@560 R140/520@520 S400@420 L70/560@320 R60/560@230 L90/520@140 S700@80' }] },
