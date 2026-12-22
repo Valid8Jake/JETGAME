@@ -4,11 +4,11 @@ import { P, Pile, PX } from './build';
 import type { Family } from './families';
 import { AREAS, SHEET, type AreaId } from './screens';
 
-export interface Part { geo: BufferGeometry; /** Neighbours with different numbers get an ink line between them. */ id: number; /** 0 lit by the sun, 1 lit from inside. */ lit?: number; joint?: 'throttle' | 'stick'; screens?: boolean; live?: 'warning'; /** Size of the paint wear, bigger number is finer. */ grain?: number }
+export interface Part { geo: BufferGeometry; /** Neighbours with different numbers get an ink line between them. */ id: number; /** 0 lit by the sun, 1 lit from inside. */ lit?: number; joint?: 'throttle' | 'stick'; screens?: boolean; live?: 'warning'; /** Simple stand-in for the back of the cockpit, used when the goggles are off. */ plain?: boolean; /** Size of the paint wear, bigger number is finer. */ grain?: number }
 export const PIVOT = { throttle: new Vector3(-0.62, -0.42, -0.62), stick: new Vector3(0.62, -0.42, -0.62) };
 
-const WHITE = '#e9defc', LAMP = '#ffb23e', RED = '#ff5a3c', DARK = '#2a2540', BLACK = '#1f1b32', SLEEVE = '#6f7a45', GLOVE = '#7c6a44';
-const mix = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+export const WHITE = '#e9defc', LAMP = '#ffb23e', RED = '#ff5a3c', DARK = '#2a2540', BLACK = '#1f1b32', SLEEVE = '#6f7a45', GLOVE = '#7c6a44';
+export const mix = (a: string, b: string, t: number) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 const range = (a: number, b: number, n: number) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
 /** Round dials: middle, radius, which screen area, and depth. */
@@ -28,12 +28,14 @@ export function buildParts(f: Family): Part[] {
   const shell = new Pile(), sill = new Pile(), rail = new Pile(), knobs = new Pile();
   for (const s of [-1, 1]) {
     const X = (px: number) => 720 + s * px;
-    const far = P(X(500), 404, 1.35), near = P(X(930), 432, 0.6), back = new Vector3(near.x, near.y, 0.75);
+    const far = P(X(500), 404, 1.35), near = P(X(930), 432, 0.6), mid = new Vector3(near.x, -0.19, -0.12), back = new Vector3(near.x, -0.33, 0.75);
+    // The sill drops beside your shoulders, so the wings show when you look round.
+    const run = [far, near, mid, back];
     const down = (v: Vector3, y = 0.95) => new Vector3(v.x * 0.96, v.y - y, v.z);
-    shell.strip([far, near, back], [down(far), down(near), down(back)], f.wall);
+    shell.strip(run, run.map((v) => down(v)), f.wall);
     const lip = (v: Vector3, y: number, x: number) => new Vector3(v.x + s * x, v.y + y, v.z);
-    sill.strip([far, near, back].map((v) => lip(v, 0.004, 0.09)), [far, near, back].map((v) => lip(v, 0.004, -0.012)), f.trim);
-    sill.strip([far, near, back].map((v) => lip(v, 0.004, -0.012)), [far, near, back].map((v) => lip(v, -0.035, -0.012)), f.rail);
+    sill.strip(run.map((v) => lip(v, 0.004, 0.09)), run.map((v) => lip(v, 0.004, -0.012)), f.trim);
+    sill.strip(run.map((v) => lip(v, 0.004, -0.012)), run.map((v) => lip(v, -0.035, -0.012)), f.rail);
     // Console shelf, the bright rail along its edge, and its switches.
     const y = -0.425;
     shell.quad(new Vector3(s * 0.68, y, -1.02), new Vector3(s * 1.02, y, -1.02), new Vector3(s * 1.02, y, 0.5), new Vector3(s * 0.68, y, 0.5), shade);
@@ -45,8 +47,9 @@ export function buildParts(f: Family): Part[] {
   }
   shell.quad(P(150, 470, 1.4), P(1290, 470, 1.4), P(1290, 1200, 1.4), P(150, 1200, 1.4), deep);
   shell.quad(new Vector3(-1.1, -1.2, -1.4), new Vector3(1.1, -1.2, -1.4), new Vector3(1.1, -1.2, 0.8), new Vector3(-1.1, -1.2, 0.8), DARK);
-  shell.box(new Vector3(0, -0.72, 0.62), [1.9, 0.95, 0.12], shade).box(new Vector3(0, -0.4, 0.5), [0.34, 0.42, 0.1], DARK);
-  part(shell, 201); part(sill, 202); part(rail, 203); part(knobs, 204, { lit: 0.55 });
+  const chair = new Pile();
+  chair.box(new Vector3(0, -0.72, 0.62), [1.9, 0.95, 0.12], shade).box(new Vector3(0, -0.4, 0.5), [0.34, 0.42, 0.1], DARK);
+  part(shell, 201); part(chair, 201, { plain: true }); part(sill, 202); part(rail, 203); part(knobs, 204, { lit: 0.55 });
 
   // Your own jet: deck, wings and fins, seen when you look round. Metres from the eye.
   const jet = new Pile();
@@ -56,7 +59,7 @@ export function buildParts(f: Family): Part[] {
     if (f.fins === 2) jet.quad(new Vector3(s * 1.4, -0.7, 7.6), new Vector3(s * 1.4, -0.7, 11.4), new Vector3(s * 2.5, 1.7, 12), new Vector3(s * 2.5, 1.7, 10.5), f.panel);
   }
   if (f.fins === 1) jet.quad(new Vector3(0, -0.5, 7), new Vector3(0, -0.5, 11.4), new Vector3(0, 2.2, 12), new Vector3(0, 2.2, 10.3), f.panel);
-  part(jet, 205, { grain: 1.5 });
+  part(jet, 205, { grain: 1.5, plain: true });
 
   // The hood over the panel: a curved top running away from you and a thick padded lip.
   const hood = new Pile(), hx = range(60, 1380, 28), lipTop = (x: number) => 462 + 93 * ((x - 720) / 658) ** 2, k = (x: number) => (x - 720) / 658;

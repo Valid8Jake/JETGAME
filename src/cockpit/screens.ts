@@ -21,7 +21,7 @@ const BLACK = '#0a1020', INK = '#1c1730', AMBER = '#ffb23e', MINT = '#8df5bd', R
 const SHORT: Record<WeaponId, string> = { heat: 'HEAT', radar: 'RADAR', long: 'LONG', swarm: 'SWARM', rocket: 'ROCKET', tank: 'TANK', antirad: 'ANTIRAD', cruise: 'CRUISE', laser: 'LASER', bunker: 'BUNKER' };
 /** Map colours by height above the water, or above the lowest ground in sight where there is none: [below this many metres, colour]. */
 const LAND: Record<MapId, [number, string][]> = {
-  islands: [[-14, '#1d3f78'], [0, '#2b5c9c'], [9, '#e0b87c'], [55, '#4f9a55'], [130, '#e07a3c'], [Infinity, '#9a78b4']],
+  islands: [[-34, '#1d3f78'], [0, '#2b5c9c'], [9, '#e0b87c'], [55, '#4f9a55'], [130, '#e07a3c'], [Infinity, '#9a78b4']],
   canyon: [[8, '#4a2f52'], [40, '#a8483c'], [90, '#d9713e'], [150, '#eda35a'], [Infinity, '#f5cf8e']],
   snow: [[-1, '#2b5c9c'], [12, '#9cc4dc'], [90, '#c9d6ea'], [220, '#a99cc8'], [Infinity, '#f4f0fa']],
   compound: [[8, '#c98f5a'], [40, '#dcae74'], [120, '#b06c4c'], [Infinity, '#7d5470']],
