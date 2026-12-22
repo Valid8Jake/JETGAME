@@ -31,7 +31,7 @@ export function createHands(g: Game) {
   const brick = new Group(); brick.add(mesh(new Parts().box('#d8a24a', [0, 0.02, 0], [0.24, 0.16, 0.07]).box(DEEP, [0, 0.02, 0.036], [0.245, 0.03, 0.01]).box(DEEP, [0.04, 0.02, 0.04], [0.08, 0.1, 0.02]).box('#ff7a4d', [0.04, 0.045, 0.054], [0.024, 0.024, 0.01])), mesh(new Parts().ball(GLOVE, [0.1, -0.05, 0.03], 0.062).limb(SLEEVE, [0.11, -0.09, 0.06], [0.2, -0.42, 0.4], 0.055, 0.085), arm));
   left.add(mesh(new Parts().ball(GLOVE, [0, 0, 0], 0.055, [1, 0.85, 1.2]).limb(SLEEVE, [-0.01, -0.03, 0.05], [-0.17, -0.5, 0.42], 0.05, 0.09), arm));
   const models: Record<FootWeapon, Group> = { rifle, pistol, grenade: nade, charge: brick };
-  hold.add(rifle, pistol, nade, brick, left); root.add(hold); g.world.scene.add(root);
+  hold.add(rifle, pistol, nade, brick, left); const lob = nade.clone(); lob.scale.set(-1, 1, 1); lob.visible = false; root.add(hold, lob); g.world.scene.add(root);
 
   /** Where each is held: at the hip, and with the sights at the eye. */
   const HIP: Record<FootWeapon, [number, number, number]> = { rifle: [0.265, -0.262, -0.6], pistol: [0.19, -0.2, -0.62], grenade: [0.22, -0.2, -0.55], charge: [0.1, -0.2, -0.58] };
@@ -72,6 +72,13 @@ export function createHands(g: Game) {
       hold.position.set(lerp(h[0], s[0], z) + (bobX * 0.8 + sway) * calm - run * 0.1, lerp(h[1], s[1], z) - bobY * 0.55 * calm - up * 0.36 - tilt * 0.03 - run * 0.05 + dipped * 0.35 - (w === 'grenade' ? 0 : arc * 0.26), lerp(h[2], s[2], z) + push * (w === 'pistol' ? 0.045 : 0.032));
       hold.rotation.set(push * (w === 'pistol' ? 0.13 : 0.02) * (1 - z * 0.6) - up * 0.7 + tilt * 0.22 - run * 0.28, lerp(w === 'rifle' ? 0.095 : 0.03, 0, z) + run * 0.75 + sway * 1.5 * calm, tilt * -0.42 + run * 0.18, 'YXZ');
       if (w === 'grenade' && t >= 0) { const go = smoothstep(GRENADE.windup * 0.5, GRENADE.windup + 0.1, t); hold.position.y += arc * 0.16 - go * 0.5; hold.position.z += (1 - go) * arc * 0.1 - go * 0.12; nade.visible = t < GRENADE.windup + 0.12; }
+      // With a gun up, the left hand throws: drawn back beside the head, then forward and away.
+      lob.visible = w !== 'grenade' && t >= 0 && t < GRENADE.whole - 0.1;
+      if (lob.visible) {
+        const back = smoothstep(0, GRENADE.windup * 0.75, t), go = smoothstep(GRENADE.windup * 0.75, GRENADE.windup + 0.08, t), end = smoothstep(GRENADE.windup + 0.06, GRENADE.whole - 0.1, t);
+        lob.position.set(-0.3 + go * 0.12, -0.5 + back * 0.42 + go * 0.03 - end * 0.6, -0.5 - go * 0.16); lob.rotation.set(back * 0.5 - go * 1.1, 0, 0);
+        lob.children[0].visible = t < GRENADE.windup;
+      }
       // Reload: the old magazine drops away, the left hand brings a new one up, then works the bolt.
       const steps = spec?.steps ?? [0, 1, 1], gone = r > 0 ? smoothstep(steps[0], steps[0] + 0.13, r) : 0, back = r > 0 ? smoothstep(steps[1] - 0.17, steps[1], r) : 1, off = r > 0 ? gone * (1 - back) : 0;
       clip.position.set(-off * 0.05, -off * 0.42, -0.04 + off * 0.06); pclip.position.set(0, -off * 0.34, off * 0.03);

@@ -114,6 +114,7 @@ describe('explosives', () => {
     start([block('wall', 0, 0, -2, [3, 3, 0.4])]); run(T, { pick: 4 }); run(0.4); run(T, { shoot: true }); expect(me.charges).toBe(0); expect(me.weapon).toBe('rifle');
     run(CHARGE.fuse - 0.2, { moveY: -1 }); expect(g.world.standing('wall')).toBe(1); run(0.4); expect(g.world.standing('wall')).toBe(0);
   });
+  it('the charge sticks when aimed at the gap between two doors', () => { start([block('a', -0.81, 0, -2, [1.6, 3, 0.1]), block('b', 0.81, 0, -2, [1.6, 3, 0.1])]); run(T, { pick: 4 }); run(0.4); run(T, { shoot: true }); expect(me.charges).toBe(0); expect(all('fire')[0].dir[2]).toBeGreaterThan(0.7); });
   it('the charge is kept when there is nothing to put it on', () => { run(T, { pick: 4 }); run(0.4); run(T, { shoot: true }); expect(me.charges).toBe(1); });
 });
 
