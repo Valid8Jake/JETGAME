@@ -30,8 +30,9 @@ export function createHints(prompt: (a: Action) => string, device: () => DeviceI
       if (!box.isConnected) document.querySelector('#stage')?.append(box);
       const t = l[0]();
       if (text.textContent !== t) text.textContent = t;
-      // Under the read-outs, which sit lower on a phone.
-      box.style.top = device() === 'touch' ? '330px' : '236px';
+      // On a phone the read-outs and start lights need the top half.
+      box.style.left = device() === 'touch' ? '-40px' : '0';
+      box.style.top = device() === 'touch' ? '590px' : '236px';
       box.style.display = 'flex';
       if (l[1](i) && ++did >= l[2]) { n++; did = 0; wait = 40; hide(); }
     },

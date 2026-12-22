@@ -122,7 +122,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
       // Late frames for two seconds turn shadows off, two more draw fewer pixels. It stays that way until the settings change.
       slow = !capped && ms > (fpsCap && fpsCap < 60 ? 40 : 24) ? slow + dt : 0;
       // Phones saving battery hold the page at 30 frames a second. If drawing less changes nothing, that is why: put it all back.
-      if (shed && !capped && (steady += dt) > 2000) { capped = true; if (ms > before * 0.88 && before < 36) { shadowsOn = true; shed = false; layout(); } }
+      if (shed && !capped && (steady += dt) > 2000) { capped = true; if (ms > before * 0.88 && before < 36) { shadowsOn = true; shed = false; slow = 0; layout(); } }
       if (slow > 2000 && !(globalThis as { keepQuality?: boolean }).keepQuality) { slow = 0; if (shadowsOn) { shadowsOn = false; before = ms; } else if (!shed && !goggles) { shed = true; steady = 0; layout(); } }
       light.uShadowOn.value = shadowsOn ? 1 : 0;
       gl.info.reset();

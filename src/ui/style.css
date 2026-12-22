@@ -18,7 +18,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: var(--ink); 
 html[data-input=touch] [data-vital] { display: block; }
 html[data-input=touch] #stage [data-panel] [data-corner] { top: 134px !important; }
 html[data-input=touch] #stage[data-missile-on] [data-corner=right] { visibility: hidden; }
-html[data-input=touch] [data-hint] { left: 420px !important; width: 500px !important; white-space: pre-wrap !important; bottom: 20px !important; }
+html[data-input=touch] [data-hint] { left: 670px !important; width: 500px !important; white-space: pre-wrap !important; bottom: 20px !important; }
 html[data-input=touch] [data-missile=window] { top: 128px !important; width: 384px !important; }
 html[data-input=touch] [data-missile=tip] { right: 440px !important; top: 128px !important; }
 /* Small buttons on a phone answer to a finger that lands just outside them. */

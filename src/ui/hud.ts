@@ -81,7 +81,9 @@ export function createHud(stage: HTMLElement): Hud {
         const rim = g.goggles?.on ? 0.84 : 1;
         if (behind || Math.abs(x) > 0.94 * rim || Math.abs(y) > 0.86 * rim) { if (behind) { x = -x; y = -y; } const e = Math.max(Math.abs(x) / (0.92 * rim), Math.abs(y) / (0.82 * rim), 1e-6); if (behind || e > 1) { x /= e; y /= e; edge = true; } }
         // On touch the top row, the stick and the buttons cover the edges, so off-screen markers stop short of them.
-        if (edge && document.documentElement.dataset.input === 'touch') { const low = Math.abs(x) > 0.34 ? -0.1 : -0.62; x = Math.max(-0.88, Math.min(0.74, x)); y = Math.max(low, Math.min(0.52, y)); }
+        if (edge && document.documentElement.dataset.input === 'touch') { x = Math.max(-0.85, Math.min(0.7, x)); y = Math.max(x > -0.5 && x < 0.25 ? -0.55 : 0.16, Math.min(0.5, y)); }
+        // Near the right side the label goes on the left of its brackets, so it never runs under a button.
+        q.label.style.transform = edge && x > 0 ? `translateX(calc(-100% - ${size + 28}px))` : '';
         q.el.style.display = ''; q.el.style.transform = `translate(${Math.round(720 + x * 720)}px, ${Math.round(405 - y * 405)}px)`;
       });
       for (let i = m.markers.length; i < pool.length; i++) pool[i].el.style.display = 'none';
