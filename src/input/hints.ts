@@ -25,12 +25,15 @@ export function createHints(prompt: (a: Action) => string, device: () => DeviceI
       if (on && !wanted) { extras.taught = false; saveExtras(); n = did = 0; }
       wanted = on;
       if (!on || extras.taught || !host()?.game?.me?.alive) { if (box.style.display !== 'none') hide(); return; }
+      // The missile window needs the room, and riding the missile needs the whole screen. The lesson waits. On a phone the small window is out of the way.
+      const stage = document.querySelector<HTMLElement>('#stage');
+      if (stage?.dataset.view === 'missile' || (stage?.hasAttribute('data-missile-on') && device() !== 'touch')) { hide(); return; }
       if (wait > 0) { wait--; return; }
       // Throttle is automatic on touch, so that lesson is skipped.
       if (n === 1 && device() === 'touch') n++;
       const l = lessons[n];
       if (!l) { extras.taught = true; saveExtras(); hide(); return; }
-      if (!box.isConnected) document.querySelector('#stage')?.append(box);
+      if (!box.isConnected) stage?.append(box);
       const t = l[0]();
       if (text.textContent !== t) text.textContent = t;
       // On a phone the read-outs and start lights need the top half.
