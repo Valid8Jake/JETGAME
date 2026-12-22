@@ -6,16 +6,16 @@ import { defaultBindings } from '@/input/defaults';
 import { SKINS } from '@/jets/skins';
 const KEY = 'low-level/1';
 export const defaultSettings = (): Settings => ({
-  v: 1, difficulty: 'normal', aimHelp: 1, missileCam: 'corner', killSlow: true, invertY: false, autoLevel: true, walk: 'always', hints: true,
+  v: 1, difficulty: 'normal', aimHelp: 1, missileCam: 'corner', killSlow: true, invertY: false, autoLevel: true, hints: true,
   volume: { all: 8, kills: 10, guns: 8, engines: 7, warnings: 8, radio: 8, menus: 6, music: 5 },
   pixels: 'fine', fps: 0, shake: 7, flash: 'full', palette: 'normal', hudSize: 1, subtitles: true, speedLines: true, bindings: defaultBindings(),
 });
 export const defaultProfile = (): Profile => ({
-  v: 1, callsign: 'Player 1', walked: false, trials: {}, settings: defaultSettings(),
+  v: 1, callsign: 'Player 1', trials: {}, settings: defaultSettings(),
   loadout: { jet: 'f22', skin: { ...SKINS.splinter }, callsign: 'Player 1', stations: ['heat', 'radar', 'heat', 'laser'] },
 });
 const OPTIONS: Partial<Record<keyof Settings, readonly unknown[]>> = {
-  difficulty: ['easy', 'normal', 'ace'], aimHelp: [0, 1, 2], missileCam: ['off', 'corner', 'full'], walk: ['always', 'first', 'skip'], pixels: ['chunky', 'fine'], fps: [0, 60, 120],
+  difficulty: ['easy', 'normal', 'ace'], aimHelp: [0, 1, 2], missileCam: ['off', 'corner', 'full'], pixels: ['chunky', 'fine'], fps: [0, 60, 120],
   flash: ['soft', 'full'], palette: ['normal', 'cb'], hudSize: [0, 1, 2],
 };
 const level = (v: unknown, normal: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(10, Math.round(v))) : normal);
@@ -50,7 +50,7 @@ export function loadProfile(): Profile {
     if (p?.v !== 1) return d;
     const l = p.loadout, ok = !!l && SPECS[l.jet]?.stage1 && Array.isArray(l.stations) && l.stations.length === 4 && l.stations.every((w) => Object.hasOwn(WEAPONS, w)) && Object.hasOwn(SPECS, l.jet);
     return {
-      ...d, ...p, v: 1, callsign: typeof p.callsign === 'string' && p.callsign.trim() ? p.callsign : d.callsign, walked: p.walked === true,
+      ...d, ...p, v: 1, callsign: typeof p.callsign === 'string' && p.callsign.trim() ? p.callsign : d.callsign,
       trials: Object.fromEntries(Object.entries(p.trials && typeof p.trials === 'object' ? p.trials : {}).filter(([, r]) => r && Object.hasOwn(SPECS, r.jet) && Number.isFinite(r.best))), loadout: ok ? { ...d.loadout, ...l, callsign: typeof l.callsign === 'string' ? l.callsign : d.loadout.callsign, skin: { ...d.loadout.skin, ...l.skin } } : d.loadout, settings: cleanSettings(p.settings),
     };
   } catch { return d; }
