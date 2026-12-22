@@ -4,12 +4,14 @@ import { describe, expect, it } from 'vitest';
 import type { JetId, Loadout } from '@/contracts';
 import { SPECS } from '@/flight/specs';
 import { SKINS, buildJet, roundPlace, standHeight, weaponRadius } from './index';
-const STAGE1 = (Object.keys(SPECS) as JetId[]).filter((id) => SPECS[id].stage1);
+const ALL = Object.keys(SPECS) as JetId[];
 const LOAD: Loadout['stations'] = ['heat', 'radar', 'laser', 'bunker'];
 const hung = (root: Object3D) => { let n = 0; root.traverse((o) => { if (o instanceof InstancedMesh && o.visible) n += o.count; }); return n; };
-describe.each(STAGE1)('%s', (id) => {
+describe.each(ALL)('%s', (id) => {
   const jet = buildJet(id, SKINS.splinter), size = new Box3().setFromObject((jet.root as Group).children[0]).getSize(new Vector3());
   it('has the size the flight table says', () => {
+    // A helicopter's span and length are its rotors', so measure all of it.
+    if (SPECS[id].heli) new Box3().setFromObject(jet.root).getSize(size);
     expect(Math.abs(size.x / 2 - SPECS[id].halfSpan)).toBeLessThan(0.6);
     expect(Math.abs(size.z - SPECS[id].length)).toBeLessThan(2.2);
   });
@@ -20,9 +22,10 @@ describe.each(STAGE1)('%s', (id) => {
     for (let i = 0; i < 8; i += 2) { expect(jet.hardpoints[i].x).toBeCloseTo(-jet.hardpoints[i + 1].x); expect(jet.hardpoints[i].x).toBeLessThan(0); }
   });
   it('hangs what is aboard and drops what is fired', () => {
-    jet.setStores!(LOAD, [4, 4, 4, 2]); expect(hung(jet.root)).toBe(14);
-    jet.setStores!(LOAD, [3, 4, 0, 1]); expect(hung(jet.root)).toBe(8);
-    jet.setStores!(['heat', 'heat', 'heat', 'heat'], [4, 4, 4, 4]); expect(hung(jet.root)).toBe(16);
+    const n = SPECS[id].rounds;
+    jet.setStores!(LOAD, [n, n, n, 2]); expect(hung(jet.root)).toBe(n * 3 + 2);
+    jet.setStores!(LOAD, [n - 1, n, 0, 1]); expect(hung(jet.root)).toBe(n * 2);
+    jet.setStores!(['heat', 'heat', 'heat', 'heat'], [n, n, n, n]); expect(hung(jet.root)).toBe(n * 4);
   });
   it('keeps belly stores off the ground', () => {
     for (let n = 0; n < 2; n++) expect(roundPlace(jet.hardpoints, 3, n, 'bunker', 2).y - weaponRadius('bunker') * 2.6).toBeGreaterThan(-standHeight(id));
