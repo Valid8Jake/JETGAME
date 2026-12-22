@@ -8,6 +8,8 @@ Stage one is live at https://low-level-jet.vercel.app. This page says what comes
 |---|---|---|---|
 | **Engine**, merging, deploys | as in `PLAN.md`, plus this page | | every release passes the checks below |
 | **Flight feel and PlayStation** | the stick path in `src/flight/index.ts`, `padFeel` and friends in `src/input/` | 5, 5b | Jake likes it on a real controller |
+| **Hangar and loadout** | `src/menus/hangar/`, `src/menus/screens/{hangar,loadout}.ts` | none, Jake's words below | pick a jet, build a loadout, fly |
+| **Crosshair, chase HUD, gun aim help** | `src/ui/sight.ts`, the lines in `src/ui/hud.ts` that call it, the aim help in the gun code | 6 | easy to see and hit with, bots and medal times unchanged |
 | **Eight more jets** | `src/jets/`, the traits in `src/flight/specs.ts` | 5 | each is recognisable in outline, its trait works, the Black Hawk hovers and lands |
 | **Six more weapons** | `src/combat/` | 6 | a test for each; steering the cruise missile works by mouse, stick and touch |
 | **Five more 1v1 rules** | `src/modes/duel.ts`, `src/menus/screens/duel.ts` | 7 | each plays start to rematch, against a bot and online |
@@ -21,11 +23,21 @@ Stage one is live at https://low-level-jet.vercel.app. This page says what comes
 
 `src/raid/types.ts` says how the four raid pieces fit together and who sends what online.
 
+## Jake's changes, 22 December
+
+These win over the spec, the design and STAGE-1.
+
+- **No walk-out, no climb in, no engine start.** Gone for good, in every mode, alone and online. From the loadout you go straight into the air (or onto the catapult).
+- **Weapons are picked like building a loadout in a modern shooter.** The idea only: our own layout, words, icons and sounds, nothing copied from another game.
+- **PlayStation:** the right stick rolls and pulls, and the bank stays where it is left.
+- Both the walk-out removal and the crosshair with aim help go live on their own, ahead of the rest.
+
 ## What the engine now offers
 
 - `world.near(x, y, z, radius, each)`: whole blocks near a point, for walking and cover.
 - `mode.onFoot`, `mode.fly`, `mode.eye`, `game.footInput`, `game.wire`, `hud.hideFlight`: a mode can put the player on foot, move a jet itself, place the camera, and send its own state online.
 - `game.ride`: the player's aim while riding a missile full screen. `steer` event: where a steered missile is.
+- `look.blockGLSL` on a map: paints its blocks, such as blotchy plaster.
 - `Input.stick`: a stick controller rolls with `roll` and uses `aimX` as rudder. Never read `aimX` alone as "left and right".
 
 ## Locked until it works
