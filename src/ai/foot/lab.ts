@@ -17,7 +17,7 @@ const g = Object.assign(sim.game, plain ? { world: plain.world } : {}) as Game, 
 const canvas = document.querySelector('canvas')!, text = document.querySelector<HTMLElement>('#t')!, r = createRenderer(canvas), cam = new PerspectiveCamera(70, 1, 0.1, 16000);
 r.setLook(g.world.look, false);
 Object.assign(g, { fx: createFx(g.world.scene, r, () => {}) });
-const start = plain ? { x: 0, y: 0, z: 14, yaw: 0 } : { x: 0, y: SITE.ground, z: 8, yaw: 0 };
+const start = plain ? { x: 0, y: 0, z: 14, yaw: 0 } : { x: 0, y: SITE.ground, z: 14, yaw: 0 };
 const squad = createGuards(g, { site, seed: Number(q.get('seed') ?? 3), skill: (q.get('skill') as 'normal') ?? 'normal', mates: ['mate-foot'] }), views = createSoldierViews(g);
 const me = newSoldier({ id: 'p1-foot', team: 'blue', kind: 'player', at: start, local: true }), mate = newSoldier({ id: 'mate-foot', team: 'blue', kind: 'mate', at: { ...start, x: start.x - 2, z: start.z + 2 }, local: true });
 g.soldiers.set(me.id, me); g.soldiers.set(mate.id, mate); squad.order('mate-foot', { do: 'follow', who: me.id });
