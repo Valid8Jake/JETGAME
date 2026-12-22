@@ -23,7 +23,7 @@ export { figure, OUTFITS, type Figure, type Outfit, type Pose } from './figure';
 export { CHARGE, EYE, GRENADE, GUNS, HEIGHT, hitPerson } from './arms';
 export { newBody, stepBody, type Body } from './move';
 
-export const DOWN_FOR = 20, LIFT_FOR = 3, LIFT_REACH = 2.3, HEAL_AFTER = 5, HEAL_RATE = 30;
+export const DOWN_FOR = 20, LIFT_FOR = 3, LIFT_REACH = 2.3, HEAL_AFTER = 5, HEAL_RATE = 30, MERCY = 2;
 const TICK = 1 / 60;
 interface Me {
   s: Soldier; body: Body; look: Look; arms: Arms;
@@ -33,6 +33,8 @@ interface Me {
   run: boolean; low: boolean; runHeld: number; lowHeld: number;
   /** Seconds until the gun is up again after a sprint, and since last hurt. */
   raise: number; calm: number; sprint: boolean;
+  /** Seconds left in which nothing hurts, after being picked up. Firing ends it. */
+  mercy: number;
   /** Seconds Use has been held on something, and whether that press is spent. */
   use: number; spent: boolean; lifting: Soldier | null;
   step: number; eye: number;
@@ -110,10 +112,10 @@ export const createFoot: CreateFoot = (g, o) => {
     if (e.t === 'fell' && u && e.by === u.s.id && e.target !== u.s.id) { hud.mark(e.head, true); buzz(0.4, 0.4, 120); return; }
     if (e.t === 'raid' && e.do === 'pickup') {
       if (!u || e.id !== u.s.id || u.s.alive) return;
-      u.s.alive = true; u.s.health = 50; u.s.down = 0; u.calm = 0; u.low = false; say(g, 'foot.up');
+      u.s.alive = true; u.s.health = 50; u.s.down = 0; u.calm = 0; u.mercy = MERCY; u.low = false; say(g, 'foot.up');
       return;
     }
-    if (e.t !== 'hit' || !u || e.target !== u.s.id || !u.s.alive || u.s.riding) return;
+    if (e.t !== 'hit' || !u || e.target !== u.s.id || !u.s.alive || u.s.riding || u.mercy > 0) return;
     const { s } = u, from = g.soldiers.get(e.by)?.pos ?? v.fromArray(e.pos);
     s.health = Math.max(0, s.health - e.dmg); u.calm = 0;
     hud.hurt(Math.atan2(s.pos.x - from.x, s.pos.z - from.z), e.dmg);
@@ -159,7 +161,7 @@ export const createFoot: CreateFoot = (g, o) => {
       u.eye = damp(u.eye, EYE.down, 7, dt); u.zoom = damp(u.zoom, 0, 14, dt); share(u);
       return;
     }
-    u.calm += dt;
+    u.calm += dt; u.mercy = i.shoot ? 0 : Math.max(0, u.mercy - dt);
     if (u.calm > HEAL_AFTER) s.health = Math.min(100, s.health + HEAL_RATE * dt);
 
     const { mate, thing } = reach(u), hold = mate ? LIFT_FOR : thing?.hold ?? 0;
@@ -219,7 +221,7 @@ export const createFoot: CreateFoot = (g, o) => {
       Object.assign(s, { health: 100, alive: true, down: 0, riding: null, local: true });
       s.viewPos.copy(s.pos); s.viewYaw = at.yaw;
       g.soldiers.set(id, s);
-      me = { s, body, look: newLook(at.yaw), arms: newArms(), zoom: 0, run: false, low: false, runHeld: 0, lowHeld: 0, raise: 0, calm: 9, sprint: false, use: 0, spent: true, lifting: null, step: 0, eye: EYE.stand, was: { pos: s.pos.clone(), yaw: at.yaw, pitch: 0, eye: EYE.stand } };
+      me = { s, body, look: newLook(at.yaw), arms: newArms(), zoom: 0, run: false, low: false, runHeld: 0, lowHeld: 0, raise: 0, calm: 9, mercy: 0, sprint: false, use: 0, spent: true, lifting: null, step: 0, eye: EYE.stand, was: { pos: s.pos.clone(), yaw: at.yaw, pitch: 0, eye: EYE.stand } };
       share(me); fx.muzzleOf(id, hands.muzzle);
       return s;
     },
