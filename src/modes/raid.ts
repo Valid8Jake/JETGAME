@@ -142,7 +142,7 @@ const def: ModeDef = {
       if (s === me) { glide = { t: 0, out: false }; foot.active = false; let_go = false; }
       s.s.riding = s.j.id; s.s.vel.set(0, 0, 0);
       s.ordered = '';
-      g.bus.emit({ t: 'raid', do: 'in', id: s.s.id, by: s.s.id });
+      g.bus.emit({ t: 'raid', do: 'in', id: s.s.id, by: s.s.id, pos: s.j.pos.toArray() });
       if (s.bot && s === mate) radio.say(SAY.aboard);
     }
     /** Back on your feet at the helicopter, after nobody came. */
@@ -160,13 +160,13 @@ const def: ModeDef = {
       const near = (p: Spot, r: number) => Math.hypot(s.pos.x - p.x, s.pos.z - p.z) < r;
       for (const d of SITE.doors) {
         if (!near(d, 5) || open(d.structure) || (charged.get(d.id) ?? 0) > g.time) continue;
-        const kick = (r: number) => () => { const b = { x: d.x, y: d.y + d.height / 2, z: d.z }; g.boom({ kind: 'blast', ...b, radius: r, dig: 0, power: 2, by: s.id }); g.sound.play('break.wood', { pos: v.set(b.x, b.y, b.z).clone() }); };
+        const kick = (r: number) => () => { const b = { x: d.x, y: d.y + d.height / 2, z: d.z }; g.boom({ kind: 'blast', ...b, radius: r, dig: 0, power: 2, by: s.id }); };
         // The front door takes both of you, one each side, unless your partner cannot come.
         const o = mate.s, ready = d.id !== 'front' || !o.alive || !!o.riding || Math.hypot(o.pos.x - d.x, o.pos.z - d.z) < 5.5 || (stage === 'breach' && g.time - since > 18);
         waiting ||= !ready && near(d, 3.4);
         if (ready) list.push({ id: d.id, pos: [d.x, d.y + 1.1, d.z], reach: d.id === 'front' ? 3 : 2.2, label: d.id === 'front' ? 'Breach' : 'Kick', hold: 0, done: kick(d.width * 0.55) });
       }
-      if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.9, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.sound.play('ground.switch'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id }); } });
+      if (stage === 'papers' && !said.has('file')) list.push({ id: 'book', pos: SITE.desk, reach: 2.9, label: 'Take the book', hold: 0.8, done: () => { said.add('file'); g.bus.emit({ t: 'raid', do: 'file', id: s.id, by: s.id, pos: SITE.desk }); } });
       // The nearest bit of cabin, whichever side you come from.
       const p = me.j.pos, a = yawOf(me.j), dx = s.pos.x - p.x, dz = s.pos.z - p.z, ahead = clamp(-dx * Math.sin(a) - dz * Math.cos(a), -2, 4.5), over = dx * Math.cos(a) - dz * Math.sin(a) < 0 ? -1 : 1;
       const seat: [number, number, number] = [p.x + over * Math.cos(a) - ahead * Math.sin(a), p.y - standHeight('uh60') + 1.2, p.z - over * Math.sin(a) - ahead * Math.cos(a)];
