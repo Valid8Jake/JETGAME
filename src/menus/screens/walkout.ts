@@ -3,7 +3,7 @@ import type { ScreenDef } from '@/contracts';
 import { STATION_NAMES, WEAPONS } from '@/combat/weapons';
 import { clamp, damp, lerp, smoothstep } from '@/core/math';
 import { AMBER, at, CREAM, h, INK, MINT, SHADOW, title } from '@/ui/kit';
-import { type Boarding, holder, myLoadout, onEscape, share, watch } from '../hangar/flow';
+import { abandon, type Boarding, holder, myLoadout, onEscape, share, watch } from '../hangar/flow';
 import { nextFor, READY_SETS, setIndex } from '../hangar/sets';
 import { hangar, POSE } from '../hangar/stage';
 import { FRAME, GLASSY, icon, mark, pick } from '../hangar/widgets';
@@ -13,6 +13,7 @@ const def: ScreenDef = {
   id: 'walkout',
   mount(root, app, params) {
     const p = params as Boarding & { rematch?: boolean }, me = myLoadout(app), stage = hangar(app), sound = app.sound;
+    if (p.left) return;
     Object.assign(p, { first: undefined, seated: false, away: false });
     const friend = p.setup?.players.find((x) => x.id !== p.setup!.me && (!x.bot ? x.id === app.session.mate?.id : x.team === p.setup!.players.find((y) => y.id === p.setup!.me)?.team));
     const mateLoad = () => app.session.mate?.loadout ?? friend?.loadout;
@@ -94,7 +95,7 @@ const def: ScreenDef = {
     };
     const stop = stage.run(app, frame);
     draw(); ready.focus({ preventScroll: true });
-    const esc = onEscape(() => app.back());
+    const esc = onEscape(app, () => abandon(app, p));
     return () => { stop(); esc(); left.dispose(); right.dispose(); };
   },
 };

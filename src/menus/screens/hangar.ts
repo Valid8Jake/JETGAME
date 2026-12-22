@@ -87,7 +87,7 @@ const def: ScreenDef = {
     const stop = stage.run(app, (dt) => { if (grab === null && Math.abs(spin) > 1e-4) { stage.yaw += spin; spin *= Math.exp(-dt * 4); } });
     draw(true);
     getIn.focus({ preventScroll: true });
-    const esc = onEscape(() => app.back());
+    const esc = onEscape(app, () => app.back());
     return () => { stop(); esc(); clearTimeout(hide); };
   },
 };

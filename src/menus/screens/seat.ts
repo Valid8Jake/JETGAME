@@ -1,7 +1,7 @@
 import type { ScreenDef } from '@/contracts';
 import { WEAPONS } from '@/combat/weapons';
 import { AMBER, at, h, INK, MINT, picture } from '@/ui/kit';
-import { type Boarding, holder, myLoadout, onEscape, seated, watch } from '../hangar/flow';
+import { abandon, type Boarding, holdName, holder, myLoadout, onEscape, seated, watch } from '../hangar/flow';
 import { rounds } from '../hangar/sets';
 import { FRAME, GLASSY, pick } from '../hangar/widgets';
 const SPOOL = 1.1, DARK = '#0b1220', SINGLE = new Set(['f16', 'f35']);
@@ -12,6 +12,7 @@ const def: ScreenDef = {
   id: 'seat',
   mount(root, app, params) {
     const p = params as Boarding, me = myLoadout(app), engines = SINGLE.has(me.jet) ? 1 : 2, sound = app.sound;
+    if (p.left) return;
     const view = at({ inset: 0 });
     const lids = GLASS.map(([left, top, width, height, on]) => ({ on, el: at({ left, top, width, height, background: DARK }) }));
     // Live over the drawing: engine bars, and the stores screen names what you really carry.
@@ -49,11 +50,11 @@ const def: ScreenDef = {
       if (spool >= engines) seated(app, p);
       if (!live) return;
       const left = watch(app, p), mate = app.session.mate;
-      btn.textContent = spool < engines ? (shut ? `Hold ${app.input.active === 'touch' ? 'here' : app.input.prompt('boost')} to start` : 'Canopy down') : mate ? `Waiting for ${mate.callsign}${left === null ? '' : `, ${left}`}` : 'Starting';
+      btn.textContent = spool < engines ? (shut ? `Hold ${holdName(app, 'boost')} to start` : 'Canopy down') : mate ? `Waiting for ${mate.callsign}${left === null ? '' : `, ${left}`}` : 'Starting';
     };
     id = requestAnimationFrame(loop);
     btn.focus({ preventScroll: true });
-    const esc = onEscape(() => { if (!p.seated) app.back(); });
+    const esc = onEscape(app, () => abandon(app, p), true);
     return () => { live = false; cancelAnimationFrame(id); sound.loop('engine-start', false); hold.dispose(); esc(); };
   },
 };

@@ -64,7 +64,7 @@ const def: ScreenDef = {
     stage.yaw = 0; stage.fov((2 * Math.atan(405 / scale / D) * 180) / Math.PI); stage.look(new Vector3(x, D, z), new Vector3(x, 0, z));
     const stop = stage.run(app, () => {}, { top: true });
     draw(); stations[1].b.focus({ preventScroll: true });
-    const esc = onEscape(toHangar);
+    const esc = onEscape(app, toHangar);
     return () => { stop(); esc(); };
   },
 };
