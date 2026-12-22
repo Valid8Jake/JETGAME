@@ -1,0 +1,39 @@
+import type { Action, DeviceId, Input } from '@/contracts';
+import { at, CREAM, INK, MONO } from '@/ui/kit';
+import { extras, saveExtras } from './extras';
+import { host } from './host';
+/** The first flight teaches by doing: one hint at a time, gone as soon as you have done it. Off in Settings, Hints. */
+export function createHints(prompt: (a: Action) => string, device: () => DeviceId) {
+  const lessons: [text: () => string, done: (i: Input) => boolean, ticks: number][] = [
+    [() => ({ mouse: 'Move the mouse to steer. Pull back to climb', touch: 'Slide your left thumb to steer. Pull down to climb' } as Record<string, string>)[device()] ?? 'Right stick steers. Pull back to climb', (i) => Math.hypot(i.aimX, i.aimY) > 0.35, 45],
+    [() => (device() === 'mouse' ? `Hold ${prompt('go')} to go, ${prompt('brake')} to brake` : 'Left stick forward to go, back to brake'), (i) => i.throttle > 0.7, 45],
+    [() => `Hold ${prompt('boost')} to boost`, (i) => i.boost, 30],
+    [() => `${prompt('gun')} for the gun, ${prompt('fire')} for a missile`, (i) => i.gun || i.fire, 1],
+  ];
+  const text = document.createElement('span');
+  Object.assign(text.style, { padding: '8px 18px', background: INK, color: CREAM, font: `30px/1 ${MONO}`, whiteSpace: 'nowrap' });
+  const box = at({ left: 0, width: 1440, bottom: 176, display: 'none', justifyContent: 'center', pointerEvents: 'none' }, text);
+  box.setAttribute('role', 'status');
+  let n = 0, did = 0, wait = 90, wanted = true;
+  const hide = () => { box.style.display = 'none'; };
+  return {
+    tick(i: Input, on: boolean) {
+      // Switching hints back on in Settings starts the lesson again.
+      if (on && !wanted) { extras.taught = false; saveExtras(); n = did = 0; }
+      wanted = on;
+      if (!on || extras.taught || !host()?.game?.me?.alive) { if (box.style.display !== 'none') hide(); return; }
+      if (wait > 0) { wait--; return; }
+      // Throttle is automatic on touch, so that lesson is skipped.
+      if (n === 1 && device() === 'touch') n++;
+      const l = lessons[n];
+      if (!l) { extras.taught = true; saveExtras(); hide(); return; }
+      if (!box.isConnected) document.querySelector('#stage')?.append(box);
+      const t = l[0]();
+      if (text.textContent !== t) text.textContent = t;
+      box.style.display = 'flex';
+      if (l[1](i) && ++did >= l[2]) { n++; did = 0; wait = 40; hide(); }
+    },
+    show(on: boolean) { if (!on) hide(); },
+    dispose() { box.remove(); },
+  };
+}
