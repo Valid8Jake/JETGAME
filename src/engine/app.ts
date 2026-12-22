@@ -47,7 +47,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
     async play(setup) {
       app.quit(); close(); trail.length = 0; last = structuredClone(setup);
       try { match = createMatch(app, setup, stage); app.input.capture(true); }
-      catch (e) { console.error(e); match = null; app.go('main', { message: `That level would not start. ${why(e)}` }); }
+      catch (e) { console.error(e); match = null; for (const x of stage.querySelectorAll('[data-hud]')) x.remove(); app.go('main', { message: `That level would not start. ${why(e)}` }); }
     },
     pause(on) {
       if (!match) return;
