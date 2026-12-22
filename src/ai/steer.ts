@@ -8,20 +8,28 @@ const f = new Vector3(), r = new Vector3(), u = new Vector3(), side = new Vector
 const wrap = (a: number) => a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
 const best = { pull: 0, yaw: 0, cost: 0 };
 /**
- * Best pull and rudder at a given bank. Pulling moves the nose (sin, cos) of the bank; rudder moves it
- * sideways by `flat`. Both are limited to 1, so try the inside of the box and then its edges.
+ * Best pull and rudder at a given bank to move the nose `h` right and `v` up. Pulling moves it along
+ * the canopy, (sin, cos) of the bank; full rudder moves it (yh, yv). Both are limited to 1, so try
+ * the inside of the box and then its edges.
  */
-function solve(h: number, v: number, sin: number, cos: number, flat: number) {
+function solve(h: number, v: number, sin: number, cos: number, yh: number, yv: number) {
   best.cost = Infinity;
   const test = (pull: number, yaw: number) => {
     pull = clamp(pull, -1, 1); yaw = clamp(yaw, -1, 1);
-    const cost = (h - pull * sin - yaw * flat) ** 2 + (v - pull * cos) ** 2 + 0.004 * (pull * pull + yaw * yaw);
+    const cost = (h - pull * sin - yaw * yh) ** 2 + (v - pull * cos - yaw * yv) ** 2 + 0.004 * (pull * pull + yaw * yaw);
     if (cost < best.cost) { best.cost = cost; best.pull = pull; best.yaw = yaw; }
   };
-  const edge = (pull: number) => test(pull, (h - pull * sin) / (flat || 1e-6));
-  if (Math.abs(cos) > 0.05) edge(v / cos);
-  edge(1); edge(-1); edge(0);
-  for (const yaw of [-1, 1]) test((h - yaw * flat) * sin + v * cos, yaw);
+  const det = sin * yv - cos * yh, yy = yh * yh + yv * yv || 1e-6;
+  if (Math.abs(det) > 0.05) test((h * yv - v * yh) / det, (sin * v - cos * h) / det);
+  for (const pull of [1, -1, 0]) test(pull, ((h - pull * sin) * yh + (v - pull * cos) * yv) / yy);
+  for (const yaw of [-1, 1]) test((h - yaw * yh) * sin + (v - yaw * yv) * cos, yaw);
+}
+/** solve() at bank `b`, the way the flight model does it: rudder turns along the horizon, or along the wings when steep. */
+function solveAt(h: number, v: number, b: number, level: number) {
+  const sin = Math.sin(b), cos = Math.cos(b);
+  if (level < 0.436) return solve(h, v, sin, cos, cos, -sin);
+  // Inverted, the rudder is swapped over so that right stays right.
+  solve(h, v, sin, cos, (level / Math.max(0.5, level)) * (cos * level < -0.2 ? -1 : 1), 0);
 }
 
 /**
@@ -39,24 +47,22 @@ export function steer(me: JetState, dir: Vector3, out: Input, bank?: number, gai
   let h = dir.dot(side), v = dir.dot(rise);
   const len = Math.hypot(h, v);
   if (len < 1e-4 && angle > 1) { h = 1; v = 0; } else { h /= len || 1; v /= len || 1; }
-  const want = Math.min(1.7, (angle * gain) / T);
+  const want = Math.min(2, (angle * gain) / T);
   h *= want; v *= want;
   const now = Math.atan2(-r.dot(rise), u.dot(rise));
-  // Inverted, the flight model swaps the rudder over so that right stays right.
-  const flatAt = (b: number) => { const up = Math.cos(b) * level; return clamp(Math.abs(up) + 0.25, 0, 1) * level * (up < -0.2 ? -1 : 1); };
   let goal = bank;
   if (goal === undefined) {
     let low = Infinity;
     goal = 0;
     for (let k = -14; k <= 14; k++) {
       const b = (k * Math.PI) / 16;
-      solve(h, v, Math.sin(b), Math.cos(b), flatAt(b));
+      solveAt(h, v, b, level);
       // Prefer a bank that suits the turn, and one that is close to where the wings are.
       const cost = best.cost + 0.05 * Math.abs(b - clamp(h, -1, 1) * 1.1) + 0.02 * Math.abs(wrap(b - now));
       if (cost < low) { low = cost; goal = b; }
     }
   }
-  solve(h, v, Math.sin(now), Math.cos(now), flatAt(now));
+  solveAt(h, v, now, level);
   out.aimX = best.yaw; out.aimY = best.pull;
   const roll = clamp((wrap(goal - now) * 4.5) / (200 * DEG), -1, 1);
   // Under 0.05 the jet starts to level itself, so stay just above.
@@ -96,7 +102,7 @@ export function foresee(g: Game, me: JetState, seconds: number, pick: (at: Vecto
   for (let t = 0; t < seconds; t += dt) {
     pick(p, aim);
     // The first moment goes on rolling the wings over.
-    turnTo(nose, aim, spec.turn * DEG * dt * (t < 0.15 ? 0.4 : 1.05));
+    turnTo(nose, aim, spec.turn * DEG * dt * (t < 0.15 ? 0.5 : 1.25));
     way.lerp(nose, 1 - Math.exp(-spec.grip * dt)).normalize();
     q.copy(p).addScaledVector(way, Math.max(40, me.speed) * dt).addScaledVector(g.rules.wind, dt);
     const hit = g.world.sweep(p, q, t < 0.2 ? 3 : room);

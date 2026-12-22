@@ -19,7 +19,7 @@ export function createSim(level: LevelSpec, o: { difficulty?: Settings['difficul
     shots: new Map(), soldiers: new Map(), world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: true,
     setup: { mode: 'free', map: level.map, seed: level.seed, players: [], me: '' } as MatchSetup, online: false,
     fx: { puff: nothing, explosion: nothing, ring: nothing, chunks: nothing, shake: nothing, flash: nothing, update: nothing, dispose: nothing },
-    booms: [], timeScale: 1, rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3() },
+    booms: [], timeScale: 1, rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
       const boom = { ...b, seq: game.booms.length + 1 };
       game.booms.push(boom);
@@ -27,6 +27,8 @@ export function createSim(level: LevelSpec, o: { difficulty?: Settings['difficul
       bus.emit({ t: 'broken', boom, broken: world.apply(boom) });
     },
     addJet(j) { const s = newJet(j.id, j.team, j.loadout, true, !!j.bot); game.jets.set(j.id, s); game.me ??= s; return s; },
+    resetWorld() { world.reset(); game.booms.length = 0; },
+    model: () => null,
     removeJet(id) { game.jets.delete(id); pilots.delete(id); },
     respawn(id, pos, quat, speed) { const s = game.jets.get(id); if (s) { resetJet(s, pos, quat, speed); bus.emit({ t: 'spawn', id, pos: pos.toArray(), quat: quat.toArray() }); } },
     finish: nothing,
@@ -36,7 +38,7 @@ export function createSim(level: LevelSpec, o: { difficulty?: Settings['difficul
     add(j: Parameters<Game['addJet']>[0], pilot: Pilot): JetState { pilots.set(j.id, pilot); return game.addJet({ ...j, bot: true }); },
     /** `after` runs where combat and the mode run in the game: after every jet has moved. */
     tick(after?: () => void) {
-      for (const s of game.jets.values()) { pilots.get(s.id)?.think(game, s, TICK, s.input); if (s.alive) stepJet(game, s, s.input, TICK); }
+      for (const s of game.jets.values()) { s.safe = Math.max(0, s.safe - TICK); pilots.get(s.id)?.think(game, s, TICK, s.input); if (s.alive) stepJet(game, s, s.input, TICK); }
       after?.();
       game.time += TICK;
     },
@@ -81,16 +83,16 @@ export interface CourseOptions extends RouteOptions {
 export function flyCourse(level: LevelSpec, gates: RoutePoint[], o: CourseOptions = {}): CourseRun {
   const jet = o.jet ?? 'f16', laps = o.laps ?? 1, tries = o.tries ?? 12;
   // Start a little before the first gate, lined up with it.
-  let sim = createSim(level);
+  const sim = createSim(level);
   const d0 = (o.start ? gates[0].pos.clone().sub(o.start) : gates[0].dir ?? gates[1].pos.clone().sub(gates[0].pos)).clone().normalize(), start = o.start?.clone() ?? gates[0].pos.clone();
   if (!o.start) for (const back of [120, 80, 40, 15]) { start.copy(gates[0].pos).addScaledVector(d0, -back); if (!sim.game.world.sweep(gates[0].pos, start, 14)) break; }
   const loop = laps > 1 || !!o.loop, pts = loop ? gates : [{ pos: start, dir: d0, radius: 5 }, ...gates];
   const line = buildLine(sim.game.world, pts, { ...o, loop });
   const fly = (pace: Pace): CourseRun => {
     // Every run starts from an unbroken world.
-    if (sim.game.booms.length) { sim.dispose(); sim = createSim(level); }
+    sim.game.resetWorld();
     const g = sim.game, follow = createFollower(line, pace), run: CourseRun = { finished: false, time: 0, splits: [], missed: [], touches: 0, path: [], pace };
-    g.jets.clear(); g.time = 0; g.rules = { boostRefill: true, brake: true, groundAssist: false, wind: new Vector3() };
+    g.jets.clear(); g.time = 0; g.rules = { boostRefill: true, brake: true, groundAssist: false, wind: new Vector3(), holdInverted: false };
     const me = sim.add({ id: 'bot', team: 'blue', loadout: plainLoadout(jet) }, { think: (gg, s, _dt, out: Input) => follow.think(gg, s, out) });
     g.me = me;
     g.respawn('bot', start, lookQuat(d0), o.speed ?? SPECS[jet].cruise);
@@ -133,7 +135,9 @@ export function flyCourse(level: LevelSpec, gates: RoutePoint[], o: CourseOption
   let step = 1;
   while (seen.size < tries && step > 0.05) {
     const from = at, had = best as CourseRun | null;
-    for (const [n, l, s] of [[0.16, 0, 0], [0, -0.08, 0], [0, 0.08, 0], [0, 0, -30], [0, 0, 30], [-0.16, 0, 0]]) {
+    const ways = [[0.16, 0, 0], [0, -0.08, 0], [0, 0.08, 0], [0, 0, -30], [0, 0, 30], [-0.16, 0, 0]];
+    if (!had?.finished) ways.unshift(ways.pop()!);
+    for (const [n, l, s] of ways) {
       if (seen.size >= tries) break;
       attempt({ nerve: Math.max(0.3, from.nerve + n * step), look: Math.max(0.18, from.look + l * step), save: Math.min(98, Math.max(10, from.save + s * step)) });
     }

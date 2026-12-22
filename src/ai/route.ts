@@ -136,7 +136,7 @@ export function createFollower(line: Line, pace: Pace): Follower {
     const spec = SPECS[me.loadout.jet], key = `${me.loadout.jet}${g.rules.brake}`;
     if (limit && key === limitKey) return limit;
     limitKey = key; limit = new Float64Array(N);
-    const rate = spec.turn * DEG * 1.15 * pace.nerve, slowest = spec.cruise * (g.rules.brake ? 0.42 : 0.56), top = Math.min(pace.top ?? 1e9, spec.boost);
+    const rate = spec.turn * DEG * 1.4 * pace.nerve, slowest = spec.cruise * (g.rules.brake ? 0.42 : 0.56), top = Math.min(pace.top ?? 1e9, spec.boost);
     for (let k = 0; k < N; k++) limit[k] = clamp(rate / Math.max(1e-6, bend[k]), slowest, top);
     for (let k = (loop ? 2 : 1) * N - 2; k >= 0; k--) {
       const n = limit[idx(k + 1)], slow = g.rules.brake ? 0.85 * (n - spec.cruise * 0.35) : 0.3 * (n - spec.cruise * 0.55);
