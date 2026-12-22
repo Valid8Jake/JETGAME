@@ -30,7 +30,7 @@ export function pack(s: JetState, life: number): Row {
   return {
     id: s.id, lock: s.lock.targetId,
     n: [life, ...s.pos.toArray().map(r3), ...s.quat.toArray().map(r5), ...s.vel.toArray().map(r3), r3(s.speed), r3(s.g), r3(s.boost), r3(s.hull), ...s.ammo, s.station, s.flares, r3(s.cobra), r3(s.lock.progress),
-      flag(s.alive, 0) | flag(s.onDeck, 1) | flag(s.noseWheel, 2) | flag(s.hook, 3) | flag(s.threat, 4) | flag(i.boost, 5) | flag(i.gun, 6) | flag(i.fireHeld, 7) | flag(i.use, 8),
+      flag(s.alive, 0) | flag(s.onDeck, 1) | flag(s.noseWheel, 2) | flag(s.hook, 3) | flag(s.threat, 4) | flag(i.boost, 5) | flag(i.gun, 6) | flag(i.fireHeld, 7) | flag(i.use, 8) | flag(s.gear, 9),
       r3(i.aimX), r3(i.aimY), r3(i.roll), r3(i.throttle), r3(s.safe)],
   };
 }
@@ -42,7 +42,7 @@ function unpack(row: Row, s: JetState) {
   const n = row.n, f = n[23], on = (b: number) => (f & (1 << b)) !== 0;
   s.speed = n[11]; s.g = n[12]; s.boost = n[13]; s.hull = n[14]; s.ammo = [n[15], n[16], n[17], n[18]]; s.station = n[19]; s.flares = n[20]; s.cobra = n[21];
   s.lock.targetId = row.lock; s.lock.progress = n[22];
-  s.alive = on(0); s.onDeck = on(1); s.noseWheel = on(2); s.hook = on(3); s.threat = on(4);
+  s.alive = on(0); s.onDeck = on(1); s.noseWheel = on(2); s.hook = on(3); s.threat = on(4); s.gear = on(9);
   s.input.boost = on(5); s.input.gun = on(6); s.input.fireHeld = on(7); s.input.use = on(8);
   s.input.aimX = n[24]; s.input.aimY = n[25]; s.input.roll = n[26]; s.input.throttle = n[27]; s.safe = n[28];
 }

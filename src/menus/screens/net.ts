@@ -1,7 +1,7 @@
 import type { App, MatchSetup, ModeId, ScreenDef } from '@/contracts';
 import { screens } from '@/engine/content';
 import { SPECS } from '@/flight/specs';
-import { cleanCode, inviteLink, pingOf } from '@/net';
+import { cleanCode, inviteLink, nameFor, pingOf } from '@/net';
 import { AMBER, at, button, CREAM, h, INK, MINT, MONO, PANEL, picture, RED, title } from '@/ui/kit';
 
 /**
@@ -74,7 +74,7 @@ function mount(root: HTMLElement, app: App, params: Record<string, unknown>) {
     const focus = (document.activeElement as HTMLElement | null)?.dataset?.id;
     line.textContent = status;
     const mine = first ? me : mate, theirs = first ? mate : me, ping = pingOf(s);
-    mine.name.textContent = loadout().callsign || 'You';
+    mine.name.textContent = nameFor(loadout().callsign, s.me);
     mine.line.textContent = `${SPECS[app.profile.loadout.jet].name}, ${ready ? 'ready' : 'not ready'}`;
     theirs.name.textContent = s.mate?.callsign ?? (first ? 'Player 2' : 'Player 1');
     theirs.line.textContent = s.mate ? `${SPECS[s.mate.loadout.jet]?.name ?? 'Jet'}, ${s.mate.ready ? 'ready' : 'not ready'}` : 'Not here yet';

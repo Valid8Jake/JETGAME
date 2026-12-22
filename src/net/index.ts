@@ -9,6 +9,7 @@ import type { Game, Session } from '@/contracts';
 import { watch } from './notice';
 import { createSession as create, type NetSession } from './session';
 export { cleanCode } from './link';
+export { nameFor } from './session';
 
 export function createSession(): Session {
   const s = create(), stage = document.querySelector<HTMLElement>('#stage');

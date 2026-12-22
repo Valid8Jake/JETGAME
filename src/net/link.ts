@@ -165,6 +165,8 @@ export function tabLink(secret: string): Link {
 
 /** A worse network, for testing: `lag` ms each way, up to `jitter` ms more, and `loss` percent of positions dropped. */
 export function badLink(inner: Link, lag: number, jitter: number, loss: number): Link {
+  // Timers of nearly equal length can fire out of order, so reliable messages leave through a queue.
+  const queue: unknown[] = [];
   let clear = 0;
   return {
     ...inner,
@@ -173,7 +175,8 @@ export function badLink(inner: Link, lag: number, jitter: number, loss: number):
       let at = performance.now() + lag + Math.random() * jitter;
       if (reliable) clear = at = Math.max(at, clear + 0.01);
       const copy = structuredClone(msg);
-      setTimeout(() => inner.send(copy, reliable), at - performance.now());
+      if (reliable) queue.push(copy);
+      setTimeout(() => { if (reliable) inner.send(queue.shift(), true); else inner.send(copy, false); }, at - performance.now());
     },
   };
 }

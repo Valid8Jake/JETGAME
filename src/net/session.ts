@@ -5,7 +5,8 @@ import { defaultLink, type Link, type LinkMaker } from './link';
 
 /** Seconds a dropped friend has to come back before a bot takes the seat. */
 export const GRACE = 10;
-const BEAT = 1000, QUIET = 4000;
+/** Silence that counts as a lost line. Building a level blocks a slow computer for a while, so allow more then. */
+const BEAT = 1000, QUIET = 4000, LOADING = 30000;
 
 type Message =
   | { k: 'hi'; callsign: string; loadout: Loadout | null; ready: boolean; m: number }
@@ -25,6 +26,9 @@ export interface NetSession extends Session {
   readonly live: boolean;
   readonly bridge: Bridge | null;
 }
+
+/** Nobody picked a name yet: call them by their seat. */
+export const nameFor = (name: string, seat: string) => (/^(Player \d)?$/i.test(name.trim()) ? `Player ${seat === 'p2' ? 2 : 1}` : name.trim().slice(0, 16));
 
 /** One per tab, so a reload is known to be the same friend. */
 function tabSecret(): string {
@@ -67,7 +71,15 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
     hello();
     bridge?.relink();
     clearInterval(beat);
-    beat = setInterval(() => { send({ k: 'ping', at: now() }); if (now() - heard > QUIET) lost(); }, BEAT);
+    let last = now();
+    beat = setInterval(() => {
+      const t = now();
+      // If this page itself was stuck, their messages are still in the queue: read those before judging.
+      if (t - last > BEAT * 2) heard = Math.max(heard, t - 1000);
+      last = t;
+      send({ k: 'ping', at: t });
+      if (t - heard > (match && !(bridge?.together || bridge?.alone) ? LOADING : QUIET)) lost();
+    }, BEAT);
     changed();
   };
 
@@ -106,7 +118,7 @@ export function createSession(make: LinkMaker = defaultLink, secret = ''): NetSe
       case 'pong': pingMs = Math.round(now() - m.at); return;
       case 'hi': case 'me': {
         const old = s.mate, loadout = m.loadout ?? old?.loadout ?? match?.setup.players.find((p) => p.id !== s.me)?.loadout ?? mine?.loadout;
-        if (loadout) s.mate = { id: s.me === 'p1' ? 'p2' : 'p1', callsign: String(m.callsign ?? '').slice(0, 16) || 'Friend', loadout, ready: !!m.ready };
+        if (loadout) s.mate = { id: s.me === 'p1' ? 'p2' : 'p1', callsign: nameFor(String(m.callsign ?? ''), s.me === 'p1' ? 'p2' : 'p1'), loadout, ready: !!m.ready };
         changed();
         // A friend whose page was reloaded knows nothing of the match we are in.
         if (m.k === 'hi' && s.role === 'host' && match && m.m !== match.m && (bridge || !match.used)) send({ k: 'start', m: match.m, setup: match.setup, live: match.used });

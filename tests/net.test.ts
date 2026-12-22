@@ -4,7 +4,7 @@ import type { Boom, Game, GameEvent, JetState, Loadout, MatchSetup } from '@/con
 import { createBus } from '@/engine/bus';
 import { newJet, resetJet } from '@/flight';
 import { cleanCode, newCode, type Link } from '@/net/link';
-import { createSession, type NetSession } from '@/net/session';
+import { createSession, nameFor, type NetSession } from '@/net/session';
 import { BEHIND, Clock, Track } from '@/net/smooth';
 
 const LOADOUT: Loadout = { jet: 'f22', callsign: 'A', skin: { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' }, stations: ['heat', 'radar', 'laser', 'bunker'] };
@@ -125,6 +125,7 @@ describe('lobby', () => {
     expect(got).toEqual(['p1', 'p2', 'p1', 'p2']);
   });
   it('explains a wrong code', async () => { const b = createSession(net().make, 'b'); await expect(b.join('ZZZZ')).rejects.toThrow('No game'); expect(b.state).toBe('idle'); });
+  it('calls an unnamed player by their seat', () => { expect([nameFor('Player 1', 'p2'), nameFor('', 'p1'), nameFor(' Kite ', 'p2')]).toEqual(['Player 2', 'Player 1', 'Kite']); });
   it('stays connected between matches', async () => {
     const { a, b, A, B } = await match(); await run(1, [A, B]); A.detach(); B.detach(); await wait(1000);
     expect([a.state, b.state]).toEqual(['connected', 'connected']);
