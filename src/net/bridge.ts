@@ -20,10 +20,10 @@ export interface Row { id: string; n: JetRow; lock: string | null }
 type TargetRow = [id: string, x: number, y: number, z: number, hull: number];
 export type BridgeMessage =
   | { k: 'here'; fresh: boolean }
-  | { k: 'sync'; fresh: boolean; booms: Boom[]; time: number; seat: Row | null; jets: Row[]; targets: TargetRow[]; keep: GameEvent[] }
+  | { k: 'sync'; fresh: boolean; booms: Boom[]; time: number; seat: Row | null; jets: Row[]; targets: TargetRow[]; keep: GameEvent[]; x?: unknown }
   | { k: 'ev'; n: number; e: GameEvent; old?: boolean }
   | { k: 'got'; n: number }
-  | { k: 's'; t: number; j: Row[]; g: TargetRow[] };
+  | { k: 's'; t: number; j: Row[]; g: TargetRow[]; x?: unknown };
 
 interface Full extends Sample { row: Row }
 const r3 = (v: number) => Math.round(v * 1000) / 1000, r5 = (v: number) => Math.round(v * 1e5) / 1e5;
@@ -120,7 +120,8 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
       // Repeat a change for a second, in case an update is lost.
       if (g.time - (targetsAt.get(t.id) ?? -9) < 1) targets.push(row);
     }
-    if (rows.length || targets.length) send({ k: 's', t: r3(g.time), j: rows, g: targets }, false);
+    const x = g.wire?.pack(false);
+    if (rows.length || targets.length || x) send({ k: 's', t: r3(g.time), j: rows, g: targets, ...(x ? { x } : {}) }, false);
   };
   const setTargets = (rows: TargetRow[]) => { for (const [id, x, y, z, hull] of rows) { const t = g.targets.get(id); if (t) { t.pos.set(x, y, z); t.hull = hull; } } };
 
@@ -181,6 +182,7 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         clock.arrive(m.t, g.time);
         for (const row of m.j) if (sound(row) && g.jets.get(row.id)?.local === false) track(row.id).push(poseOf(row, m.t));
         if (!o.host) setTargets(m.g);
+        if (m.x) g.wire?.read(m.x, m.t, false);
       } else if (m.k === 'ev') {
         if (m.n <= got) return;
         got = m.n;
@@ -200,7 +202,7 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         tracks.get(o.mate)?.clear();
         const jets = [...g.jets.values()].filter((s) => s.id !== o.mate).map((s) => pack(s, lifeOf(s.id)));
         const targets = [...g.targets.values()].filter((t) => t.kind !== 'jet').map((t): TargetRow => [t.id, t.pos.x, t.pos.y, t.pos.z, t.hull]);
-        send({ k: 'sync', fresh: m.fresh, booms: g.booms, time: g.time, seat, jets, targets, keep: [score, stage].filter((e) => e !== null) });
+        send({ k: 'sync', fresh: m.fresh, booms: g.booms, time: g.time, seat, jets, targets, keep: [score, stage].filter((e) => e !== null), ...(g.wire ? { x: g.wire.pack(true) } : {}) });
         replay();
       } else if (m.k === 'sync') {
         if (o.host) return;
@@ -221,6 +223,7 @@ export function createBridge(g: Game, o: BridgeOptions): Bridge {
         }
         tracks.clear();
         for (const row of m.jets) { const s = g.jets.get(row.id); if (s && !s.local && sound(row)) { const p = poseOf(row, 0); s.pos.copy(p.pos); s.quat.copy(p.quat); s.vel.copy(p.vel); unpack(row, s); } }
+        if (m.x) g.wire?.read(m.x, m.time, true);
         synced = true; fresh = false;
         replay();
       }

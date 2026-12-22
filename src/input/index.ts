@@ -1,4 +1,4 @@
-import type { Action, Binding, Device, DeviceId, Input, InputHub, Settings, ViewInput } from '@/contracts';
+import type { Action, Binding, Device, DeviceId, FootInput, Input, InputHub, Settings, ViewInput } from '@/contracts';
 import { clamp, damp } from '@/core/math';
 import { SPECS } from '@/flight/specs';
 import { codeName, printed } from './codes';
@@ -152,6 +152,19 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       fresh.clear();
       feel.tick(out); hints.tick(out, s.hints);
       touch.gauge(hub.active === 'dji' ? out.throttle : null);
+    },
+    // Plain version so everyone can start. The on-foot thread finishes it: stick feel, touch, prompts.
+    readFoot(out: FootInput, view) {
+      const m = s.bindings, air = [m.mouse.air, m.ps5.air, m.dji.air] as const, was = { x: ax, y: ay };
+      const swap = (f: boolean) => { m.mouse.air = f ? m.mouse.foot : air[0]; m.ps5.air = f ? m.ps5.foot : air[1]; m.dji.air = f ? m.dji.foot : air[2]; };
+      const spare = blankInput();
+      swap(true);
+      try { hub.read(spare, view); } finally { swap(false); }
+      Object.assign(out, blankFoot());
+      for (const r of Object.values(readers)) r.foot(out);
+      out.pick = spare.pick;
+      if (hub.active === 'mouse') { out.lookX = was.x * 0.52; out.lookY = -was.y * 0.52; ax = ay = 0; }
+      else { out.lookX = spare.aimX * 0.05; out.lookY = -spare.aimY * 0.04; }
     },
     capture(v) {
       on = v; down.clear(); fresh.clear(); ax = ay = nudge = 0;
