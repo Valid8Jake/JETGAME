@@ -27,7 +27,7 @@ export function createTrails(scene: Scene, tips: Vector3[], body: Object3D) {
         for (let i = 0; i < N; i++) {
           d.subVectors(l.pts[Math.max(0, i - 1)], l.pts[Math.min(N - 1, i + 1)]); e.subVectors(eye, l.pts[i]);
           // About a pixel and a half wide at any distance.
-          const wide = Math.max(0.05, e.length() * 0.0022) * (l.w[i] > 0.05 ? 1 : 0) * (1 - i / N) * Math.min(1, Math.max(0, (e.length() - 8) / 24));
+          const wide = Math.max(0.05, e.length() * 0.0022) * (l.w[i] > 0.05 ? 1 : 0) * (1 - i / N) * Math.min(1, Math.max(0, (e.length() - 3) / 12));
           side.crossVectors(d, e); if (side.lengthSq() > 1e-9) side.setLength(wide / 2 + 1e-5); else side.set(0, 0, 0);
           l.pos.set([l.pts[i].x + side.x, l.pts[i].y + side.y, l.pts[i].z + side.z, l.pts[i].x - side.x, l.pts[i].y - side.y, l.pts[i].z - side.z], i * 6);
         }
