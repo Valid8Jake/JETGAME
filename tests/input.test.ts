@@ -4,7 +4,7 @@ import { clash, clearBinding, codeName, resetBinding, setBinding, swapBinding } 
 import { blankInput, blankView, defaultBindings } from '@/input/defaults';
 import { Calibrator, readDji, STEP_TEXT } from '@/input/dji';
 import { pickNext } from '@/input/nav';
-import { Reader, shape } from '@/input/reader';
+import { Reader, restAtCruise, shape, shapeStick } from '@/input/reader';
 import { cleanSettings, defaultSettings } from '@/engine/profile';
 
 /** Reads one tick the way the hub does for a controller. */
@@ -38,6 +38,19 @@ describe('PS5 controller', () => {
   it('ignores a button held since the menu until it is let go', () => {
     const r = reader(); r.settle(['Pad0']);
     expect(pad(r, ['Pad0']).out.use).toBe(false); pad(r, []); expect(pad(r, ['Pad0']).out.use).toBe(true);
+  });
+});
+
+describe('controller sticks', () => {
+  it('has a round dead zone and a round edge', () => {
+    expect(shapeStick(0.07, 0.06, 0.1)).toEqual([0, 0]);
+    const len = (v: number[]) => Math.hypot(v[0], v[1]), k = Math.SQRT1_2;
+    for (const m of [0.2, 0.5, 0.8, 1]) expect(len(shapeStick(m * k, m * k, 0.1))).toBeCloseTo(len(shapeStick(m, 0, 0.1)), 6);
+    expect(shapeStick(0, -1, 0.1)[1]).toBe(-1);
+  });
+  it('lets go of the speed stick into a cruise, with no jump on the way', () => {
+    expect([1, 0, -1].map(restAtCruise)).toEqual([1, 0.5, -1]);
+    for (let t = -1; t < 1; t += 0.01) { const d = restAtCruise(t + 0.01) - restAtCruise(t); expect(d).toBeGreaterThan(0); expect(d).toBeLessThan(0.02); }
   });
 });
 

@@ -25,6 +25,8 @@ const def: ScreenDef = {
       };
       const seg = tabs(['Flying', 'On foot'], foot ? 1 : 0, (i) => { foot = i === 1; draw(`k${i}`); }, { position: 'absolute', right: 40, top: 28 }, { width: 150, height: 54, fontSize: 30 });
       seg.querySelectorAll('button').forEach((b, i) => { b.dataset.key = `k${i}`; });
+      const real = extras.padStyle === 'stick', style = small(real ? 'Real stick' : 'Easy', () => { extras.padStyle = real ? 'auto' : 'stick'; saveExtras(); draw('style'); }, { width: 170, height: 40 }, real, MINT);
+      style.dataset.key = 'style'; style.setAttribute('aria-label', `Flying: ${real ? 'real stick' : 'easy'}`);
       const speed = stepper('Steering', String(extras.padSpeed), (d) => { extras.padSpeed = Math.max(1, Math.min(10, extras.padSpeed + d)); saveExtras(); draw(`s${d}`); }, { width: 330 }, 60);
       speed.querySelectorAll('button').forEach((b, i) => { b.dataset.key = `s${i ? 1 : -1}`; });
       const toggle = (name: string, key: 'swapSticks' | 'vibrate') => {
@@ -35,12 +37,12 @@ const def: ScreenDef = {
       const back = s.invertY ? 'Push to climb, pull back to dive' : 'Pull back to climb, push to dive', flying = extras.swapSticks ? ['Right', 'Left'] : ['Left', 'Right'];
       body.replaceChildren(seg,
         at({ left: 40, top: 122, width: 330 }, ...LEFT.map(line)), at({ left: 1070, top: 122, width: 340 }, ...RIGHT.map(line)),
-        at({ left: 40, top: 362 }, speed, toggle('Swap sticks', 'swapSticks'), toggle('Vibration', 'vibrate')),
+        at({ left: 40, top: 330 }, h('div', { display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: 330, height: 48 }, mono('Flying', 29), style), speed, toggle('Swap sticks', 'swapSticks'), toggle('Vibration', 'vibrate')),
         panel({ left: 40, top: 580, width: 770, height: 198, padding: '16px 22px' }, title(`${flying[0]} stick`, 34, { color: AMBER }), h('div', { marginTop: 10, display: 'flex', flexDirection: 'column', gap: 6 },
           ...(foot ? [axisRow('Forward', 'Walk', 'Push further to go faster', MINT, 130), axisRow('Centre', 'Stop', '', CREAM, 130), axisRow('Back', 'Step back', 'Sideways to sidestep', RED, 130)]
-            : [axisRow('Forward', 'Go', 'The further you push, the faster', MINT, 130), axisRow('Centre', 'Off', 'Engine idles and you coast', CREAM, 130), axisRow('Back', 'Brake', 'Slows you down. Never reverses', RED, 130)]))),
+            : [axisRow('Forward', 'Go', 'The further you push, the faster', MINT, 130), axisRow('Centre', extras.coast ? 'Off' : 'Cruise', extras.coast ? 'Engine idles and you coast' : 'Let go and it holds an easy speed', CREAM, 130), axisRow('Back', 'Brake', 'Slows you down. Never reverses', RED, 130)]))),
         panel({ left: 830, top: 580, width: 570, height: 198, padding: '16px 22px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' },
-          h('div', {}, title(`${flying[1]} stick: ${foot ? 'Look' : 'Steer'}`, 34, { color: AMBER }), mono(foot ? `Aim gets slower and steadier while you hold ${label('aim')}.` : `${back}, left and right to turn. ${flying[0]} stick sideways rolls.`, 28, { marginTop: 10, lineHeight: 1.05 })),
+          h('div', {}, title(`${flying[1]} stick: ${foot ? 'Look' : real ? 'Bank and climb' : 'Steer'}`, 34, { color: AMBER }), mono(foot ? `Aim gets slower and steadier while you hold ${label('aim')}.` : `${back}, ${real ? `sideways to bank. The bank stays and turns the jet, pull to turn harder. ${flying[0]} stick sideways: rudder.` : `sideways to turn. The jet banks and levels itself. ${flying[0]} stick sideways rolls.`}`, 28, { marginTop: 10, lineHeight: 1.05 })),
           title(foot ? `${label('use')} at the door: ${actionName('use', 'foot').split(', ')[1]}` : s.invertY ? 'Brake and steer hard forward: cobra' : 'Both sticks hard back: cobra', 30, { color: RED })));
       if (focus) body.querySelector<HTMLElement>(`[data-key="${focus}"]`)?.focus({ preventScroll: true });
     };
