@@ -249,3 +249,30 @@ describe('losing the connection', () => {
     expect([a.state, a.trouble?.includes('reload'), b.state]).toEqual(['waiting', true, 'idle']);
   });
 });
+describe('a start that goes wrong', () => {
+  it('ignores a second start once the first is flying', async () => {
+    const { a, b, n } = await match(); void n;
+    // Nobody listens any more, as when the lobby has closed for the match.
+    const c = await pair(), got: MatchSetup[] = []; void a; void b;
+    const offA = c.a.onStart((s) => got.push(s)), offB = c.b.onStart((s) => got.push(s));
+    c.a.start(SETUP); await wait(300); offA(); offB();
+    const A = fly(c.a, got[0], turning), B = fly(c.b, got[1], turning);
+    c.a.start(SETUP); await run(1, [A, B]);
+    expect([c.a.bridge!.together, c.b.bridge!.together]).toEqual([true, true]);
+  });
+  it('brings back a friend who is waiting in an older match', async () => {
+    const { a, b } = await pair(), got: MatchSetup[] = [];
+    const offB = b.onStart((s) => got.push(s)); a.onStart(() => {});
+    a.start(SETUP); await wait(300); offB();
+    const B = fly(b, got[0], turning); let went = ''; B.g.finish = (to) => { went = to; };
+    // The host's lobby starts a second match and flies that one, and the news of it is lost.
+    const l = a.start; l({ ...SETUP, seed: 8 }); const A = fly(a, { ...SETUP, seed: 8 }, turning);
+    await run(6, [A, B]);
+    expect(went).toBe('net');
+  });
+  it('gives up with a reason when the friend never arrives', async () => {
+    const { a } = await pair(); let set: MatchSetup | null = null; a.onStart((s) => (set = s)); a.start(SETUP);
+    const A = fly(a, set!, turning); let why = ''; A.g.finish = (_to, p) => { why = String(p?.message); };
+    await run(29, [A]); expect(why).toBe(''); await run(2, [A]); expect(why).toMatch(/did not start/);
+  });
+});
