@@ -10,9 +10,9 @@ export function createFootHud() {
   root.dataset.foot = '';
   const life = bar(1, MINT), fill = life.firstChild as HTMLElement;
   const health = at({ left: 32, bottom: 28, padding: '14px 18px', background: PLATE, display: 'flex', flexDirection: 'column', gap: 6 }, mono('HEALTH', 24), life);
-  const n = mono('30', 64, { lineHeight: 0.9 }), rest = mono('/ 120', 28), name = mono('', 24);
+  const n = mono('30', 64, { lineHeight: 0.9 }), rest = mono('/ 120', 28), name = mono('', 24), nades = mono('', 24), bang = mono('', 24);
   const ammo = at({ left: 292, bottom: 28, height: 76, boxSizing: 'border-box', padding: '10px 18px', background: PLATE, display: 'flex', alignItems: 'baseline', gap: 8 }, n, rest);
-  const extra = at({ left: 292, bottom: 112, display: 'flex', gap: 14, alignItems: 'center', textShadow: SHADOW }, name);
+  const extra = at({ left: 292, bottom: 112, display: 'flex', gap: 22, alignItems: 'center', textShadow: SHADOW }, name, nades, bang);
   const cross = at({ left: 720, top: 405 }), arms = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([x, y]) => ({ x, y, el: at({ width: x ? 12 : 3, height: x ? 3 : 12, marginLeft: x ? -6 : -1.5, marginTop: x ? -1.5 : -6, background: CREAM, outline: `2px solid ${INK}` }) })), dot = at({ width: 5, height: 5, marginLeft: -2.5, marginTop: -2.5, background: MINT, outline: `2px solid ${INK}` });
   const mark = at({ left: 0, top: 0 }, ...[45, 135, 225, 315].map((a) => at({ width: 14, height: 4, left: -7, top: -2, background: CREAM, outline: `2px solid ${INK}`, transform: `rotate(${a}deg) translateX(20px)` })));
   cross.append(...arms.map((a) => a.el), dot, mark);
@@ -43,7 +43,7 @@ export function createFootHud() {
       fill.style.width = `${Math.max(0, s.health)}%`; fill.style.background = s.health < 35 ? RED : MINT;
       set(n, String(s.ammo)); n.style.color = i.gun && s.ammo <= 6 ? RED : CREAM;
       set(rest, i.gun ? `/ ${s.spare}` : s.weapon === 'grenade' ? 'GRENADES' : 'CHARGE');
-      set(name, `${s.reload > 0 ? 'RELOADING' : s.weapon.toUpperCase()}   GRENADES ${s.grenades}   CHARGE ${s.charges}`);
+      set(name, s.reload > 0 ? 'RELOADING' : s.weapon.toUpperCase()); name.style.color = AMBER; set(nades, `GRENADES ${s.grenades}`); set(bang, `CHARGE ${s.charges}`);
       const gap = 6 + (Math.tan(i.spread) / Math.tan((cam.fov * Math.PI) / 360)) * 405, aim = i.zoom > 0.6;
       for (const a of arms) { a.el.style.transform = `translate(${a.x * gap}px,${a.y * gap}px)`; a.el.style.display = up && !aim && i.gun ? '' : 'none'; }
       dot.style.display = up && (aim || !i.gun) ? '' : 'none';
