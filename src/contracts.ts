@@ -462,7 +462,7 @@ export interface InputHub {
   devices: Device[]; active: DeviceId;
   /** Read this machine's player once per sim tick. One-tick flags are consumed. */
   read(out: Input, view: ViewInput): void;
-  /** [raid] The same on foot, with the foot bindings. Called instead of read(). lookX and lookY are radians to turn this tick, + is right and up. */
+  /** [raid] The same on foot, with the foot bindings. Called instead of read(). Call one or the other each tick. */
   readFoot(out: FootInput, view: ViewInput): void;
   /** Capture the mouse while flying, free it on pause. */
   capture(on: boolean): void;
@@ -528,11 +528,13 @@ export type FootWeapon = 'rifle' | 'pistol' | 'grenade' | 'charge';
 export interface FootInput {
   /** -1..1, + is right and forward. */
   moveX: number; moveY: number;
-  /** Radians to turn this tick. + is right and up. */
+  /** Stick, -1..1, + is right and up. The soldier turns this into a turning speed. */
   lookX: number; lookY: number;
+  /** Radians to turn this tick, from the mouse or a thumb, speed already in. + is right and up. Add it to what lookX and lookY give. */
+  turnX: number; turnY: number;
   sprint: boolean; crouch: boolean; aim: boolean; shoot: boolean;
   /** True for one tick when pressed. */
-  jump: boolean; reload: boolean; swap: boolean;
+  jump: boolean; reload: boolean; swap: boolean; grenade: boolean;
   /** Held. */
   use: boolean;
   /** [raid] 1 rifle, 2 pistol, 3 grenade, 4 charge, 0 no change. */
