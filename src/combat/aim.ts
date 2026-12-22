@@ -46,10 +46,21 @@ export function lead(from: Vector3, m: Mark, speed: number, out: Vector3): Vecto
 }
 const nose = new Vector3();
 const coarse = !!globalThis.matchMedia?.('(pointer: coarse)').matches;
+/** Most the gun turns a player's rounds toward what they aim at, for Off, Light and Strong. */
+const HELP = [0, 3 * DEG, 5 * DEG];
+/**
+ * How far this player's rounds may be turned, in radians. Online nobody gets more than Light, so Strong never decides
+ * a 1v1. A thumb on glass is less exact than a stick, so touch gets 6 degrees.
+ */
+export function gunHelp(g: Game): number {
+  const pick = g.online ? Math.min(1, g.settings.aimHelp) : g.settings.aimHelp;
+  return pick && coarse ? 6 * DEG : HELP[pick];
+}
 /** What the gun would help you hit right now, or null. Phones and bots can use it to decide when to shoot. */
 export function gunTarget(g: Game, me: JetState): Mark | null {
   forwardOf(me.quat, nose);
-  let best: Mark | null = null, off = (coarse && !me.bot ? 6 : 3) * DEG;
+  // Even with help off, the sight leads for you inside 3 degrees.
+  let best: Mark | null = null, off = me.bot ? 3 * DEG : Math.max(3 * DEG, gunHelp(g));
   for (const m of enemies(g, me.team, true, true)) {
     const dist = m.pos.distanceTo(me.pos);
     if (dist > GUN.range) continue;
@@ -58,6 +69,13 @@ export function gunTarget(g: Game, me: JetState): Mark | null {
     if (a < off) { off = a; best = m; }
   }
   return best;
+}
+/** For the crosshair: what the gun is on, and whether rounds fired now would reach it. */
+export function gunSight(g: Game, me: JetState): { mark: Mark; sure: boolean } | null {
+  const mark = gunTarget(g, me);
+  if (!mark || !clearLine(g, me.pos, mark.pos)) return null;
+  const left = offAngle(forwardOf(me.quat, nose), me.pos, mark.pos) - gunHelp(g);
+  return { mark, sure: left < Math.atan(mark.radius / Math.max(1, mark.pos.distanceTo(me.pos))) };
 }
 /** Where a bomb let go now would land if nothing guided it. Null if that is too far off to matter. */
 export function bombAim(g: Game, me: JetState): Vector3 | null {
