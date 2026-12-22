@@ -37,6 +37,8 @@ export interface Input {
   fireHeld: boolean;
   /** Choose a station directly, 0 = no change. */
   pick: 0 | 1 | 2 | 3 | 4;
+  /** Flying by stick, like a real jet: `roll` is how fast to roll and the bank stays where it is left, `aimY` pulls along the jet's own up, `aimX` is the rudder. Off = the jet banks and levels itself. */
+  stick?: boolean;
 }
 /** Stays on this machine, never sent online. */
 export interface ViewInput {

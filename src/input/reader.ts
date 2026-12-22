@@ -13,6 +13,18 @@ const TICK = 1 / 60, HOLD = 0.35, HOLD_LONG = 1;
 /** Slow in the middle, full at the edge. */
 export const shape = (v: number, dead: number) => (Math.abs(v) <= dead ? 0 : Math.sign(v) * Math.min(1, (Math.abs(v) - dead) / (1 - dead)) ** 1.5);
 
+/** The same for a whole stick: the dead zone and the edge are round, so a diagonal is as smooth and as strong as a straight push. */
+export function shapeStick(x: number, y: number, dead: number, power = 1.5): [number, number] {
+  const m = Math.hypot(x, y);
+  if (m <= dead) return [0, 0];
+  // Worn or small sticks stop just short of the edge.
+  const k = Math.min(1, (m - dead) / (0.97 - dead)) ** power / m;
+  return [x * k, y * k];
+}
+
+/** Speed stick, -1..1, that rests at an easy cruise (0.5) instead of idle, with no jump on the way to full or to the brake. */
+export const restAtCruise = (t: number) => (t >= 0 ? 0.5 + t / 2 : t > -0.3 ? 0.5 + t / 0.6 : (t + 0.3) / 0.7);
+
 export class Reader {
   /** Seconds each code has been down. */
   private age = new Map<string, number>();
@@ -27,6 +39,7 @@ export class Reader {
   }
   /** Ignore whatever is down now until it is let go. */
   settle(down: Iterable<string>) { this.stale = new Set(down); this.age.clear(); this.levelFor = 0; }
+  stopLevel() { this.levelFor = 0; }
   isStale(code: string) { return this.stale.has(code); }
   step(snap: Snap) {
     this.snap = snap;

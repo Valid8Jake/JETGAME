@@ -10,7 +10,7 @@ import { host } from './host';
 import { listenFor } from './listen';
 import { createNav } from './nav';
 import { allPads, type PadState, readPad } from './pads';
-import { Reader } from './reader';
+import { Reader, restAtCruise } from './reader';
 import { createTouch } from './touch';
 
 export * from './codes';
@@ -115,6 +115,15 @@ export function createInput(el: HTMLElement, settings: Settings): InputHub {
       }
     }
     out.roll = clamp(r.amount('rollRight') - r.amount('rollLeft'), -1, 1);
+    if (id === 'ps5' || id === 'pad') padFeel(r, out);
+  };
+  /** By stick, the steering stick rolls and what used to roll is the rudder. Letting go of the speed stick holds a cruise, as the keys do. */
+  const padFeel = (r: Reader, out: Input) => {
+    if (!extras.coast) out.throttle = restAtCruise(out.throttle);
+    if (extras.padStyle !== 'stick') return;
+    if (Math.abs(out.aimX) > 0.05) r.stopLevel();
+    out.stick = true;
+    [out.aimX, out.roll] = [out.roll, out.aimX];
   };
   const one = (id: DeviceId, out: Input, view: ViewInput) => { sticks(id, out); if (id === 'touch') touch.buttons(out, view); else readers[id].buttons(out, view); };
 
