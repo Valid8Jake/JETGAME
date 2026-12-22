@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weapons bay</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+
+<div style="position: absolute; left: 0; top: 0; width: 640px; height: 810px; background: #4a4478"></div>
+<img src="../art/loadout-su35.png" alt="Su-35 from above" style="position: absolute; left: 20px; top: 24px; width: 600px; height: 600px; image-rendering: pixelated">
+<h1 style="position: absolute; left: 32px; top: 28px; margin: 0; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; font-size: 56px; line-height: 1; text-shadow: 4px 4px 0 #1c1730">Weapons</h1>
+<div style="position: absolute; left: 32px; top: 88px; font-size: 30px; line-height: 1">Su-35 Flanker</div>
+<a href="Hangar.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; position: absolute; left: 478px; top: 28px; width: 138px; height: 52px; font-size: 30px; background: #1c1730; border: 3px solid #fff3d0">Hangar</a>
+<sc-for list="{{dots}}" as="x" hint-placeholder-count="4"><span style="position: absolute; left: {{x.l}}; top: {{x.y}}; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: {{x.bg}}; color: {{x.fg}}; border: 2px solid #fff3d0">{{x.num}}</span><span aria-hidden="true" style="position: absolute; left: {{x.r}}; top: {{x.y}}; margin-left: 28px; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: {{x.bg}}; color: {{x.fg}}; border: 2px solid #fff3d0">{{x.num}}</span></sc-for>
+<div style="position: absolute; left: 24px; top: 628px; width: 592px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px"><sc-for list="{{stations}}" as="x" hint-placeholder-count="4"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 74px; padding: 0 14px; display: flex; align-items: center; gap: 14px; text-align: left; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0"><span style="font-size: 40px">{{x.num}}</span><span style="display: flex; flex-direction: column; gap: 2px"><span style="font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 28px; line-height: 1">{{x.w}}</span><span style="font-size: 24px; line-height: 1">{{x.n}}</span></span></button></sc-for></div>
+<div style="position: absolute; left: 664px; top: 28px; width: 752px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px"><sc-for list="{{weapons}}" as="x" hint-placeholder-count="10"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 102px; padding: 0 10px; display: flex; align-items: center; gap: 8px; text-align: left; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 28px"><span style="background-color: #6a6488; opacity: {{x.op}}; width: 180px; height: 80px; flex: none; background-image: url(../art/weapons.png); background-size: 900px 160px; background-position: {{x.pos}}; image-rendering: pixelated"></span><span>{{x.n}}</span></button></sc-for></div>
+<div style="position: absolute; left: 664px; top: 598px; width: 752px; height: 184px; box-sizing: border-box; padding: 16px 22px; display: flex; flex-direction: column; justify-content: space-between; background: rgba(28,23,48,.9); border: 3px solid #fff3d0"><div><div style="font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 34px; line-height: 1">{{wname}}</div><div aria-live="polite" style="margin-top: 6px; font-size: 27px; line-height: 1.05">{{msg}}</div></div>
+<div style="display: flex; align-items: flex-end; justify-content: space-between"><div style="display: flex; gap: 24px"><sc-for list="{{stats}}" as="x" hint-placeholder-count="3"><div style="width: 140px"><div style="font-size: 24px; line-height: 1">{{x.n}}</div><div style="margin-top: 6px; height: 14px; border: 2px solid #fff3d0"><div style="height: 100%; width: {{x.w}}; background: #8df5bd"></div></div></div></sc-for></div><a href="Board.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; width: 170px; height: 56px; font-size: 32px; background: #ffb23e; color: #1c1730">Get in</a></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+state = { st: 1, on: [0, 1, 3, 9], msg: "" };
+renderVals() {
+const W=[["Heat seeker", "Short range. Locks on to engine heat and turns hard.", [2, 6, 3]], ["Radar missile", "Medium range. Keep your nose on them until it hits.", [4, 4, 4]], ["Long lance", "Reaches 8 km, but a hard turn beats it.", [6, 2, 5]], ["Swarm pod", "Seven small missiles that fan out, then home in.", [2, 5, 4]], ["Rocket pod", "Nineteen unguided rockets. Point and hold.", [1, 0, 4]], ["Tank buster", "Climbs, then dives on trucks and armour.", [3, 3, 5]], ["SAM killer", "Flies itself at any radar that is switched on.", [5, 3, 4]], ["Cruise missile", "Hugs the ground. You can steer it by camera.", [6, 3, 6]], ["Laser bomb", "Falls where you, or your wingman, point the laser.", [2, 3, 5]], ["Bunker buster", "Punches through concrete. Heavy, so the jet turns slower.", [1, 1, 6]]];const N=["Wingtip","Outer wing","Inner wing","Belly"];
+const s=this.state,on="#ffb23e",ink="#1c1730",cr="#fff3d0",cur=s.on[s.st],ok=i=>s.st>0?(i<9||s.st===3):i<2;
+const at=(i,m)=>`-${(i%5)*180*m}px -${Math.floor(i/5)*80*m}px`;
+return { msg:s.msg||W[cur][1], wname:W[cur][0],
+stations:N.map((n,i)=>({n,num:i+1,w:W[s.on[i]][0]+(s.on[i]===9?" x2":" x4"),pos:at(s.on[i],1),bg:i===s.st?on:ink,fg:i===s.st?ink:cr,p:i===s.st,pick:()=>this.setState({st:i,msg:""})})),
+dots:N.map((n,i)=>({num:i+1,l:[485,440,398,352][i]+"px",r:[91,136,178,224][i]+"px",y:[352,384,416,470][i]+"px",bg:i===s.st?on:ink,fg:i===s.st?ink:cr})),
+weapons:W.map((x,i)=>({n:x[0],pos:at(i,1),op:ok(i)?1:.45,bg:i===cur?on:ink,fg:i===cur?ink:cr,p:i===cur,pick:()=>ok(i)?this.setState({on:s.on.map((v,q)=>q===s.st?i:v),msg:""}):this.setState({msg:s.st===0?"Wingtips only take heat seekers and radar missiles.":"Too heavy for the wing. Hang it under the belly."})})),
+stats:["Range","Turning","Damage"].map((n,i)=>({n,w:(W[cur][2][i]/6*100)+"%"})) };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>In the seat, starting up</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+<img src="../art/seat.png" alt="Detailed cockpit looking out of the hangar doors" style="position: absolute; left: 0; top: 0; width: 1440px; height: 810px"><div style="position: absolute; left: 32px; top: 32px; width: 270px; padding: 14px 20px; white-space: nowrap; font-size: 28px; line-height: 1.15; background: rgba(28,23,48,.9); border: 3px solid #fff3d0"><div style="display: flex; justify-content: space-between; gap: 30px; color: #8df5bd"><span>Battery</span><span>ON</span></div><div style="display: flex; justify-content: space-between; gap: 30px; color: #8df5bd"><span>Canopy</span><span>SHUT</span></div><div style="display: flex; justify-content: space-between; gap: 30px; color: #8df5bd"><span>Engine 1</span><span>RUNNING</span></div><div style="display: flex; justify-content: space-between; gap: 30px; color: #ffb23e"><span>Engine 2</span><span>START</span></div></div><a href="Cockpit.dc.html" style="position: absolute; left: 560px; top: 76px; width: 320px; height: 52px; display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; font-size: 30px; background: #ffb23e; color: #1c1730">Hold boost to start</a>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,148 @@
+/** The arcade flight model, BUILD-SPEC section 5. */
+import { Quaternion, Vector3 } from 'three';
+import type { Game, Input, JetState, Loadout, Team } from '@/contracts';
+import { roundsFor } from '@/combat/weapons';
+import { clamp, damp, forwardOf, rightOf, smoothstep, upOf } from '@/core/math';
+import { DEG } from '@/core/units';
+import { blankInput } from '@/input/defaults';
+import { SPECS } from './specs';
+export { SPECS, JET_ORDER } from './specs';
+
+const roundsOf = (l: Loadout) => l.stations.map((w) => roundsFor(w, SPECS[l.jet].rounds)) as JetState['ammo'];
+export function newJet(id: string, team: Team, loadout: Loadout, local: boolean, bot: boolean): JetState {
+  return {
+    id, team, loadout, local, bot, pos: new Vector3(), quat: new Quaternion(), vel: new Vector3(), speed: 0, g: 1, boost: 100, hull: 100,
+    ammo: roundsOf(loadout), station: 0, flares: 3, cobra: 0, lock: { targetId: null, progress: 0 }, threat: false, alive: true, onDeck: false,
+    noseWheel: true, hook: true, backSeat: null, input: blankInput(), viewPos: new Vector3(), viewQuat: new Quaternion(),
+  };
+}
+export function resetJet(s: JetState, pos: Vector3, quat: Quaternion, speed: number) {
+  s.pos.copy(pos); s.quat.copy(quat); s.speed = speed; forwardOf(quat, s.vel).multiplyScalar(speed);
+  s.g = 1; s.boost = 100; s.hull = 100; s.ammo = roundsOf(s.loadout); s.flares = 3; s.cobra = 0; s.lock = { targetId: null, progress: 0 };
+  s.threat = false; s.alive = true; s.onDeck = false;
+  extra.delete(s);
+}
+
+/** Per-jet memory the rest of the game does not need. */
+interface Extra { px: number; py: number; roll: number; idle: number; cobraWait: number; /** Seconds before a tree can hurt again. */ graze: number }
+const extra = new WeakMap<JetState, Extra>();
+const f = new Vector3(), r = new Vector3(), u = new Vector3(), v = new Vector3(), next = new Vector3(), n = new Vector3(), dq = new Quaternion();
+const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
+
+export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
+  const spec = SPECS[s.loadout.jet], tr = spec.traits ?? {};
+  let e = extra.get(s);
+  if (!e) extra.set(s, (e = { px: 0, py: 0, roll: 0, idle: 0, cobraWait: 0, graze: 0 }));
+  forwardOf(s.quat, f); rightOf(s.quat, r); upOf(s.quat, u);
+  const agl = s.pos.y - g.world.height(s.pos.x, s.pos.z);
+
+  // Speed: three throttle states, boost on top, hills cost a little and dives give a little.
+  const boosting = i.boost && s.boost > 0 && s.cobra === 0;
+  const th = g.rules.brake ? i.throttle : Math.max(0, i.throttle);
+  let want = th > 0 ? spec.cruise * (0.6 + 0.4 * th) : th < 0 ? spec.cruise * (0.55 - 0.2 * -th) : spec.cruise * 0.55;
+  if (spec.heli && th <= 0) want = 0;
+  if (boosting) want = spec.boost;
+  want *= f.y > 0 ? 1 - 0.12 * f.y * (tr.climb ?? 1) : 1 - 0.15 * f.y;
+  const rate = boosting ? 1.4 : th < 0 ? 1.1 : want > s.speed ? 0.9 : 0.35;
+  if (s.cobra === 0) s.speed = damp(s.speed, want, rate, dt);
+
+  if (boosting) { s.boost = Math.max(0, s.boost - 28 * (tr.boostDrain ?? 1) * dt); e.idle = 0; }
+  else if ((e.idle += dt) > 0.8 && g.rules.boostRefill) s.boost = Math.min(100, s.boost + 14 * (tr.boostRefill ?? 1) * (agl < 40 ? 2 : 1) * dt);
+
+  // Cobra: full brake and full pull, below 240 m/s, in four jets only.
+  e.cobraWait = Math.max(0, e.cobraWait - dt);
+  if (s.cobra === 0 && spec.cobra && th < -0.9 && i.aimY > 0.95 && s.speed < 240 && s.boost >= 40 && e.cobraWait === 0) {
+    s.cobra = dt; s.boost -= 40; e.cobraWait = 8 + 1.9;
+    g.bus.emit({ t: 'cobra', by: s.id });
+  }
+  const turn = spec.turn * DEG * (s.loadout.stations[3] === 'bunker' && s.ammo[3] > 0 ? 0.9 : 1);
+  let grip = spec.grip;
+  if (s.cobra > 0) {
+    const up = spec.id === 'su35' ? 0.5 : 0.6, t = s.cobra;
+    const pitchRate = t < up ? (110 * DEG) / up : t < 1.1 ? 0 : -(110 * DEG) / 0.8;
+    s.quat.multiply(dq.setFromAxisAngle(X, pitchRate * dt));
+    if (t < 1.1) { s.speed *= Math.exp((Math.log(0.35) / 1.1) * dt); grip = 0; }
+    s.cobra = t + dt > 1.9 ? 0 : t + dt;
+    s.g = 7;
+  } else {
+    // Nose chases the aim point, eased over about 0.12 s.
+    e.px = damp(e.px, clamp(i.aimX, -1, 1), 8.3, dt);
+    e.py = damp(e.py, clamp(i.aimY, -1, 1), 8.3, dt);
+    const inverted = u.y < -0.5 && e.py > 0 ? 1.25 : 1;
+    const slow = clamp(s.speed / (spec.cruise * 0.5), spec.heli ? 1 : 0.35, 1);
+    let pitch = e.py * turn * inverted * slow;
+    const yaw = -e.px * turn * slow;
+    // Ground assist eases the nose up when terrain is close ahead. Off in trials.
+    if (g.rules.groundAssist && s.speed > 40 && !s.onDeck) {
+      const look = s.speed * 0.7, gx = s.pos.x + s.vel.x * 0.7, gz = s.pos.z + s.vel.z * 0.7;
+      const clear = s.pos.y + s.vel.y * 0.7 - g.world.height(gx, gz);
+      if (clear < 12) pitch += turn * 0.35 * smoothstep(12, -look * 0.15, clear) * Math.sign(u.y || 1);
+    }
+    s.quat.multiply(dq.setFromAxisAngle(X, pitch * dt));
+    // Turning is done in the horizon plane, so a banked turn stays level.
+    const flat = clamp(Math.abs(u.y) + 0.25, 0, 1);
+    s.quat.premultiply(dq.setFromAxisAngle(Y, yaw * dt * flat * (u.y < -0.2 ? -1 : 1)));
+    // Bank: by hand, or automatic up to 80 degrees in proportion to the turn.
+    const bank = Math.atan2(-r.y, u.y);
+    let rollRate: number;
+    if (Math.abs(i.roll) > 0.05) rollRate = i.roll * 200 * DEG;
+    else {
+      const aim = clamp(e.px, -1, 1) * 80 * DEG;
+      const steep = Math.abs(f.y) > 0.85;
+      const auto = g.settings.autoLevel || s.bot || i.level || Math.abs(e.px) > 0.05;
+      // Leave deliberate inverted flight alone while the pilot is pulling through.
+      const hold = Math.abs(bank) > 2 && e.py > 0.2 && !i.level;
+      rollRate = steep || !auto || hold ? 0 : clamp((aim - bank) * 3.4, -3.4, 3.4);
+    }
+    e.roll = damp(e.roll, rollRate, 9, dt);
+    s.quat.multiply(dq.setFromAxisAngle(Z, -e.roll * dt)).normalize();
+    s.g = damp(s.g, 1 + (Math.hypot(pitch, yaw) * s.speed) / 9.81 / 5.5, 6, dt);
+  }
+
+  // Velocity slides toward the nose: a little drift, no stalls.
+  forwardOf(s.quat, f);
+  v.copy(s.vel).normalize();
+  if (s.vel.lengthSq() < 1) v.copy(f);
+  v.lerp(f, 1 - Math.exp(-grip * dt)).normalize();
+  s.vel.copy(v).multiplyScalar(s.speed);
+  if (s.onDeck) { if (s.vel.y < 0) s.vel.y = 0; }
+
+  next.copy(s.pos).addScaledVector(s.vel, dt).addScaledVector(g.rules.wind, dt);
+  if (!s.onDeck) {
+    const hit = g.world.sweep(s.pos, next, 2.2);
+    e.graze = Math.max(0, e.graze - dt);
+    // Online, a felled tree takes a moment to come back from the host, so one tree only hurts once.
+    const free = hit?.what === 'tree' && e.graze > 0 && next.y > g.world.height(next.x, next.z) + 1;
+    if (hit && !free) { if (hit.what === 'tree') e.graze = 0.4; return void strike(g, s, hit.what, hit.normal, hit.pos); }
+  }
+  s.pos.copy(next);
+}
+
+function strike(g: Game, s: JetState, what: string, normal: Vector3, at: Vector3) {
+  n.copy(normal);
+  const into = -v.copy(s.vel).normalize().dot(n);
+  const loss = what === 'tree' ? 14 : 16 + into * 120;
+  if (what === 'tree') {
+    // Clipping a tree knocks it over and hurts, but you fly on.
+    g.boom({ kind: 'clip', x: at.x, y: at.y, z: at.z, radius: 5, dig: 0, power: 1, by: s.id });
+    s.pos.addScaledVector(s.vel, 1 / 60);
+  } else {
+    s.pos.addScaledVector(n, 1.5);
+    if (into > 0) s.vel.addScaledVector(n, 1.5 * into * s.speed);
+    s.speed *= 0.85;
+    // Turn the nose along the new path so a graze skips off instead of grinding in.
+    const dir = v.copy(s.vel).normalize();
+    forwardOf(s.quat, f);
+    s.quat.premultiply(dq.setFromUnitVectors(f, dir)).normalize();
+  }
+  g.fx.shake(1);
+  const dead = into > 0.42 && what !== 'tree';
+  g.bus.emit({ t: 'hit', target: s.id, by: s.id, dmg: dead ? 999 : loss, pos: s.pos.toArray(), weapon: 'crash' });
+  s.hull = dead ? 0 : s.hull - (loss * 100) / SPECS[s.loadout.jet].hull;
+  if (s.hull <= 0) {
+    s.hull = 0; s.alive = false;
+    g.fx.explosion(s.pos, 14);
+    g.boom({ kind: 'blast', x: s.pos.x, y: s.pos.y, z: s.pos.z, radius: 12, dig: 0.8, power: 2, by: s.id });
+    g.bus.emit({ t: 'down', target: s.id, by: s.id, weapon: 'crash', dist: 0, pos: s.pos.toArray(), streak: 0 });
+  }
+}

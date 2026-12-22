@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>1v1 duel modes</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+<img src="../art/duel.png" alt="Two jets passing nose to nose over the islands" style="position: absolute; left: 0; top: 0; width: 1440px; height: 810px"><div style="position: absolute; left: 48px; top: 30px; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 96px; line-height: 1; color: #fff3d0; white-space: nowrap; text-shadow: 2px 2px 0 #1c1730, -1px 0 0 #1c1730, 0 -1px 0 #1c1730; font-weight: 400; text-shadow: 6px 6px 0 #1c1730">1v1</div><div style="position: absolute; left: 250px; top: 170px; padding: 8px 16px; background: #1c1730; border: 3px solid #8df5bd"><div style="font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 30px; line-height: 1; color: #8df5bd">Player 1</div><div style="font-size: 26px; line-height: 1; margin-top: 4px">Typhoon, ready</div></div><div style="position: absolute; left: 1080px; top: 90px; padding: 8px 16px; background: #1c1730; border: 3px solid #ff7a4d"><div style="font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 30px; line-height: 1; color: #ff7a4d">Player 2</div><div style="font-size: 26px; line-height: 1; margin-top: 4px">F-15 Eagle, ready</div></div>
+<div style="position: absolute; left: 32px; right: 32px; bottom: 28px; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; background: rgba(28,23,48,.9); border: 3px solid #fff3d0">
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px"><sc-for list="{{modes}}" as="x" hint-placeholder-count="6"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 62px; padding: 0 6px; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 30px; white-space: nowrap; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0">{{x.n}}</button></sc-for></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 24px"><div aria-live="polite" style="font-size: 32px; line-height: 1">{{rule}}</div><div style="display: flex; gap: 8px"><sc-for list="{{maps}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 56px; width: 116px; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 28px; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0">{{x.n}}</button></sc-for><a href="Walkout.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; margin-left: 12px; width: 150px; height: 56px; font-size: 34px; background: #ffb23e; color: #1c1730">Fight</a></div></div></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+state = { d: 0, m: 0 };
+renderVals() {
+const D=[["Classic", "Head-on start. First to 5."], ["Guns only", "No missiles, no flares. Pure flying."], ["Cat and mouse", "One runs the canyon, one hunts. Then swap."], ["Weapon ladder", "Every kill hands you the next weapon."], ["Shrinking ring", "Stay inside the circle as it closes."], ["Joust", "One pass, one shot, turn around, again."]];const s=this.state,on="#ffb23e",ink="#1c1730",cr="#fff3d0";
+return { rule:D[s.d][1], modes:D.map((x,i)=>({n:x[0],bg:i===s.d?on:ink,fg:i===s.d?ink:cr,p:i===s.d,pick:()=>this.setState({d:i})})), maps:["Islands","Canyon","Snow"].map((n,i)=>({n,bg:i===s.m?"#8df5bd":ink,fg:i===s.m?ink:cr,p:i===s.m,pick:()=>this.setState({m:i})})) };
+}
+}
+</script>
+</body>
+</html>

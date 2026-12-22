@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dogfight, cockpit view</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+<img src="../art/cockpit.png" alt="Detailed cockpit with radar, map and stores screens, chasing a jet" style="position: absolute; left: 0; top: 0; width: 1440px; height: 810px"><svg aria-hidden="true" width="88" height="88" viewBox="-44.0 -44.0 88 88" style="position: absolute; left: 660.0px; top: 247.0px"><path d="M-38.0 -15.2V-38.0H-15.2M15.2 -38.0H38.0V-15.2M38.0 15.2V38.0H15.2M-15.2 38.0H-38.0V15.2" fill="none" stroke="#1c1730" stroke-width="7"/><path d="M-38.0 -15.2V-38.0H-15.2M15.2 -38.0H38.0V-15.2M38.0 15.2V38.0H15.2M-15.2 38.0H-38.0V15.2" fill="none" stroke="#ff7a4d" stroke-width="3"/></svg><div style="position: absolute; left: 756.0px; top: 276px; padding: 2px 8px; background: #1c1730; color: #ff7a4d; font-size: 26px; line-height: 1; white-space: nowrap">0.4 KM</div><div style="position: absolute; left: 600px; top: 392px; padding: 2px 8px; background: #1c1730; color: #8df5bd; font-size: 30px; line-height: 1; white-space: nowrap">612 KT</div><div style="position: absolute; left: 738px; top: 392px; padding: 2px 8px; background: #1c1730; color: #8df5bd; font-size: 30px; line-height: 1; white-space: nowrap">1840 FT</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

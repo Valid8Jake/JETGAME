@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Walk out and pick your loadout</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+<img src="../art/walkout.png" alt="Two pilots walking across a hangar toward an armed fighter" style="position: absolute; left: 0; top: 0; width: 1440px; height: 810px"><div style="position: absolute; left: 40px; top: 30px; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 56px; line-height: 1; color: #fff3d0; white-space: nowrap; text-shadow: 2px 2px 0 #1c1730, -1px 0 0 #1c1730, 0 -1px 0 #1c1730; font-weight: 400">Walk to your jet</div>
+<div style="position: absolute; left: 40px; top: 98px; padding: 5px 12px; background: #1c1730; font-size: 28px; line-height: 1">Jet locked in. Climb in when you get there</div>
+<div style="position: absolute; left: 16px; top: 408px; padding: 4px 10px; background: #1c1730; color: #8df5bd; font-size: 26px; line-height: 1">PLAYER 2</div>
+<div style="position: absolute; left: 32px; bottom: 28px; width: 560px; box-sizing: border-box; padding: 14px 20px; background: rgba(28,23,48,.9); border: 3px solid #fff3d0"><div style="display: flex; justify-content: space-between; font-size: 28px; line-height: 1"><span>To the ladder</span><span>9 seconds</span></div><div style="margin-top: 10px; height: 16px; border: 2px solid #fff3d0"><div style="width: 38%; height: 100%; background: #ffb23e"></div></div></div>
+<div style="position: absolute; right: 32px; top: 32px; width: 400px; box-sizing: border-box; padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; background: rgba(28,23,48,.9); border: 3px solid #fff3d0"><div style="font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 34px; line-height: 1; color: #ffb23e">Your loadout</div>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px"><sc-for list="{{sets}}" as="x" hint-placeholder-count="3"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 50px; padding: 0; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 25px; white-space: nowrap; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0">{{x.n}}</button></sc-for></div>
+<sc-for list="{{rows}}" as="x" hint-placeholder-count="4"><button type="button" onClick="{{x.pick}}" style="height: 76px; padding: 0 12px; display: flex; align-items: center; gap: 12px; text-align: left; background: #1c1730; color: #fff3d0; border: 3px solid #fff3d0"><span style="background-color: #6a6488; width: 110px; height: 49px; flex: none; background-image: url(../art/weapons.png); background-size: 550px 98px; background-position: {{x.pos}}; image-rendering: pixelated"></span><span><span style="display: block; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 28px; line-height: 1">{{x.w}}</span><span style="display: block; margin-top: 3px; font-size: 24px; line-height: 1">{{x.n}}</span></span></button></sc-for>
+<a href="Board.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; height: 60px; font-size: 32px; background: #ffb23e; color: #1c1730">Ready, jog there</a></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+state = { p: 0, l: [0, 1, 0, 3] };
+renderVals() {
+const W=["Heat seeker", "Radar missile", "Long lance", "Swarm pod", "Rocket pod", "Tank buster", "SAM killer", "Cruise missile", "Laser bomb", "Bunker buster"],P=[["Dogfight", [0, 1, 0, 3]], ["All-rounder", [0, 1, 8, 8]], ["Ground", [0, 5, 6, 9]]],N=["Wingtip","Outer wing","Inner wing","Belly"],OK=[[0,1],[0,1,2,3,4,5,6,7,8],[0,1,2,3,4,5,6,7,8],[1,2,3,4,5,6,7,8,9]],s=this.state,on="#ffb23e",ink="#1c1730",cr="#fff3d0";
+return { sets:P.map((x,i)=>({n:x[0],bg:s.p===i?on:ink,fg:s.p===i?ink:cr,p:s.p===i,pick:()=>this.setState({p:i,l:x[1]})})),
+rows:N.map((n,i)=>({n,w:W[s.l[i]],pos:`-${(s.l[i]%5)*110}px -${Math.floor(s.l[i]/5)*49}px`,pick:()=>this.setState({p:-1,l:s.l.map((v,j)=>j===i?OK[i][(OK[i].indexOf(v)+1)%OK[i].length]:v)})})) };
+}
+}
+</script>
+</body>
+</html>

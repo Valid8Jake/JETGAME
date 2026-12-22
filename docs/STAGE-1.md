@@ -1,0 +1,70 @@
+# Stage one
+
+`docs/BUILD-SPEC.md` is the base. This page says what stage one keeps, changes and adds. Where the two differ, this page wins, because it carries what Jake asked for afterwards.
+
+## What is in
+
+| In stage one | Later |
+|---|---|
+| All 20 time trials, with ghosts and medals | Other 1v1 rules, bot fights |
+| One strike mission, solo with a bot wingman or two-player co-op | Compound raid, on foot, strike part 2 |
+| One 1v1, online against a friend by 4-letter code or link, or against a bot | |
+| Six jets: F-22, F-15, F-16, F/A-18, Typhoon, Su-35 | The other eight show as locked in the hangar |
+| Four weapons and the gun: heat seeker, radar missile, laser bomb, bunker buster | The other six show as locked |
+| Keys and mouse, PS5 controller, DJI controller, touch, key binding | Goggles |
+
+**Nicer pictures than the mock-up:** real woods of round trees, 720 x 405 picture instead of 480 x 270, sun shadows, shore foam, glitter on the water, puffy clouds.
+**Everything breaks:** ground, trees, buildings, bridges, arches, the dam.
+
+## Choices made where the design was open
+
+Marked **(pick)** so Jake can change them.
+
+- **(pick) 1v1 is Classic**: head-on start on Autumn islands, first to 5, 2 s respawn, 3 s protection. It is the first rule in the design and needs no extra teaching.
+- **(pick) The strike is the carrier strike**, as our own original mission, below. The design makes it the headline mission.
+- **(pick) Six jets**, one of each feel, including two that can cobra.
+- **(gap) Medal times** in the design are placeholders. Real ones come from bot runs, see the trials chunk.
+- **(gap) Pause online:** the match keeps going and the jet flies itself, as the pause screen says.
+- **(gap) Restart, leave, lost connection:** 10 s to come back, then a bot takes the seat so the match can finish.
+
+## The strike: "Kessa Dam"
+
+Our own story, place, people and words. It does **not** follow any film's scenes. In particular, leave out of the older spec and mock-up text: one jet lasing while the other drops, the roll-inverted-and-pull ridge, the lone enemy-airfield escape, and any film dialogue, call sign or music.
+
+**Story.** Winter in the Kessa range. A private army has taken the dam above the fishing town of Orrin and is using its power station to run a jammer that has blinded every ship on the coast. A storm closes the strait at dusk and forty boats are still out. The carrier *Northwind* has two jets that can get there first. Break the turbine hall and the jammer dies. Break the dam too and the ice goes down an empty valley: Orrin was evacuated yesterday.
+
+**People.** *Marlow*, deck chief, dry and unhurried. *Finch*, your wingman, talks too much when nervous. *Tern*, harbour master in Orrin, on a hand radio, knows every bend of the river. Short lines, one breath each, text on screen; voices only if Jake approves paying for them.
+
+| # | Stage | What happens | Moves on when |
+|---|---|---|---|
+| 1 | Launch | Catapult off *Northwind* into low sun and first snow | Airborne |
+| 2 | Coast | Low over the sea past the stranded boats, Tern flashes a harbour lamp to mark the river | River mouth |
+| 3 | River | Up the frozen gorge under the rim radars. Above 90 m over the ice they see you and SAMs fire. Two rail bridges and an ice arch to thread. Shoot them down if you like | Dam in sight |
+| 4 | Dam | The gorge opens on a 120 m wall. Hall roof first (laser or bunker bomb), then the core inside. Each pilot can do either. Miss and you circle inside the bowl, with guns on the crest | Hall under 40% standing |
+| 5 | Break | The wall cracks behind you, block by block. Outrun the ice wave back down the river, climbing as the water rises | Clear of the gorge |
+| 6 | Weather | Two interceptors in the snow cloud, radar dead for both sides: heat and guns only | Both down, or lost |
+| 7 | Home | Boat lights guide you to the deck. Trap on the carrier; missed wires go round again | Both down |
+
+5 to 6 minutes. A downed pilot is back after 10 s behind the other. It fails only if both are down together, or the storm clock runs out. Positions are fixed in `src/strike/site.ts`.
+
+## Destruction
+
+One rule: **the world changes only through `game.boom()`**.
+
+1. Anything that explodes or crashes calls `game.boom({ kind, x, y, z, radius, dig, power, by })`, on whichever machine owns it.
+2. The host gives each boom the next `seq` number and emits `boom`. A guest's call travels as `boomAsk` first. Playing alone, you are the host.
+3. Every machine applies booms strictly in `seq` order through `world.apply()`. It uses only the numbers in the boom and the level seed, so craters, felled trees and fallen buildings match everywhere without sending any results.
+4. `broken` then tells this machine's effects and sound what fell. It is never sent.
+5. A player who rejoins gets `game.booms` whole and applies it.
+
+What a blast does: cuts a ball out of the ground, and what stood above drops in; fells trees in reach; breaks every block with `strength` at or below `power`; then any block with no unbroken path to an `anchor` block falls. So knocking out a bridge's legs drops the span.
+
+| Source | radius m | dig | power |
+|---|---|---|---|
+| Gun round on trees or blocks (every 6th) | 2.5 | 0 | 1 |
+| Heat seeker, radar missile | 9 | 0.6 | 2 |
+| Laser bomb | 16 | 1 | 3 |
+| Bunker buster | 20 | 2 | 5 |
+| Jet crash | 12 | 0.8 | 2 |
+
+Rules for builders: never change the world any other way; never use `Math.random()`, `Date` or frame time in anything a boom touches; never let falling pieces affect the simulation; ask `world.standing(id)` rather than counting blocks. Trial ghosts and bots must cope with broken ground, so trials start every run from a fresh world.

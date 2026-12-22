@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hangar: pick jet and skin</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=VT323&display=swap">
+<style>
+body{margin:0}
+a{color:#fff3d0;text-decoration:none}a:hover{color:#ffb23e}
+button{font:inherit;cursor:pointer}
+@keyframes dropA{0%{transform:translateY(-560px)}62%{transform:translateY(0)}74%{transform:translateY(-16px)}88%{transform:translateY(5px)}100%{transform:none}}@keyframes shadeA{0%{opacity:0;transform:scale(.6)}62%,100%{opacity:.6;transform:none}}@keyframes dropB{0%{transform:translateY(-560px)}62%{transform:translateY(0)}74%{transform:translateY(-16px)}88%{transform:translateY(5px)}100%{transform:none}}@keyframes shadeB{0%{opacity:0;transform:scale(.6)}62%,100%{opacity:.6;transform:none}}@media (prefers-reduced-motion: reduce){*{animation:none!important}}
+</style>
+</helmet>
+<div style="position: relative; width: 1440px; height: 810px; overflow: hidden; background: #1c1730; color: #fff3d0; font-family: VT323, 'Courier New', monospace">
+<img src="../art/hangar-bg.png" alt="A sunset hangar with crew, weapons racks and a marked stand" style="position: absolute; left: 0; top: 0; width: 1440px; height: 810px">
+<div aria-hidden="true" style="position: absolute; left: 240px; top: 200px; width: 960px; height: 480px; opacity: .6; background-image: url(../art/hangar-shadows.png); background-size: 960px 6720px; background-position: {{spos}}; image-rendering: pixelated; animation: {{shade}} .75s ease-in"></div>
+<div role="img" aria-label="Selected aircraft standing in the hangar" style="position: absolute; left: 240px; top: 200px; width: 960px; height: 480px; background-image: url(../art/hangar-jets.png); background-size: 4800px 6720px; background-position: {{pos}}; image-rendering: pixelated; animation: {{drop}} .75s ease-in"></div>
+<div style="position: absolute; left: 32px; top: 32px; width: 300px; box-sizing: border-box; padding: 18px 20px; display: flex; flex-direction: column; gap: 14px; background: rgba(28,23,48,.9); border: 3px solid #fff3d0">
+<h1 style="margin: 0; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; font-size: 42px; line-height: 1">{{name}}</h1>
+<sc-for list="{{stats}}" as="x" hint-placeholder-count="4"><div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 26px; line-height: 1">{{x.n}}</span><div style="width: 140px; height: 14px; border: 2px solid #fff3d0"><div style="height: 100%; width: {{x.w}}; background: #8df5bd"></div></div></div></sc-for>
+<div style="height: 36px"><span style="display: {{cobra}}; padding: 4px 12px; background: #ff7a4d; color: #1c1730; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 26px">Can do the cobra</span></div></div>
+<div style="position: absolute; right: 32px; top: 32px; width: 224px; display: flex; flex-direction: column; gap: 8px"><sc-for list="{{skins}}" as="x" hint-placeholder-count="5"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="width: 224px; height: 54px; padding: 0 14px; display: flex; align-items: center; justify-content: space-between; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 28px; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0"><span>{{x.n}}</span><span style="display: flex; border: 2px solid #1c1730"><span style="width: 16px; height: 26px; background: {{x.a}}"></span><span style="width: 16px; height: 26px; background: {{x.b}}"></span><span style="width: 16px; height: 26px; background: {{x.c}}"></span></span></button></sc-for>
+<a href="Loadout.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; margin-top: 12px; height: 60px; font-size: 32px; background: #1c1730; border: 3px solid #fff3d0">Weapons</a>
+<a href="Board.dc.html" style="display: flex; align-items: center; justify-content: center; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-weight: 400; height: 66px; font-size: 34px; background: #ffb23e; color: #1c1730">Get in</a></div>
+<div style="position: absolute; left: 32px; right: 32px; bottom: 28px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px"><sc-for list="{{jets}}" as="x" hint-placeholder-count="14"><button type="button" aria-pressed="{{x.p}}" onClick="{{x.pick}}" style="height: 50px; padding: 0 6px; font-family: 'Jersey 10', 'Trebuchet MS', sans-serif; font-size: 25px; white-space: nowrap; background: {{x.bg}}; color: {{x.fg}}; border: 3px solid #fff3d0">{{x.n}}</button></sc-for></div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":810}}'>
+class Component extends DCLogic {
+state = { j: 0, k: 1, n: 0 };
+renderVals() {
+const J=[["F-22 Raptor", [5, 5, 3, 4], 1], ["F-35 Lightning II", [4, 4, 4, 5], 0], ["F-14 Tomcat", [4, 3, 4, 5], 0], ["F-15 Eagle", [5, 4, 4, 5], 0], ["F-16 Falcon", [4, 5, 2, 3], 0], ["F/A-18 Hornet", [4, 4, 4, 5], 0], ["A-10 Warthog", [2, 3, 6, 6], 0], ["F-117 Nighthawk", [3, 2, 3, 3], 0], ["SR-71 Blackbird", [6, 1, 2, 1], 0], ["Typhoon", [5, 5, 3, 5], 0], ["Su-35 Flanker", [5, 5, 4, 5], 1], ["Su-57 Felon", [5, 5, 3, 5], 1], ["MiG-29 Fulcrum", [4, 5, 3, 4], 1], ["UH-60 Black Hawk", [1, 4, 6, 5], 0]];const S=[["Ghost", ["#a9b0bf", "#7d859a", "#e85a3a"]], ["Splinter", ["#dfe4ec", "#5d6883", "#f0a040"]], ["Tiger", ["#f2b63c", "#2a2438", "#f2f0e6"]], ["Arctic", ["#f4f7fb", "#7fa9cf", "#2456b8"]], ["Midnight", ["#343850", "#23253a", "#36d6c3"]]];
+const s=this.state,on="#ffb23e",ink="#1c1730",cr="#fff3d0";
+return { name:J[s.j][0], cobra:J[s.j][2]?"inline-block":"none", pos:`-${s.k*960}px -${s.j*480}px`, spos:`0px -${s.j*480}px`, drop:s.n%2?"dropB":"dropA", shade:s.n%2?"shadeB":"shadeA",
+jets:J.map((x,i)=>({n:x[0],bg:i===s.j?on:ink,fg:i===s.j?ink:cr,p:i===s.j,pick:()=>this.setState({j:i,n:s.n+1})})),
+skins:S.map((x,i)=>({n:x[0],a:x[1][0],b:x[1][1],c:x[1][2],bg:i===s.k?on:ink,fg:i===s.k?ink:cr,p:i===s.k,pick:()=>this.setState({k:i})})),
+stats:["Speed","Turn","Armour","Weapons"].map((n,i)=>({n,w:(J[s.j][1][i]/6*100)+"%"})) };
+}
+}
+</script>
+</body>
+</html>
