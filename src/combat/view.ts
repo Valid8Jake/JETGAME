@@ -71,7 +71,7 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
       if (!j) return;
       upOf(j.quat, a);
       for (let i = 0; i < 8; i++) { const k = hash2(i, ++n, 3) - 0.5; flares.push({ pos: j.pos.clone().addScaledVector(a, -1.5), vel: j.vel.clone().multiplyScalar(0.62).addScaledVector(a, -16 - 8 * hash2(i, n, 4)).add(b.set(a.y, -a.x, 0).multiplyScalar((i - 3.5) * 7 + k * 5)), age: -i * 0.05, drop: 0 }); }
-    } else if (e.t === 'fire' && e.weapon === 'gun') g.fx.puff({ pos: p.fromArray(e.pos), vel: g.jets.get(e.by)?.vel, size: 0.7, grow: 4, life: 0.05, colour: '#fff3d0', lit: true });
+    } else if (e.t === 'fire' && e.weapon === 'gun') g.fx.puff({ pos: p.fromArray(e.pos), vel: g.jets.get(e.by)?.vel, size: 0.35, grow: 4, life: 0.05, colour: '#fff3d0', lit: true });
   });
   const long = (mesh: InstancedMesh, i: number, from: Vector3, to: Vector3, wide: number) => { b.subVectors(to, from); const len = b.length(); mesh.setMatrixAt(i, m4.compose(a.addVectors(from, to).multiplyScalar(0.5), q.setFromUnitVectors(Z, b.divideScalar(len || 1)), s.set(wide, wide, len))); };
   const done = (mesh: InstancedMesh, count: number) => { mesh.count = count; mesh.instanceMatrix.needsUpdate = true; };
@@ -113,9 +113,9 @@ export function createView(g: Game, missiles: Missiles, guns: Guns, laser: Laser
         if (kindOf(m.weapon).drop) continue;
         if (fl < 64) flames.setMatrixAt(fl++, m4.compose(a.copy(p).addScaledVector(m.dir, -2.3), q, s.set(0.3, 0.3, 2.2 + hash2(++n, 1, 2) * 1.6)));
         // A string of round puffs, evenly spaced however fast it goes.
-        const gap = 11;
+        const gap = 9;
         b.copy(m.dir).multiplyScalar(-3).add(p);
-        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); g.fx.puff({ pos: from, size: 1.5, grow: 1.1, life: 1.7, colour: m.weapon === 'sam' ? '#c9b8c4' : '#efe2e4' }); }
+        for (let d = from.distanceTo(b), g0 = 0; d > gap && g0 < 12; d -= gap, g0++) { from.lerp(b, gap / d); if (from.distanceTo(eye) > 34) g.fx.puff({ pos: from, size: 0.8, grow: 1.5, life: 1.7, colour: m.weapon === 'sam' ? '#c4b0c0' : '#dccbdc', lit: true }); }
       }
       for (const [w, mesh] of bodies) done(mesh, count.get(w) ?? 0);
       done(flames, fl);
