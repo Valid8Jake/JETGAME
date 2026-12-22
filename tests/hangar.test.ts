@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultBindings } from '../src/input/defaults';
-import type { App, Loadout, MatchSetup } from '../src/contracts';
+import type { App, JetId, Loadout, MatchSetup } from '../src/contracts';
 import { fits, WEAPONS } from '../src/combat/weapons';
 import { type Boarding, holder, onEscape, seated, watch } from '../src/menus/hangar/flow';
 import { choices, nextFor, READY_SETS, refusal, setIndex, tidy, withLoadouts } from '../src/menus/hangar/sets';
@@ -18,7 +18,7 @@ describe('loadouts', () => {
     expect(refusal('laser', 0)).toMatch(/Wingtips/); expect(refusal('bunker', 1)).toMatch(/belly/); expect(refusal('cruise', 3)).toMatch(/later/); expect(refusal('bunker', 3)).toBeNull();
   });
   it('mends locked jets and weapons from old saves', () => {
-    const l = tidy(load({ jet: 'sr71', stations: ['laser', 'bunker', 'swarm', 'cruise'] }));
+    const l = tidy(load({ jet: 'zeppelin' as JetId, stations: ['laser', 'bunker', 'swarm', 'cruise'] }));
     expect(l.jet).toBe('f22'); l.stations.forEach((id, i) => { expect(fits(id, i)).toBe(true); expect(WEAPONS[id].stage1).toBe(true); });
   });
 });
