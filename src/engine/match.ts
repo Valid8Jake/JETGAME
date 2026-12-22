@@ -31,7 +31,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   world.thud = (p, size, colour) => fx.chunks(p, new Vector3(0, 6, 0), colour, Math.min(3, size * 0.2), 4);
   const fx = createFx(scene, app.renderer, (n) => rig.shake(n * (app.profile.settings.shake / 7)));
   const rig = createCameraRig(app.input);
-  const drawn = new Map<string, { model: JetModel; prevPos: Vector3; prevQuat: Quaternion; ammo: string; trails: Trails }>();
+  const drawn = new Map<string, { model: JetModel; prevPos: Vector3; prevQuat: Quaternion; ammo: string; gear: boolean | null; trails: Trails }>();
   const pilots = new Map<string, Pilot>();
   const view: ViewInput = blankView();
   const host = app.session.role !== 'guest';
@@ -57,7 +57,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       const model = buildJet(o.loadout.jet, o.loadout.skin);
       model.setStores?.(o.loadout.stations, s.ammo);
       actors.add(model.root);
-      drawn.set(o.id, { model, prevPos: s.pos.clone(), prevQuat: s.quat.clone(), ammo: '', trails: createTrails(scene, model.wingtips, model.root) });
+      drawn.set(o.id, { model, prevPos: s.pos.clone(), prevQuat: s.quat.clone(), ammo: '', gear: null, trails: createTrails(scene, model.wingtips, model.root) });
       if (o.bot && local) pilots.set(o.id, createPilot(o.skill ?? app.profile.settings.difficulty));
       if (o.id === setup.me) game.me = s;
       return s;
@@ -155,6 +155,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
         d.model.root.quaternion.copy(s.viewQuat);
         d.model.root.visible = s.alive && !(id === setup.me && rig.view === 'cockpit' && !rig.missile?.full);
         d.model.setBurn(s.alive ? (s.input.boost && s.boost > 0 ? 1 : Math.max(0, s.input.throttle) * 0.5) : 0);
+        if (d.gear !== s.onDeck) { d.gear = s.onDeck; d.model.setGear?.(s.onDeck); }
         const ammo = s.ammo.join();
         if (ammo !== d.ammo) { d.ammo = ammo; d.model.setStores?.(s.loadout.stations, s.ammo); }
       }

@@ -2,11 +2,12 @@
 //   node tools/shot.mjs "fly=islands" /tmp/a.png 3 "KeyW+ShiftLeft"
 // Starts its own server, steps the clock by hand (slow machines still get exact seconds) and prints page errors.
 // `script` runs in the page before the final frames (split steps with %%), e.g. "app.game.me.pos.y = 90".
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 import { createServer } from 'vite';
 const [query = '', out = '/tmp/shot.png', secs = '2', keys = '', script = ''] = process.argv.slice(2);
-const box = '/opt/pw-browsers', found = existsSync(box) ? readdirSync(box).filter((d) => /^chromium-/.test(d)).map((d) => `${box}/${d}/chrome-linux/chrome`).find(existsSync) : undefined;
+const box = '/opt/pw-browsers';
+const found = existsSync(box) ? readdirSync(box).filter((d) => /^chromium-/.test(d)).flatMap((d) => ['chrome-linux64', 'chrome-linux'].map((k) => `${box}/${d}/${k}/chrome`)).concat(`${box}/chromium`).find((p) => existsSync(p) && statSync(p).isFile()) : undefined;
 const server = await createServer({ server: { port: 0 }, logLevel: 'error' });
 await server.listen();
 const browser = await chromium.launch({ executablePath: process.env.CHROME ?? found ?? '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
