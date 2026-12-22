@@ -67,10 +67,10 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   fit();
 
   let then = performance.now();
-  const step = (now: number) => {
+  const step = (now: number, draw = true) => {
     const dt = Math.min(0.25, (now - then) / 1000);
     then = now;
-    try { if (match) match.frame(dt); else app.sound.update(dt, null, menuCam); }
+    try { if (match) match.frame(dt, draw); else app.sound.update(dt, null, menuCam); }
     catch (e) { console.error(e); if (match) { try { app.quit(); } catch { match = null; } app.go('main', { message: 'The match stopped. Back at the menu.' }); } }
   };
   /** Tests step the clock by hand: window.__step(ms). */
@@ -80,6 +80,11 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   } else {
     const loop = (now: number) => { requestAnimationFrame(loop); step(now); };
     requestAnimationFrame(loop);
+    // Browsers stop drawing in a hidden tab. An online match has to go on for the friend, so a worker keeps the clock.
+    try {
+      const clock = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 40)'], { type: 'text/javascript' })));
+      clock.onmessage = () => { if (document.hidden && match?.game.online) step(performance.now(), false); };
+    } catch { /* no workers here: a hidden online match waits */ }
   }
   return app;
 }

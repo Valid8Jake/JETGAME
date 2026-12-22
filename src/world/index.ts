@@ -88,6 +88,12 @@ export function createWorld(spec: LevelSpec): World & { thud: (p: Vector3, size:
       blocks.apply(b, out.blocks);
       return out;
     },
+    reset() {
+      const all = new Set([...craters.values()].flat());
+      craters.clear();
+      for (const c of all) terrain.touch(c.x, c.z, c.r * 1.5);
+      trees.regrow(); blocks.mend();
+    },
     standing: blocks.standing,
     update(dt, cam: Camera) {
       // The first call builds everything in sight, behind the loading moment.

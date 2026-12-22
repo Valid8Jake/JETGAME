@@ -8,4 +8,4 @@ const app = createApp(document.querySelector<HTMLCanvasElement>('#view')!, docum
 const q = new URLSearchParams(location.search);
 (window as unknown as { app: typeof app }).app = app;
 if (q.has('fly')) void app.play(app.freeFlight(q.get('fly') || 'islands'));
-else app.go(q.get('screen') ?? (q.has('join') ? 'duel' : 'main'), Object.fromEntries(q));
+else app.go(q.get('screen') ?? (q.has('join') ? 'net' : 'main'), Object.fromEntries(q));

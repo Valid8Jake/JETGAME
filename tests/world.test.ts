@@ -37,3 +37,10 @@ describe('structures', () => {
     expect(w.standing('arch-1')).toBeLessThan(0.35);
   });
 });
+it('reset() puts everything back', () => {
+  const w = createWorld({ map: 'islands', seed: 7 }), [x, z] = land(w), look = () => { const o: unknown[] = [w.standing('arch-1')]; for (let i = 0; i < 200; i++) { const a = x - 60 + (i % 20) * 8, b = z - 40 + Math.floor(i / 20) * 8; o.push(w.ground(a, b), w.sweep(new Vector3(a - 20, w.ground(a, b) + 7, b), new Vector3(a + 20, w.ground(a, b) + 7, b), 1)?.what); } return JSON.stringify(o); };
+  const before = look();
+  for (let i = 0; i < 5; i++) w.apply(boom(i + 1, x + i * 9, z, w.ground(x + i * 9, z)));
+  w.apply(boom(6, 220, -1500, 2, { radius: 40 }));
+  expect(look()).not.toBe(before); w.reset(); expect(look()).toBe(before);
+});

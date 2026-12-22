@@ -111,6 +111,17 @@ export function createStructures(list: StructurePlacement[], ground: (x: number,
         }
       }
     },
+    /** Put every block back. */
+    mend() {
+      falling.length = 0;
+      for (const b of all) {
+        if (b.left === b.whole.length) continue;
+        q.setFromAxisAngle(UP, b.p.yaw);
+        b.p.def.blocks.forEach((k, i) => { if (b.whole[i]) return; b.whole[i] = 1; b.meshes[b.at[i].mesh].setMatrixAt(b.at[i].i, m.compose(world(b, ...k.pos, v), q, s.set(...k.size))); });
+        b.left = b.whole.length;
+        for (const me of b.meshes) me.instanceMatrix.needsUpdate = true;
+      }
+    },
     /** Falling pieces are only for show: nothing in the simulation reads them. */
     update(dt: number, thud: (p: Vector3, size: number, colour: string) => void) {
       for (let i = falling.length - 1; i >= 0; i--) {

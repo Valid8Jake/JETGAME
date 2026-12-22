@@ -90,13 +90,16 @@ export function stepJet(g: Game, s: JetState, i: Input, dt: number): void {
     let rollRate: number;
     if (Math.abs(i.roll) > 0.05) { rollRate = i.roll * 200 * DEG; e.hand = damp(e.hand, 1, 12, dt); }
     else {
-      const aim = clamp(e.px, -1, 1) * 80 * DEG;
+      // Upside down on purpose: settle on 180 degrees and lean from there.
+      const over = g.rules.holdInverted && Math.abs(bank) > Math.PI / 2 && !i.level;
+      if (over) e.hand = 1;
+      const aim = over ? Math.PI + clamp(e.px, -1, 1) * 60 * DEG : clamp(e.px, -1, 1) * 80 * DEG;
       const steep = Math.abs(f.y) > 0.85;
-      const auto = g.settings.autoLevel || s.bot || i.level || Math.abs(e.px) > 0.05;
+      const auto = g.settings.autoLevel || s.bot || i.level || over || Math.abs(e.px) > 0.05;
       // Leave deliberate inverted flight alone while the pilot is pulling through.
-      const hold = Math.abs(bank) > 2 && e.py > 0.2 && !i.level;
-      rollRate = steep || !auto || hold ? 0 : clamp((aim - bank) * 3.4, -3.4, 3.4);
-      if (!steep && auto && !hold && Math.abs(aim - bank) < 0.5) e.hand = damp(e.hand, 0, 4, dt);
+      const hold = !over && Math.abs(bank) > 2 && e.py > 0.2 && !i.level;
+      rollRate = steep || !auto || hold ? 0 : clamp((over ? Math.atan2(Math.sin(aim - bank), Math.cos(aim - bank)) : aim - bank) * 3.4, -3.4, 3.4);
+      if (!steep && auto && !hold && !over && Math.abs(aim - bank) < 0.5) e.hand = damp(e.hand, 0, 4, dt);
       else if (!auto) e.hand = 1;
     }
     e.roll = damp(e.roll, rollRate, 9, dt);

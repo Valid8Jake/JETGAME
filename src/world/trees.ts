@@ -75,6 +75,10 @@ export function createTrees(map: MapData, ground: (x: number, z: number) => numb
       for (const t of out) { const pt = patches.get(`${Math.floor(t.x / PATCH)},${Math.floor(t.z / PATCH)}`); if (pt) pt.dirty = true; }
       return out;
     },
+    regrow() {
+      for (const k of felled) { const i = Math.floor(k / 65536) - 32768, j = (k % 65536) - 32768, t = cache.get(k); const pt = patches.get(`${Math.floor((t ? t.x : (i + 0.5) * cell) / PATCH)},${Math.floor((t ? t.z : (j + 0.5) * cell) / PATCH)}`); if (pt) pt.dirty = true; }
+      felled.clear();
+    },
     /** First crown or trunk a moving ball touches. */
     sweep(a: Vector3, b: Vector3, radius: number, best: number): Hit | null {
       const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, len = Math.hypot(dx, dy, dz) || 1e-6;

@@ -57,12 +57,15 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
   });
   const quad = new Scene(); { const m = new Mesh(new PlaneGeometry(2, 2), post); m.frustumCulled = false; quad.add(m); }
 
-  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0;
+  let size: Settings['pixels'] = 'fine', css = { w: 1440, h: 810 }, flash = 0, soft = false, frame = 0, ms = 16, then = performance.now(), shadowsOn = true, slow = 0, last = 0, fpsCap = 0, inset = { x: 0, y: 0 };
   const layout = () => {
     const portrait = css.h > css.w, ht = size === 'fine' ? 405 : 270, w = Math.max(2, Math.round((ht * css.w) / Math.max(1, css.h)));
     const W = portrait ? ht : w, H = portrait ? Math.round((ht * css.h) / css.w) : ht;
     gl.setPixelRatio(1); gl.setSize(W, H, false);
-    main.setSize(W, H); small.setSize(Math.round(W * 0.28), Math.round(H * 0.28));
+    main.setSize(W, H); // The missile cam is 512 x 288 at 32, 32 from the top right of the 1440 x 810 stage, which is centred in the window.
+    const k = Math.min(css.w / 1440, css.h / 810), px = W / css.w, stageR = (css.w + 1440 * k) / 2, stageT = (css.h - 810 * k) / 2;
+    small.setSize(Math.round(512 * k * px), Math.round(288 * k * px));
+    inset = { x: Math.round((stageR - (512 + 32) * k) * px), y: H - Math.round((stageT + 32 * k) * px) - small.height };
     post.uniforms.uLevels.value = 15;
   };
   const dir = new Vector3(), at = new Vector3(), fwd = new Vector3(), bias = new Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1);
@@ -98,7 +101,7 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
     gl.setRenderTarget(null); gl.setViewport(x, y, from.width, from.height); gl.render(quad, flat);
   };
   return {
-    render(a, inset) {
+    render(a, cam2) {
       const now = performance.now();
       if (fpsCap && now - last < 1000 / fpsCap - 2) return;
       last = now;
@@ -119,9 +122,9 @@ export function createRenderer(canvas: HTMLCanvasElement): GameRenderer {
         if (frame % 6 === 1) castFrom(a.scene, 1, at.clone().setFromMatrixPosition(a.camera.matrixWorld).addScaledVector(fwd, FAR_R * 0.6), FAR_R);
       }
       draw(a.scene, a.camera, main);
-      if (inset) draw(inset.scene, inset.camera, small);
+      if (cam2) draw(cam2.scene, cam2.camera, small);
       finish(main, a.camera, 0, 0);
-      if (inset) finish(small, inset.camera, main.width - small.width - Math.round(main.width * 0.022), main.height - small.height - Math.round(main.height * 0.04));
+      if (cam2) finish(small, cam2.camera, inset.x, inset.y);
       gl.setViewport(0, 0, main.width, main.height);
     },
     resize(w, h) { css = { w, h }; layout(); },

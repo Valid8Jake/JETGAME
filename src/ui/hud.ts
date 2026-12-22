@@ -25,6 +25,8 @@ export function createHud(stage: HTMLElement): Hud {
   return {
     update(_dt, g, m, rig) {
       const me = g.me;
+      root.style.display = rig.missile?.full ? 'none' : '';
+      const busy = stage.dataset.moment ? 'none' : ''; big.style.display = sub.style.display = alert.style.display = busy;
       root.style.zoom = String([0.85, 1, 1.15][g.settings.hudSize] / 1);
       root.style.width = root.style.height = `${100 / [0.85, 1, 1.15][g.settings.hudSize]}%`;
       kt.textContent = String(toKt(me.speed)); alt.textContent = `ALT ${fmtFt(me.pos.y - (g.world.water ?? 0))} FT`;

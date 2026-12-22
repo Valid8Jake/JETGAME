@@ -185,6 +185,8 @@ export interface World {
   sweep(a: Vector3, b: Vector3, radius: number): Hit | null;
   /** [stage 1] Apply one Boom. Only the engine calls this. Must be deterministic. */
   apply(b: Boom): Broken;
+  /** [stage 1] Undo every Boom. Only the engine calls this: use game.resetWorld(). */
+  reset(): void;
   /** [stage 1] How much of a structure still stands, 0..1. 0 if it does not exist. */
   standing(structureId: string): number;
   update(dt: number, cam: Camera): void; dispose(): void;
@@ -302,15 +304,21 @@ export interface Game {
   boom(b: Omit<Boom, 'seq'>): void;
   /** [stage 1] Every Boom applied so far, in order. Sent whole to a player who rejoins. */
   booms: Boom[];
+  /** [stage 1] Mend the whole world at once and forget every Boom, for a quick restart. Does nothing online. */
+  resetWorld(): void;
   /** [stage 1] Add a jet. Bots get a Pilot from src/ai on the machine that owns them. */
   addJet(o: { id: string; team: Team; loadout: Loadout; bot?: boolean; local?: boolean; skill?: Settings['difficulty'] }): JetState;
   removeJet(id: string): void;
+  /** [stage 1] The model being drawn for a jet, for replays and close-ups. */
+  model(id: string): JetModel | null;
   /** [stage 1] Put a jet back in the air, full hull, boost and stores. */
   respawn(id: string, pos: Vector3, quat: Quaternion, speed: number): void;
   /** [stage 1] World speed for the kill moment. Ignored online. */
   timeScale: number;
   /** [stage 1] Rules a mode can change for everyone at any time. Wind is added to where jets go, m/s. */
-  rules: { boostRefill: boolean; brake: boolean; groundAssist: boolean; wind: Vector3 };
+  rules: { boostRefill: boolean; brake: boolean; groundAssist: boolean; wind: Vector3;
+    /** Once rolled past 90 degrees the jet settles upside down instead of rolling upright. Aim is then relative to the jet: +X its right wing, +Y its canopy. */
+    holdInverted: boolean };
   /** [stage 1] Leave the match and open a screen. */
   finish(screen: string, params?: Record<string, unknown>): void;
 }
@@ -379,6 +387,8 @@ export interface Session {
   start(setup: MatchSetup): void;
   onStart(f: (s: MatchSetup) => void): () => void;
   onChange(f: () => void): () => void;
+  /** [stage 1] Last thing in every 60 Hz tick of a match. Moves the remote jets. */
+  tick?(dt: number): void;
   /** Bridge a running match: sends local jets and events, applies remote ones. */
   attach(g: Game): () => void;
 }
@@ -424,6 +434,8 @@ export interface CameraRig {
   missile: { camera: PerspectiveCamera; full: boolean } | null;
   update(dt: number, g: Game, view: ViewInput, head: HeadPose | null): void;
   shake(amount: number): void;
+  /** [stage 1] True keeps the last picture on screen: the freeze in the kill, without slowing the match. */
+  hold?: boolean;
   /** Snap instead of easing, after a spawn. */
   cut(): void;
 }

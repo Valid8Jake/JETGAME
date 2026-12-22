@@ -16,7 +16,8 @@ import { modes } from './content';
 
 export const TICK = 1 / 60;
 
-export interface Match { game: Game; mode: Mode; paused: boolean; frame(dt: number): void; dispose(): void }
+export interface Match { game: Game; mode: Mode; paused: boolean; /** `draw` false runs the match without a picture, for an online game in a hidden tab. */
+  frame(dt: number, draw?: boolean): void; dispose(): void }
 
 /** Owns one match: builds the level, runs the 60 Hz simulation, smooths and draws it. */
 export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Match {
@@ -40,10 +41,14 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
     phase: 'play', settings: app.profile.settings, sound: app.sound, shots: new Map(), rule: setup.rule, soldiers: new Map(),
     world, me: undefined as unknown as JetState, jets: new Map(), targets: new Map(), bus, time: 0, isHost: host, setup, fx,
     online: app.session.role !== 'solo', booms: [], timeScale: 1,
-    rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3() },
+    rules: { boostRefill: true, brake: true, groundAssist: true, wind: new Vector3(), holdInverted: false },
     boom(b) {
       if (host) bus.emit({ t: 'boom', boom: { ...b, seq: ++booms } });
       else bus.emit({ t: 'boomAsk', boom: { ...b, seq: 0 } });
+    },
+    resetWorld() {
+      if (game.online) return;
+      world.reset(); game.booms.length = 0; booms = 0; early.clear();
     },
     addJet(o) {
       const local = o.local ?? (o.id === setup.me || (!!o.bot && host));
@@ -62,6 +67,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       if (d) { actors.remove(d.model.root); d.trails.dispose(); }
       drawn.delete(id); pilots.delete(id); game.jets.delete(id);
     },
+    model: (id) => drawn.get(id)?.model ?? null,
     respawn(id, pos, quat, speed) {
       const s = game.jets.get(id);
       if (!s) return;
@@ -89,11 +95,7 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
   bus.on((e, remote) => {
     if (e.t === 'boom') applyBoom(e.boom);
     else if (e.t === 'boomAsk' && host && remote) bus.emit({ t: 'boom', boom: { ...e.boom, seq: ++booms } });
-    else if (e.t === 'broken') {
-      for (const t of e.broken.trees.slice(0, 24)) fx.chunks(new Vector3(t.x, t.y + t.height * 0.5, t.z), new Vector3(0, 9, 0), t.color, t.height * 0.16, 3);
-      for (const b of e.broken.blocks.slice(0, 40)) fx.chunks(b.pos, new Vector3(0, b.fell ? 0 : 12, 0), b.color, Math.min(4, Math.max(...b.size) * 0.4), 3);
-      if (e.broken.ground) fx.chunks(new Vector3(e.boom.x, e.boom.y + 1, e.boom.z), new Vector3(0, 22, 0), world.map === 'snow' ? '#dfe6f2' : '#6b4a45', e.boom.radius * 0.12, 14);
-    } else if (e.t === 'spawn' && remote) {
+    else if (e.t === 'spawn' && remote) {
       const s = game.jets.get(e.id);
       if (s) { resetJet(s, new Vector3().fromArray(e.pos), new Quaternion().fromArray(e.quat), s.speed); }
     }
@@ -129,18 +131,21 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
     combat.tick(TICK);
     mode.tick(TICK);
     game.time += TICK;
+    app.session.tick?.(TICK);
   };
   const autoFly = createPilot('normal', true);
   const scratchView = blankView();
 
+  const leave = () => { if (leaving) { const l = leaving; app.quit(); app.go(l.screen, l.params); } };
   let acc = 0;
   const match: Match = {
     game, mode, paused: false,
-    frame(dt) {
+    frame(dt, draw = true) {
       const sim = match.paused && !game.online ? 0 : Math.min(dt, 0.1) * (game.online ? 1 : game.timeScale);
       acc += sim;
       while (acc >= TICK && !leaving) { tick(); acc -= TICK; }
       if (view.pause) { view.pause = false; app.pause(!match.paused); }
+      if (!draw) { leave(); return; }
       const a = acc / TICK;
       for (const [id, d] of drawn) {
         const s = game.jets.get(id)!;
@@ -161,11 +166,11 @@ export function createMatch(app: App, setup: MatchSetup, stage: HTMLElement): Ma
       cockpit.root.visible = rig.view === 'cockpit' && game.me.alive && !rig.missile?.full;
       if (cockpit.root.visible) cockpit.update(sim, game);
       const main = rig.missile?.full ? rig.missile.camera : rig.camera;
-      app.renderer.render({ scene, camera: main }, rig.missile && !rig.missile.full ? { scene, camera: rig.missile.camera } : null);
+      if (!rig.hold) app.renderer.render({ scene, camera: main }, rig.missile && !rig.missile.full ? { scene, camera: rig.missile.camera } : null);
       const m: HudModel = mode.hud();
       hud.update(dt, game, m, rig, app.input);
       app.sound.update(dt, game, rig.camera);
-      if (leaving) { const l = leaving; app.quit(); app.go(l.screen, l.params); }
+      leave();
     },
     dispose() { detach(); mode.stop(); combat.dispose(); cockpit.dispose(); hud.dispose(); fx.dispose(); world.dispose(); },
   };
