@@ -12,7 +12,7 @@ export interface SkillSpec {
 }
 /** The jets are the same for everyone. Only reaction and aim differ, and what follows from them. */
 export const SKILLS: Record<Skill, SkillSpec> = {
-  easy: { react: 0.6, wobble: 0.055, nerve: 0.5, patience: 7 },
-  normal: { react: 0.32, wobble: 0.024, nerve: 0.68, patience: 4.5 },
-  ace: { react: 0.14, wobble: 0.007, nerve: 0.86, patience: 3 },
+  easy: { react: 0.7, wobble: 0.085, nerve: 0.5, patience: 7 },
+  normal: { react: 0.38, wobble: 0.04, nerve: 0.68, patience: 4.5 },
+  ace: { react: 0.12, wobble: 0.006, nerve: 0.86, patience: 3 },
 };

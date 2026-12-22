@@ -102,7 +102,7 @@ export function createFighter(id: string, skill: SkillSpec) {
         state = 'evade';
         if (now - jinkAt > 1.1 + roll(1) * 0.8) { jinkAt = now; jink = roll(2) < 0.5 ? -1 : 1; }
         // Aces let a close pursuer fly past.
-        if (skill.react < 0.2 && spec.cobra && me.boost >= 40 && dist < 420 && closing > 5 && me.speed < 238 && now - cobraAt > 12 && me.pos.y - g.world.height(me.pos.x, me.pos.z) > 90) { cobraAt = now; cobraUntil = now + 0.15; }
+        if (skill.react < 0.2 && spec.cobra && me.boost >= 40 && dist > 90 && dist < 330 && closing > 20 && me.speed < 238 && now - cobraAt > 12 && me.pos.y - g.world.height(me.pos.x, me.pos.z) > 90) { cobraAt = now; cobraUntil = now + 0.15; }
         // Break toward it, out of plane, and slow down so that it slides past.
         d.copy(los).addScaledVector(UP, jink * 0.7).addScaledVector(a.crossVectors(f, UP), 0.25 * jink);
         go(g, me, d, dist < 350 ? spec.cruise * 0.5 : spec.cruise * 0.8, out, false);

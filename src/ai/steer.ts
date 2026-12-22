@@ -74,10 +74,11 @@ export function holdSpeed(g: Game, me: JetState, want: number, out: Input, mayBo
   const c = SPECS[me.loadout.jet].cruise, off = want - me.speed;
   out.boost = mayBoost && me.boost > 0 && want > c * 1.04 && off > 4;
   if (off > 6) out.throttle = 1;
-  else if (off < -6 && g.rules.brake) out.throttle = -clamp(0.15 - off / 40, 0, 1);
+  // Full brake with full pull is the cobra, so stop just short: nobody should do one by accident.
+  else if (off < -6 && g.rules.brake) out.throttle = -clamp(0.15 - off / 40, 0, 0.89);
   else {
     const s = want / c;
-    out.throttle = s > 0.6 ? clamp((s - 0.6) / 0.4, 0.01, 1) : s > 0.55 || !g.rules.brake ? 0 : -clamp((0.55 - s) / 0.2, 0, 1);
+    out.throttle = s > 0.6 ? clamp((s - 0.6) / 0.4, 0.01, 1) : s > 0.55 || !g.rules.brake ? 0 : -clamp((0.55 - s) / 0.2, 0, 0.89);
   }
 }
 

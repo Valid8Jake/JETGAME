@@ -92,6 +92,16 @@ export function buildLine(world: World, pts: RoutePoint[], o: RouteOptions = {})
       hold(); smooth(8);
     }
   }
+  // A sudden hill in the way: start climbing well before it and round off the top.
+  const raised = new Float64Array(N), turns = loop ? 2 : 1;
+  const ease = (i: number, j: number) => { const y = at[j].y - 0.38 * Math.hypot(at[i].x - at[j].x, at[i].z - at[j].z); if (at[i].y < y) { raised[i] += y - at[i].y; at[i].y = y; } };
+  for (let k = turns * N - 2; k >= 0; k--) if (loop || k + 1 < N) ease(idx(k), idx(k + 1));
+  for (let k = 1; k < turns * N; k++) ease(idx(k), idx(k - 1));
+  for (let it = 0; it < 12; it++) for (let i = 0; i < N; i++) {
+    let near = 0;
+    for (let k = -4; k <= 4; k++) near = Math.max(near, raised[idx(i + k)]);
+    if (near > 1) at[i].y = Math.max(at[i].y, (at[idx(i - 2)].y + at[idx(i + 2)].y + at[i].y) / 3);
+  }
   // How sharply it turns, radians a metre.
   const bend = new Float64Array(N), a = new Vector3(), b = new Vector3();
   let length = 0;
