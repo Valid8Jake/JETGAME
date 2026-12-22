@@ -9,6 +9,10 @@ export interface CombatRules {
   radar: boolean;
   /** How hard the guns on the ground hit. 1 = normal. */
   flak: number;
+  /** Set by a mode: may this gun on the ground see this jet? Left out, guns see every jet in range. */
+  sight?: (gun: Target, jet: JetState) => boolean;
+  /** Set by a mode: true when it draws this ground target itself, so combat does not put a plain vehicle there. */
+  drawn?: (t: Target) => boolean;
   /** False = nobody can shoot, drop or lase. */
   weapons: boolean;
 }

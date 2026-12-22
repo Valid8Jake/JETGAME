@@ -1,12 +1,15 @@
 /** The briefing chart: the real level seen from above, painted in the colours of design/art/briefing-map.png. */
+import type { LevelSpec } from '@/contracts';
 import { maps } from '@/world';
 import { RIVER_LENGTH, riverAt } from './route';
 import { STRIKE_LEVEL } from './site';
 
 export const CHART = 320;
-const SPAN = 9200, WEST = -SPAN / 2, NORTH = -6000;
-export const toChart = (x: number, z: number): [number, number] => [((x - WEST) / SPAN) * CHART, ((z - NORTH) / SPAN) * CHART];
-export const metres = (m: number) => (m / SPAN) * CHART;
+/** A square of a level: metres across, and where its left and top edges are. */
+export interface Area { level: LevelSpec; span: number; west: number; north: number }
+const KESSA: Area = { level: STRIKE_LEVEL, span: 9200, west: -4600, north: -6000 };
+export const toChart = (x: number, z: number, a = KESSA): [number, number] => [((x - a.west) / a.span) * CHART, ((z - a.north) / a.span) * CHART];
+export const metres = (m: number, a = KESSA) => (m / a.span) * CHART;
 /** The river as an SVG path, nudged sideways so the way out can sit beside the way in. */
 export function riverPath(side: number, from = -520, to = RIVER_LENGTH - 60): string {
   const out: string[] = [];
@@ -15,14 +18,15 @@ export function riverPath(side: number, from = -520, to = RIVER_LENGTH - 60): st
 }
 const INKS = ['#1f2c5c', '#3a3a5e', '#4c74c4', '#6f93dc', '#a9adb8', '#d5dadf', '#fdf1d8'].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 const SEA = [[29, 58, 104], [38, 78, 126]], PINE = [30, 62, 66], BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-let done: ImageData | null = null;
+const painted = new Map<string, ImageData>();
 /** Paints a few rows at a time so the screen opens at once. Returns a stop function. */
-export function paintChart(canvas: HTMLCanvasElement): () => void {
+export function paintChart(canvas: HTMLCanvasElement, area = KESSA): () => void {
   canvas.width = canvas.height = CHART;
   const c = canvas.getContext('2d');
   if (!c) return () => {};
+  const done = painted.get(area.level.map);
   if (done) { c.putImageData(done, 0, 0); return () => {}; }
-  const map = maps.get(STRIKE_LEVEL.map).create(STRIKE_LEVEL), img = c.createImageData(CHART, CHART), px = SPAN / CHART, W = CHART + 1;
+  const map = maps.get(area.level.map).create(area.level), img = c.createImageData(CHART, CHART), { west: WEST, north: NORTH } = area, px = area.span / CHART, W = CHART + 1;
   let above = new Float32Array(W), here = new Float32Array(W), y = -1, on = true;
   const row = (r: number, into: Float32Array) => { for (let i = 0; i < W; i++) into[i] = map.base(WEST + (i - 1) * px, NORTH + r * px); };
   row(-1, above);
@@ -47,7 +51,7 @@ export function paintChart(canvas: HTMLCanvasElement): () => void {
       if (performance.now() > until) break;
     }
     c.putImageData(img, 0, 0, 0, 0, CHART, Math.min(CHART, y + 1));
-    if (y >= CHART - 1) { done = img; return; }
+    if (y >= CHART - 1) { painted.set(area.level.map, img); return; }
     requestAnimationFrame(work);
   };
   work();

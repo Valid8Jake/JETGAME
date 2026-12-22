@@ -10,8 +10,8 @@ import type { BufferGeometry, Camera, Material, Object3D, PerspectiveCamera, Qua
 /* ------------------------------------------------------------------- ids */
 export type JetId = 'f22' | 'f35' | 'f14' | 'f15' | 'f16' | 'f18' | 'a10' | 'f117' | 'sr71' | 'typhoon' | 'su35' | 'su57' | 'mig29' | 'uh60';
 export type WeaponId = 'heat' | 'radar' | 'long' | 'swarm' | 'rocket' | 'tank' | 'antirad' | 'cruise' | 'laser' | 'bunker';
-export type MapId = 'islands' | 'canyon' | 'snow' | 'compound';
-export type ModeId = 'strike' | 'duel' | 'bots' | 'trial' | 'raid' | 'free';
+export type MapId = 'islands' | 'canyon' | 'snow' | 'compound' | 'strait';
+export type ModeId = 'strike' | 'duel' | 'bots' | 'trial' | 'raid' | 'free' | 'halla';
 export type DuelRule = 'classic' | 'guns' | 'catmouse' | 'ladder' | 'ring' | 'joust';
 export type Team = 'blue' | 'red';
 

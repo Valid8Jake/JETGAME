@@ -56,6 +56,8 @@ const def: ScreenDef = {
     mate.onclick = () => app.go('net', { mode: 'strike', back: 'briefing', setup: { map: STRIKE_LEVEL.map, seed: STRIKE_LEVEL.seed } });
     const launch = button('Launch', solo, { height: 72, fontSize: 34, border: 'none' }, true);
     const back = button('Menu', () => app.go('main'), { position: 'absolute', right: 48, top: 36, width: 120 });
+    // The second strike has a briefing of its own.
+    const next = screens.has('halla') ? button('Next: Halla', () => app.go('halla'), { position: 'absolute', right: 184, top: 36, width: 210 }) : '';
     const note = mono(String(params.message ?? ''), 26, { position: 'absolute', left: 736, top: 562, color: RED });
     note.setAttribute('role', 'status');
     root.append(
@@ -63,7 +65,7 @@ const def: ScreenDef = {
       h('h1', { position: 'absolute', left: 48, top: 36, margin: 0, fontFamily: TITLE, fontWeight: 400, fontSize: 60, lineHeight: 1 }, 'Carrier strike: Kessa Dam'),
       at({ left: 736, top: 122, width: 656, display: 'flex', flexDirection: 'column', gap: 10 }, ...steps), note,
       at({ left: 736, bottom: 48, width: 656, display: 'flex', flexDirection: 'column', gap: 16 }, h('div', { display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 16 }, mine, mate), launch),
-      back,
+      next, back,
     );
     launch.focus({ preventScroll: true });
     const key = (e: KeyboardEvent) => { if (e.code === 'Escape' && !e.defaultPrevented) { e.preventDefault(); app.go('main'); } };
