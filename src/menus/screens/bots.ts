@@ -1,5 +1,5 @@
 /** Bot fights, laid out like design/screens/Duel.dc.html: who flies with you, how good the bots are, which map, then fight. */
-import type { App, Loadout, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
+import type { App, MapId, MatchSetup, ScreenDef, Settings } from '@/contracts';
 import { screens } from '@/engine/content';
 import { SPECS } from '@/flight';
 import { WAVES, WINGMAN } from '@/modes/bots';
@@ -22,11 +22,7 @@ const def: ScreenDef = {
   mount(root, app, params) {
     // Still connected to a mate: the lobby is where you both are.
     const lobby = () => app.go('net', { mode: 'bots', back: 'bots', setup: { map: pick.map, seed: SEED } });
-    const fight = () => {
-      const setup = setupFor(app), s = app.profile.settings;
-      if (!screens.has('walkout') || s.walk === 'skip' || (s.walk === 'first' && app.profile.walked)) return void app.play(setup);
-      app.go('walkout', { setup, done: (l: Loadout) => void app.play({ ...setup, players: [{ ...setup.players[0], loadout: l }, setup.players[1]] }) });
-    };
+    const fight = () => void app.play(setupFor(app));
     const plate = (x: number, y: number, colour: string, name: string, line: string) => at({ left: x, top: y, padding: '8px 16px', background: INK, border: `3px solid ${colour}`, whiteSpace: 'nowrap' }, title(name, 30, { color: colour }), mono(line, 26, { marginTop: 4 }));
     const key = <T extends HTMLElement>(k: string, el: T) => { el.dataset.k = k; return el; };
     const panel = at({ left: 32, right: 32, bottom: 28, padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 14, background: PANEL, border: `3px solid ${CREAM}` });
