@@ -3,7 +3,7 @@ import type { DuelRule, WeaponId } from '@/contracts';
 
 export interface RuleDef {
   id: DuelRule; name: string; blurb: string;
-  /** Open to players. `?all` in the address opens the rest. */
+  /** Open to players. */
   stage1: boolean;
   /** Points that win the match. Cat and mouse is won on time instead. */
   goal: number;
