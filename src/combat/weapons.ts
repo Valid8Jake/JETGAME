@@ -1,4 +1,5 @@
-import type { JetId, WeaponId } from '@/contracts';
+import { DEG } from '@/core/units';
+import type { GunId, JetId, JetState, WeaponId } from '@/contracts';
 export interface WeaponSpec {
   id: WeaponId; name: string; blurb: string;
   /** Cell in public/art/weapons.png, 5 across. */
@@ -38,3 +39,20 @@ export const fits = (id: WeaponId, station: number) => (station === 0 ? id === '
 export const SWARM = 7, POD = 19;
 /** Rounds at a station, both sides together. */
 export const roundsFor = (id: WeaponId, perStation: number, _jet?: JetId) => (id === 'bunker' ? 2 : perStation);
+
+export interface GunSpec {
+  id: GunId; name: string; blurb: string;
+  /** Loadout bars 0-6: Fire rate, Range, Damage. */
+  bars: [number, number, number];
+  /** Rounds a second. */
+  rate: number; range: number; speed: number; damage: number; /** Radians. */ spread: number;
+}
+/** Close to the same damage a second (72, 77 and 84), so the choice is how you like to shoot. */
+export const GUNS: Record<GunId, GunSpec> = {
+  vulcan: { id: 'vulcan', name: 'Rotary cannon', blurb: 'Fast, steady fire that is good at everything.', bars: [4, 4, 3], rate: 18, range: 900, speed: 1500, damage: 4, spread: 0.22 * DEG },
+  heavy: { id: 'heavy', name: 'Heavy cannon', blurb: 'Slow, hard hits from further away. Make each one count.', bars: [2, 6, 6], rate: 7, range: 1200, speed: 1500, damage: 11, spread: 0.12 * DEG },
+  twin: { id: 'twin', name: 'Twin guns', blurb: 'A wide spray for close fights. Easy to hit with.', bars: [6, 2, 2], rate: 30, range: 600, speed: 1300, damage: 2.8, spread: 0.5 * DEG },
+};
+export const GUN_ORDER = Object.keys(GUNS) as GunId[];
+/** The gun a jet carries. Old saves, bots and older builds do not name one, and get the first. */
+export const gunOf = (s?: JetState): GunSpec => GUNS[s?.loadout.gun ?? 'vulcan'] ?? GUNS.vulcan;

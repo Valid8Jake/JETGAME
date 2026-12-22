@@ -1,6 +1,6 @@
 import { type Camera, Vector3 } from 'three';
 import type { CameraRig, Game, HudModel } from '@/contracts';
-import { combatRules, GUN, gunSight } from '@/combat';
+import { combatRules, gunOf, gunSight } from '@/combat';
 import { damp, forwardOf } from '@/core/math';
 import { fmtFt, toKt } from '@/core/units';
 import { AMBER, at, bar, CREAM, h, INK, MINT, mono, RED, SHADOW } from './kit';
@@ -38,7 +38,7 @@ export function createSight(g: () => Game | null) {
   root.dataset.sight = '';
   root.append(idle, hot, plain, tick);
   const p = new Vector3(), f = new Vector3(), end = new Vector3(), v = new Vector3();
-  let near = 1 / GUN.range, want = near, look = 0, hits = 0, off = () => {}, on: Game | null = null;
+  let near = 1 / 900, want = near, look = 0, hits = 0, off = () => {}, on: Game | null = null;
   const listen = (game: Game) => {
     off(); on = game;
     off = game.bus.on((e) => { if (e.t === 'hit' && e.by === game.me.id && e.target !== e.by && e.weapon === 'gun') hits = 0.14; });
@@ -57,7 +57,7 @@ export function createSight(g: () => Game | null) {
       const s = armed ? gunSight(game, me) : null;
       forwardOf(me.viewQuat, f); p.copy(me.viewPos).addScaledVector(f, 8);
       if (s) want = 1 / Math.max(40, s.mark.pos.distanceTo(me.pos));
-      else if (look-- <= 0) { look = 3; const wall = game.world.sweep(p, end.copy(p).addScaledVector(f, GUN.range), 0.3); want = 1 / Math.max(40, wall?.dist ?? GUN.range); }
+      else if (look-- <= 0) { look = 3; const wall = game.world.sweep(p, end.copy(p).addScaledVector(f, gunOf(game.me).range), 0.3); want = 1 / Math.max(40, wall?.dist ?? gunOf(game.me).range); }
       // Eased as one over the distance, which is how far the crosshair moves on the picture.
       near = damp(near, want, 12, dt);
       const { behind } = onStage(p.addScaledVector(f, 1 / near), rig.camera, v);
