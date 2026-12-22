@@ -5,6 +5,7 @@ import { createBus } from '@/engine/bus';
 import { newJet, resetJet } from '@/flight';
 import { createDuel, type DuelResults } from '@/modes/duel';
 import { LADDER, ringAt } from '@/modes/duel/rules';
+import { duelState } from '@/modes/duel/state';
 import { createWorld } from '@/world';
 
 const load = (callsign: string): Loadout => ({ jet: 'f22', skin: { pattern: 'plain', main: '#fff', second: '#fff', tips: '#fff' }, callsign, stations: ['heat', 'radar', 'heat', 'laser'] });
@@ -49,6 +50,16 @@ function pair(rule: DuelRule, map: MapId = 'islands') {
 }
 const subs = (r: ReturnType<typeof pair>) => [r.a.done?.sub, r.b.done?.sub];
 
+describe('Guns only', () => {
+  it('leaves nothing but the gun, first to 5', () => {
+    const r = pair('guns'), me = r.a.jet();
+    r.run(0.2); expect(me.ammo).toEqual([0, 0, 0, 0]); expect(me.flares).toBe(0);
+    me.input.gun = true; expect(me.input.gun).toBe(true);
+    for (let i = 0; i < 5; i++) { r.down(r.b, 'gun'); r.run(i < 4 ? 3 : 6); }
+    expect(subs(r)).toEqual(['5 : 0', '0 : 5']);
+  });
+});
+
 describe('Joust', () => {
   it('gives one missile each, no gun and no flares', () => {
     const r = pair('joust'), me = r.a.jet();
@@ -58,6 +69,7 @@ describe('Joust', () => {
     r.a.bus.emit({ t: 'fire', by: 'p1', weapon: 'heat', id: 's', pos: [0, 0, 0], dir: [0, 0, -1], target: 'p2' });
     r.run(0.1);
     expect(me.ammo).toEqual([0, 0, 0, 0]); expect(r.b.jet().ammo[0]).toBe(1);
+    expect([...duelState(r.b.g as unknown as Game)!.spent]).toEqual(['p1']);
   });
   it('makes any clean hit deadly', () => {
     const r = pair('joust');
@@ -131,10 +143,12 @@ describe('Cat and mouse', () => {
   it('starts the hunter behind the mouse, who cannot shoot', () => {
     for (const map of ['canyon', 'islands'] as MapId[]) {
       const r = pair('catmouse', map), [m, h] = [r.a.jet(), r.b.jet()];
+      expect(m.safe).toBeLessThan(1);
       const to = m.pos.clone().sub(h.pos);
-      expect(to.length()).toBeGreaterThan(500); expect(to.length()).toBeLessThan(1500);
+      expect(to.length()).toBeGreaterThan(400); expect(to.length()).toBeLessThan(1500);
       expect(new Vector3(0, 0, -1).applyQuaternion(h.quat).dot(to.normalize())).toBeGreaterThan(0.7);
       r.run(0.2);
+      expect(m.safe).toBeGreaterThan(4); expect(h.safe).toBeLessThan(1);
       expect(m.ammo).toEqual([0, 0, 0, 0]); m.input.gun = true; expect(m.input.gun).toBe(false);
       h.input.gun = true; expect(h.input.gun).toBe(true);
     }

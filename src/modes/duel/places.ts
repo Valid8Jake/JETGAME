@@ -19,7 +19,7 @@ export function headOn(w: World, gap = 7200): [Place, Place] {
 }
 /** The one who runs, low, and the one who hunts 900 m behind. In the canyon both start at its south end. */
 export function tailChase(w: World): [Place, Place] {
-  if (w.map === 'canyon') return [1500, 600].map((s) => { const p = canyonAt(s); return { pos: p.pos.clone().setY(p.pos.y + (s === 600 ? 20 : 0)), quat: lookQuat(p.dir) }; }) as [Place, Place];
+  if (w.map === 'canyon') return [1500, 750].map((s) => { const p = canyonAt(s); return { pos: p.pos.clone().setY(p.pos.y + (s === 750 ? 20 : 0)), quat: lookQuat(p.dir) }; }) as [Place, Place];
   const at = w.spawn('blue', 0), dir = forwardOf(at.quat).setY(0).normalize(), quat = lookQuat(dir);
   at.pos.y = ridge(w, at.pos.x, at.pos.z, dir.x, dir.z, 700) + 70;
   const back = at.pos.clone().addScaledVector(dir, -900);

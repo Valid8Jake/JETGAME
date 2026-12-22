@@ -12,7 +12,8 @@ import { clamp, lerp, Vector3 } from '@/core/math';
 import { SPECS } from '@/flight';
 import { AMBER, CREAM, MINT, RED } from '@/ui/kit';
 import { behind, escape, fairSpawn, headOn, type Place, tailChase } from './duel/places';
-import { LADDER, LOW, LOW_FOR, PAIRS, RIM, RING_HURT, ringAt, ringMoves, RULES, RUN } from './duel/rules';
+import { HEAD, LADDER, LOW, LOW_FOR, PAIRS, RIM, RING_HURT, ringAt, ringMoves, RULES, RUN } from './duel/rules';
+import { shareDuel } from './duel/state';
 import { createWall } from './duel/wall';
 export { fairSpawn, headOn } from './duel/places';
 export { RULES, type RuleDef } from './duel/rules';
@@ -120,6 +121,7 @@ export function createDuel(setup: MatchSetup): Mode {
       if (cat && p.id !== mouse()) s.boost = 100;
       if (kind === 'ladder' && !rung(p.id)) none(s);
       else if (cat && p.id === mouse()) none(s);
+      else if (kind === 'guns') { none(s); s.flares = 0; }
       else if (kind === 'joust') { none(s); s.flares = 0; s.station = 0; if (!spent.has(p.id) && live) s.ammo[0] = 1; }
     }
   }
@@ -135,6 +137,8 @@ export function createDuel(setup: MatchSetup): Mode {
     spent.clear(); told.clear(); fallen.clear(); judge = 0; apart = false; crossed = -1; run = null;
     if (cat && n % 2 === 0) for (const id of Object.keys(points)) points[id] = 0;
     setPlaces();
+    const prey = cat && elapsed() < 1 ? jet(mouse()) : undefined;
+    if (prey) prey.safe = HEAD;
     if (!move) return;
     out.clear(); near.clear();
     for (const p of setup.players) { const s = jet(p.id), to = places[p.id]; if (s?.local) g.respawn(p.id, to.pos, to.quat, speedOf(s)); }
@@ -200,7 +204,7 @@ export function createDuel(setup: MatchSetup): Mode {
     else remember(30 + e.dist / 200, `A ${what} from ${metres(e.dist)}.`);
   }
   function onEvent(e: GameEvent, remote: boolean) {
-    if (e.t === 'spawn') { out.delete(e.id); const s = jet(e.id); if (s) s.safe = rule.protect; return; }
+    if (e.t === 'spawn') { out.delete(e.id); const s = jet(e.id); if (s) s.safe = cat && e.id === mouse() ? HEAD : rule.protect; return; }
     if (e.t === 'score') {
       // The host has the last word. Its own copy is already right.
       if (remote) { points[blue.id] = e.blue; points[red.id] = e.red; if (cat) stopRound(); check(); }
@@ -302,9 +306,19 @@ export function createDuel(setup: MatchSetup): Mode {
         // It runs, and breaks off only to dodge.
         want = [...g.shots.values()].some((x) => x.target === s.id && x.pos.distanceTo(s.pos) < 750) ? 'free' : 'run';
       }
+      else if (cat && g.world.map === 'canyon') {
+        // The hunter follows the river until it is close, or it loses the mouse behind the first bend.
+        const prey = jet(mouse()), d = prey?.alive ? s.pos.distanceTo(prey.pos) : 0;
+        want = d > (told.get(s.id) === 'follow' ? 450 : 900) ? 'follow' : 'free';
+      }
       if (told.get(s.id) === want) continue;
       told.set(s.id, want);
-      if (want === 'run') { run ??= escape(g.world); giveOrder(s, { do: 'route', points: run.points, loop: run.loop }); }
+      if (want === 'run' || want === 'follow') {
+        run ??= escape(g.world);
+        let k = 0;
+        if (!run.loop) run.points.forEach((p, i) => { if (p.pos.distanceTo(s.pos) < run!.points[k].pos.distanceTo(s.pos)) k = i; });
+        giveOrder(s, { do: 'route', points: run.points.slice(k && k + 1), loop: run.loop });
+      }
       else if (want === 'in') {
         const spot = (k: number) => { const x = s.pos.x * k, z = s.pos.z * k; return { pos: new Vector3(x, Math.max(g.world.height(x, z) + 160, Math.min(s.pos.y, 900)), z), radius: 80 }; };
         giveOrder(s, { do: 'route', points: [spot(0.5), spot(0), spot(-0.5)] });
@@ -316,6 +330,7 @@ export function createDuel(setup: MatchSetup): Mode {
     scenery: wall?.root,
     start(game) {
       g = game;
+      shareDuel(g, () => ({ rule: kind, round, live, time: live ? elapsed() : 0, mouse: cat ? mouse() : null, ring: kind === 'ring' ? ringAt(live ? elapsed() : 0) : null, spent, passed: crossed >= 0 }));
       setPlaces();
       // Own copy of what hangs on the jet: the ladder changes it in flight.
       for (const p of setup.players) g.addJet({ id: p.id, team: p.team, loadout: { ...p.loadout, stations: kind === 'joust' ? ['heat', 'heat', 'heat', 'heat'] : [...p.loadout.stations] }, bot: p.bot });
@@ -374,7 +389,7 @@ export function createDuel(setup: MatchSetup): Mode {
     hud(): HudModel {
       const me = g.me, him = jet(other.id), markers: HudMarker[] = [], t = live ? elapsed() : 0;
       if (him?.alive && me.alive) {
-        const lock = me.lock.targetId === him.id ? me.lock.progress : 0, far = `${(me.pos.distanceTo(him.pos) / 1000).toFixed(1)} KM`;
+        const lock = kind !== 'guns' && !(cat && mouse() === mine.id) && me.lock.targetId === him.id ? me.lock.progress : 0, far = `${(me.pos.distanceTo(him.pos) / 1000).toFixed(1)} KM`;
         markers.push({
           id: him.id, pos: him.viewPos, colour: him.safe > 0 ? CREAM : RED, size: lock >= 1 ? 92 : Math.round(lerp(46, 92, clamp(lock, 0, 1))),
           label: him.safe > 0 ? `PROTECTED  ${far}` : lock >= 1 ? `LOCK  ${far}` : far,
@@ -386,6 +401,7 @@ export function createDuel(setup: MatchSetup): Mode {
       const start = began >= 0 && g.time - t0 < 2 && live, prey = cat && mouse() === mine.id;
       if (cat) m.sub = `${prey ? 'YOU RUN' : 'YOU HUNT'}${round % 2 ? `   ${show(points[foe(mouse())])} TO BEAT` : ''}`;
       if (kind === 'ladder') { const w = rung(mine.id); m.topLeft = [w ? WEAPONS[w].name.toUpperCase() : 'GUN ONLY', `WEAPON ${Math.min(points[mine.id], LADDER.length - 1) + 1} OF ${LADDER.length}`]; }
+      if (kind === 'guns') m.topLeft = ['GUN ONLY'];
       if (kind === 'joust') m.topLeft = [`PASS ${round + 1}`, spent.has(mine.id) ? 'SHOT USED' : 'ONE SHOT'];
       if (kind === 'ring') {
         const r = ringAt(t), outside = me.alive && live && Math.hypot(me.pos.x, me.pos.z) > r;

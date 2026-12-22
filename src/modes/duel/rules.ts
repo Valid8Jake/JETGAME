@@ -33,6 +33,8 @@ export const LADDER: (WeaponId | null)[] = ['long', 'radar', 'heat', 'swarm', 'r
 export const RUN = 90, PAIRS = 2;
 /** Highest the mouse may fly: over the ground, or over the river in the canyon, metres. Longer than LOW_FOR seconds above it and it is caught. */
 export const LOW = 180, RIM = 170, LOW_FOR = 5;
+/** Seconds at the start of a run when nothing can hurt the mouse. */
+export const HEAD = 5;
 
 /** Shrinking ring: first radius, seconds for each halving, and hull lost per second outside it. */
 const RING = 4000, HALVE = 40, CLOSING = 14;
