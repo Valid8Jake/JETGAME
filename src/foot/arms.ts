@@ -50,7 +50,9 @@ export function spread(a: Arms, zoom: number, pace: number, air: boolean, low: n
 export function stepArms(a: Arms, i: FootInput, ready: boolean, zoom: number, dt: number, did: (d: Did) => void) {
   const pressed = i.shoot && !a.trigger;
   const s = gunOf(a), r = s ? a.rounds[a.weapon as 'rifle' | 'pistol'] : null;
-  a.wait = Math.max(0, a.wait - dt); a.draw = Math.max(0, a.draw - dt);
+  // While the trigger is held the part of a tick left over carries on, so ten a second is ten a second.
+  a.wait = Math.max(a.trigger ? -dt : 0, a.wait - dt); if (Math.abs(a.wait) < 1e-9) a.wait = 0;
+  a.draw = Math.max(0, a.draw - dt);
   a.bloom = damp(a.bloom, 0, 7, dt);
   // Rises quickly, and lets go softly once the firing stops.
   const ease = a.wait > 0 ? 1.5 : 7;
@@ -76,8 +78,8 @@ export function stepArms(a: Arms, i: FootInput, ready: boolean, zoom: number, dt
       if (t < s.steps[1] && now >= s.steps[1]) { const n = Math.min(s.mag - r.ammo, r.spare); r.ammo += n; r.spare -= n; }
       if (now >= 1) a.reload = -1;
     } else if (!a.draw) {
-      if (((i.reload && r.ammo < s.mag) || (r.ammo === 0 && !a.wait)) && r.spare > 0) a.reload = 0;
-      else if (ready && !a.wait && (s.auto ? i.shoot : pressed)) {
+      if (((i.reload && r.ammo < s.mag) || (r.ammo === 0 && a.wait <= 0)) && r.spare > 0) a.reload = 0;
+      else if (ready && a.wait <= 0 && (s.auto ? i.shoot : pressed)) {
         if (r.ammo > 0) {
           r.ammo--; a.shots++; a.wait += s.gap;
           did('shot');

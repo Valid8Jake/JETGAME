@@ -12,6 +12,7 @@ const MODES: Partial<Record<ModeId, { name: string; line: string; setup: Pick<Ma
   strike: { name: 'Carrier strike', line: 'Two jets, one dam. Send your friend the code.', setup: { map: 'snow', seed: 7 } },
   raid: { name: 'Compound raid', line: 'Two helicopters, one book. Send your friend the code.', setup: { map: 'compound', seed: 41 } },
   duel: { name: '1v1', line: 'Head-on start. First to 5.', setup: { map: 'islands', seed: 7 } },
+  bots: { name: 'Bot fights', line: 'You two against five waves. Send your friend the code.', setup: { map: 'islands', seed: 7 } },
   free: { name: 'Free flight', line: 'No score. Just fly together.', setup: { map: 'islands', seed: 7 } },
 };
 const plate = (left: number, top: number, colour: string) => {

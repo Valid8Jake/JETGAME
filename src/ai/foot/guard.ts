@@ -34,6 +34,8 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: G
   const me = createAgent(g, nav, s, skill, seed), r = me.rng, spot = new Vector3().copy(post.at), look = new Vector3();
   let state: GuardState = 'patrol', kind = post.kind, t = r.range(0, 2), leg = 0, wary = false, startle = 0, shouted = 0;
   let cover: Cover | null = null, sub: 'find' | 'run' | 'hide' | 'peek' | 'open' = 'find', hold = 0, seek = 0, blind = 0, cycles = 0, range = 9 + r.range(0, 9), duck = 0, left = 0, bursts = 0, told = false;
+  /** The spot just given up, so it really moves on. */
+  let stale: Vector3 | null = null;
   const between = (p: [number, number]) => r.range(p[0], p[1]);
   const set = (n: GuardState) => { if (state === n) return; if (state === 'fight') { squad.done(s.id); cover = null; } state = n; t = 0; me.look(null); s.crouch = false; s.aiming = n !== 'patrol'; };
   const free = () => kind === 'yard';
@@ -98,7 +100,7 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: G
     if (cover && seek < 0) { seek = 0.4; if (!stillCover(g, cover, eye)) { cover = null; sub = 'find'; me.burst(0); squad.done(s.id); } }
     if (!cover && (sub === 'find' || seek < 0) && squad.turn()) {
       seek = 1.6;
-      cover = findCover(g, nav, s, { eye, reach: free() ? 20 : LEASH[kind] * 1.5, range: free() ? range : d, taken: squad.taken(s.id), leash: { at: post.at, r: LEASH[kind] }, seed: seed + cycles });
+      cover = findCover(g, nav, s, { eye, reach: free() ? 20 : LEASH[kind] * 1.5, range: free() ? range : d, taken: stale ? [...squad.taken(s.id), stale] : squad.taken(s.id), leash: { at: post.at, r: LEASH[kind] }, seed: seed + cycles });
       if (cover) { sub = 'run'; me.look(null); me.go(cover.at, RUN); } else sub = 'open';
     }
     if (sub === 'find') { me.aimAt(k); return; }
@@ -113,7 +115,7 @@ export function createGuard(g: Game, nav: Nav, squad: Squad, s: Soldier, post: G
       if (cover.how === 'side' && s.pos.distanceTo(cover.at) > 0.35) me.go(cover.at, HURRY);
       if (hold > 0 || duck > 0 || !ready || me.moving) return;
       // After a few goes, or if there is nothing to see from here, move up.
-      if (blind >= 2 || cycles >= 4) { blind = 0; cycles = 0; range = Math.max(6, range - 4); cover = null; sub = 'find'; if (k.lost > 5) set('search'); return; }
+      if (blind >= 2 || cycles >= 4) { blind = 0; cycles = 0; range = Math.max(6, range - 4); stale = s.pos.clone(); cover = null; sub = 'find'; if (k.lost > 5) set('search'); return; }
       if (!squad.may(s.id, k.who.id)) { hold = 0.3; return; }
       sub = 'peek'; hold = 1.6; bursts = 1 + r.int(2); me.burst(Math.round(between(skill.burst)));
       return;

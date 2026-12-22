@@ -95,7 +95,9 @@ export const createFoot: CreateFoot = (g, o) => {
       const clear = !g.world.sweep(eye, far.copy(eye).addScaledVector(dir, 0.5), 0.08);
       g.bus.emit({ t: 'fire', by: s.id, weapon: 'grenade', id: `${s.id}:${clock}`, pos: eye.addScaledVector(dir, clear ? 0.3 : 0).toArray(), dir: v.toArray() });
     } else if (d === 'place') {
-      const h = g.world.sweep(eye, far.copy(eye).addScaledVector(dir, CHARGE.reach), 0.02);
+      // The wider second try is for aiming exactly at the gap between two doors.
+      far.copy(eye).addScaledVector(dir, CHARGE.reach);
+      const thin = g.world.sweep(eye, far, 0.02), h = thin?.what === 'block' ? thin : g.world.sweep(eye, far, 0.14);
       if (h?.what !== 'block') { say(g, 'foot.empty'); hud.note('Get closer to a wall or door'); return; }
       a.charges--; take(a, a.before);
       g.bus.emit({ t: 'fire', by: s.id, weapon: 'charge', id: `${s.id}:${clock}`, pos: h.pos.toArray(), dir: h.normal.toArray() });

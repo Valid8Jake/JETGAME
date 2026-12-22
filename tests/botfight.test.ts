@@ -1,0 +1,89 @@
+import { describe, expect, it } from 'vitest';
+import { createPilot, createSim, plainLoadout } from '@/ai';
+import { createCombat } from '@/combat';
+import type { GameEvent, MapId, MatchSetup, Settings } from '@/contracts';
+import { arrive, convoy, createBotFight, JETS, LEADER, WAVES, WINGMAN } from '@/modes/bots';
+import { createWorld } from '@/world';
+import { Vector3 } from 'three';
+
+const DT = 1 / 60;
+/** The whole mode without a screen. `fly` puts a bot in the player's seat; without it the player sits still in the air and nothing shoots. */
+function rig(o: { map?: MapId; seed?: number; difficulty?: Settings['difficulty']; pair?: boolean; fly?: Settings['difficulty'] } = {}) {
+  const map = o.map ?? 'islands', seed = o.seed ?? 7, sim = createSim({ map, seed }, { difficulty: o.difficulty ?? 'normal' }), g = sim.game, plain = g.addJet, log: GameEvent[] = [];
+  const setup: MatchSetup = { mode: 'bots', map, seed, me: 'p1', players: [{ id: 'p1', team: 'blue', loadout: { ...plainLoadout('f22'), callsign: 'Ace' }, bot: false }, o.pair ? { id: 'p2', team: 'blue', loadout: { ...plainLoadout('f15'), callsign: 'Mate' }, bot: false } : { id: 'finch', team: 'blue', loadout: WINGMAN, bot: true }] };
+  g.setup = setup; let done: Record<string, unknown> | null = null;
+  g.finish = (_s, p) => { done = p ?? null; };
+  let inside = false;
+  g.addJet = (j) => {
+    if (inside) return plain(j);
+    inside = true;
+    const s = o.fly ? sim.add(j, createPilot(j.bot ? (j.skill ?? g.settings.difficulty) : o.fly)) : plain(j);
+    inside = false; s.bot = !!j.bot;
+    return s;
+  };
+  const mode = createBotFight(setup), combat = o.fly ? createCombat(g) : null;
+  mode.start(g); g.bus.on((e) => log.push(e));
+  return {
+    g, mode, log, get done() { return done; },
+    run(sec: number) { for (let i = 0; i < sec * 60 && !done; i++) { if (combat) sim.tick(() => { combat.tick(DT); mode.tick(DT); }); else { mode.tick(DT); g.time += DT; } } },
+    kill(target: string, by: string, weapon = 'heat', dist = 900) { const j = g.jets.get(target); if (j) { j.alive = false; j.hull = 0; } else g.targets.get(target)!.hull = 0; g.bus.emit({ t: 'down', target, by, weapon, dist, pos: [0, 0, 0], streak: 1 }); },
+    up: () => [...g.jets.values()].filter((j) => j.team === 'red' && j.alive).map((j) => j.id),
+    stages: () => log.flatMap((e) => (e.t === 'stage' ? [e.name] : [])),
+  };
+}
+
+describe('bot fights', () => {
+  it('sends five waves, the last with their leader, then you win', () => {
+    const r = rig();
+    WAVES.solo.forEach((n, i) => {
+      r.run(7);
+      expect(r.up()).toHaveLength(n + (i === 4 ? 1 : 0));
+      expect(r.mode.hud().title).toBe(`WAVE ${i + 1} OF 5`);
+      for (const id of r.up()) r.kill(id, 'p1');
+      r.run(2);
+    });
+    expect(r.stages()).toEqual(['wave-1', 'wave-2', 'wave-3', 'wave-4', 'wave-5', 'won']);
+    r.run(6);
+    expect(r.done).toMatchObject({ won: true, title: 'You win', heads: ['Ace', 'Finch'], best: 'Five waves, and not a jet lost.' });
+    expect((r.done as unknown as { rows: unknown[] }).rows[0]).toEqual({ label: 'Jets shot down', values: ['12', '0'] });
+    expect(r.log.filter((e) => e.t === 'end')).toHaveLength(1);
+  });
+  it('ends when you are out of jets', () => {
+    const r = rig();
+    for (let i = 0; i < JETS; i++) { r.run(4); expect(r.g.me.alive).toBe(true); r.kill('p1', 'red-1'); }
+    r.run(6);
+    expect(r.done).toMatchObject({ won: false, title: 'You lose' });
+  });
+  it('with a mate it goes on until both are out, and a cleared wave brings you back', () => {
+    const r = rig({ pair: true });
+    r.run(7); expect(r.up()).toHaveLength(WAVES.pair[0]);
+    for (let i = 0; i < JETS; i++) { r.kill('p1', 'red-1'); r.run(4); }
+    expect(r.g.me.alive).toBe(false); expect(r.done).toBeNull(); expect(r.mode.hud().alert).toBe('OUT OF JETS');
+    for (const id of r.up()) r.kill(id, 'p2');
+    r.run(6);
+    expect(r.stages()).toEqual(['wave-1', 'wave-2']);
+    expect(r.g.jets.get('p2')!.alive).toBe(true);
+  });
+  it('gives a spare jet for the whole convoy', () => {
+    const r = rig();
+    r.run(1);
+    for (const t of r.g.targets.values()) r.kill(t.id, 'finch');
+    expect(r.mode.hud().parts![2].value).toBe(String(JETS + 1));
+    expect(r.mode.hud().topLeft).toBeUndefined();
+  });
+  it.each(['islands', 'canyon', 'snow'] as MapId[])('has clear air and firm ground on %s', (map) => {
+    for (const seed of [7, 8]) {
+      const w = createWorld({ map, seed }), t = convoy(w, seed);
+      expect(t.length).toBeGreaterThan(2);
+      for (const x of t) expect(x.kind === 'ship').toBe(w.water !== null && w.ground(x.pos.x, x.pos.z) < w.water);
+      for (let n = 0; n < 5; n++) for (let i = 0; i < 5; i++) { const p = arrive(w, new Vector3(0, 300, 3000), seed * 31 + n * 7, i); expect(w.sweep(p.pos, p.pos.clone().addScaledVector(p.dir, 1200), 10)).toBeNull(); }
+      w.dispose();
+    }
+  });
+  it('runs start to finish with real weapons, the same way twice', () => {
+    const go = () => { const r = rig({ fly: 'ace', difficulty: 'easy' }); r.run(900); return { done: r.done, stages: r.stages(), end: r.g.time, lead: r.g.jets.has(LEADER) }; };
+    const a = go();
+    expect(a.done).not.toBeNull();
+    expect(go()).toEqual(a);
+  }, 120000);
+});

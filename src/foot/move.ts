@@ -55,6 +55,11 @@ export function stepBody(b: Body, go: Steps, w: Pick<World, 'ground' | 'normal' 
       const k = Math.hypot(n.x, n.z) || 1, nx = n.x / k, nz = n.z / k, into = b.vel.x * nx + b.vel.z * nz;
       if (into < 0) { b.vel.x -= into * nx; b.vel.z -= into * nz; b.pos.x = ox + b.vel.x * h; b.pos.z = oz + b.vel.z * h; }
     }
+    // A bumped head stops the jump. This comes before the walls, which would push sideways out from under a ceiling.
+    if (b.vel.y > 0) for (const o of near) {
+      const deep = b.pos.y + height - (o.y - o.hy);
+      if (deep > 0 && deep <= b.vel.y * h + 0.03 && over(o, b.pos.x, b.pos.z, RADIUS)) { b.pos.y -= deep; b.vel.y = 0; break; }
+    }
     // Twice, so a corner between two walls settles.
     for (let twice = 0; twice < 2; twice++) for (const o of near) {
       if (o.y + o.hy <= b.pos.y + (b.grounded ? STEP : 0.12) || o.y - o.hy >= b.pos.y + height) continue;
@@ -67,13 +72,12 @@ export function stepBody(b: Body, go: Steps, w: Pick<World, 'ground' | 'normal' 
       b.pos.x += X; b.pos.z += Z;
       if (into < 0) { b.vel.x -= (into * X) / m; b.vel.z -= (into * Z) / m; }
     }
-    // The highest thing underfoot that can be stepped on, and the lowest overhead.
+    // The highest thing underfoot that can be stepped on.
     let floor = w.ground(b.pos.x, b.pos.z);
     if (w.water !== null) floor = Math.max(floor, w.water - 1.15);
     for (const o of near) {
-      const top = o.y + o.hy, under = o.y - o.hy;
+      const top = o.y + o.hy;
       if (top > floor && top <= b.pos.y + STEP && over(o, b.pos.x, b.pos.z, RADIUS * 0.75)) floor = top;
-      if (b.vel.y > 0 && under > b.pos.y + height * 0.7 && under < b.pos.y + height && over(o, b.pos.x, b.pos.z, RADIUS * 0.75)) { b.vel.y = 0; b.pos.y = under - height; }
     }
     if (b.grounded ? floor >= b.pos.y - STEP : b.pos.y <= floor && b.vel.y <= 0) {
       if (!b.grounded) b.landed = -b.vel.y;

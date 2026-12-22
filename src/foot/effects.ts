@@ -1,4 +1,4 @@
-import { BoxGeometry, InstancedMesh, Matrix4, Quaternion, Vector3 } from 'three';
+import { BoxGeometry, InstancedMesh, Matrix4, OctahedronGeometry, Quaternion, Vector3 } from 'three';
 import type { Game } from '@/contracts';
 import { metaOf } from '@/audio/ids';
 import { makeToon } from '@/render';
@@ -19,7 +19,11 @@ const MAX = 40, SPEED = 260, LONG = 2.6;
 export function createEffects(g: Game) {
   const box = new BoxGeometry(0.035, 0.035, 1), mat = makeToon({ color: '#ffd98a', glow: 1, shadow: false }), mesh = new InstancedMesh(box, mat, MAX), list: Tracer[] = [];
   mesh.count = 0; mesh.frustumCulled = false; g.world.scene.add(mesh);
-  const m = new Matrix4(), q = new Quaternion(), s = new Vector3(), a = new Vector3(), b = new Vector3(), d = new Vector3(), n = new Vector3(), side = new Vector3(), BACK = new Vector3(0, 0, 1);
+  // The flash itself: a solid star for about three frames, turned a different way each time.
+  const star = new OctahedronGeometry(1, 0), hot = makeToon({ color: '#fff0b8', glow: 1, shadow: false }), flash = new InstancedMesh(star, hot, 24 * 2), lit: { pos: Vector3; dir: Vector3; size: number; turn: number; left: number }[] = [];
+  flash.count = 0; flash.frustumCulled = false; g.world.scene.add(flash);
+  let turns = 0;
+  const m = new Matrix4(), q = new Quaternion(), roll = new Quaternion(), s = new Vector3(), a = new Vector3(), b = new Vector3(), d = new Vector3(), n = new Vector3(), side = new Vector3(), BACK = new Vector3(0, 0, 1);
   let muzzle: ((out: Vector3) => void) | null = null, mine = '';
   const off = g.bus.on((e) => {
     if (e.t !== 'fire' || (e.weapon !== 'rifle' && e.weapon !== 'pistol')) return;
@@ -31,7 +35,9 @@ export function createEffects(g: Game) {
     if (own) muzzle!(a); else a.addScaledVector(d, 0.7).addScaledVector(side.set(-d.z, 0, d.x), 0.12).setY(a.y - 0.12);
     d.copy(end).sub(a); const len = d.length(); d.normalize();
     if (len > 3) { if (list.length >= MAX) list.shift(); list.push({ pos: a.clone(), dir: d.clone(), left: len }); }
-    g.fx.puff({ pos: a, size: own ? 0.075 : 0.16, grow: 1.2, life: 0.045, colour: '#fff3d0', lit: true });
+    if (lit.length >= 24) lit.shift();
+    lit.push({ pos: a.clone(), dir: new Vector3().fromArray(e.dir).normalize(), size: (own ? 0.1 : 0.16) * (e.weapon === 'pistol' ? 0.8 : 1), turn: (turns += 1.9), left: 0.05 });
+    g.fx.puff({ pos: a, size: own ? 0.03 : 0.08, grow: 0.5, life: 0.16, colour: '#b7a0c4' });
     if (wall) {
       const colour = wall.what === 'water' ? '#dff2ff' : wall.what === 'tree' ? '#8a7a4a' : '#c9b8b4';
       for (let i = 0; i < 3; i++) g.fx.puff({ pos: end, vel: n.copy(wall.normal).multiplyScalar(1.2 + i * 0.9).addScaledVector(side, (i - 1) * 0.5), size: 0.06 + 0.03 * i, grow: 0.35, life: 0.3 + 0.1 * i, colour });
@@ -53,8 +59,18 @@ export function createEffects(g: Game) {
       mesh.count = list.length;
       list.forEach((t, i) => { const l = Math.min(LONG, t.left); mesh.setMatrixAt(i, m.compose(a.copy(t.pos).addScaledVector(t.dir, l / 2), q.setFromUnitVectors(BACK, t.dir), s.set(1, 1, Math.max(0.01, l)))); });
       if (list.length) mesh.instanceMatrix.needsUpdate = true;
+      flash.count = 0;
+      for (const f of lit) {
+        q.setFromUnitVectors(BACK, f.dir);
+        // One long spike forward, one flat star across it.
+        flash.setMatrixAt(flash.count++, m.compose(a.copy(f.pos).addScaledVector(f.dir, f.size * 1.1), q, s.set(f.size * 0.45, f.size * 0.45, f.size * 2)));
+        flash.setMatrixAt(flash.count++, m.compose(a, q.multiply(roll.setFromAxisAngle(BACK, f.turn)), s.set(f.size * 1.5, f.size * 0.5, f.size * 0.5)));
+        f.left -= dt;
+      }
+      for (let i = lit.length - 1; i >= 0; i--) if (lit[i].left <= 0) lit.splice(i, 1);
+      if (flash.count) flash.instanceMatrix.needsUpdate = true;
     },
-    dispose() { off(); g.world.scene.remove(mesh); mesh.dispose(); box.dispose(); mat.dispose(); },
+    dispose() { off(); g.world.scene.remove(mesh, flash); mesh.dispose(); flash.dispose(); box.dispose(); star.dispose(); mat.dispose(); hot.dispose(); },
   };
 }
 export type Effects = ReturnType<typeof createEffects>;
