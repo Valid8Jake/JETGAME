@@ -178,6 +178,13 @@ describe('Cat and mouse', () => {
 });
 
 describe('Weapon ladder', () => {
+  it('has no flares, and one missile is enough, but not one bullet', () => {
+    const r = pair('ladder'), foe = r.b.jet(), hit = (weapon: string) => r.a.bus.emit({ t: 'hit', target: 'p2', by: 'p1', dmg: 8, pos: [0, 0, 0], weapon });
+    r.run(0.2); expect(foe.flares).toBe(0);
+    foe.safe = 0; hit('gun'); expect(foe.hull).toBe(100);
+    foe.safe = 2; hit('long'); expect(foe.hull).toBe(100);
+    foe.safe = 0; hit('long'); expect(foe.hull).toBeLessThan(1);
+  });
   it('hangs the next weapon after every kill, on both machines', () => {
     const r = pair('ladder');
     for (let i = 0; i < 6; i++) {

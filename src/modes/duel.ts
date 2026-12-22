@@ -113,6 +113,8 @@ export function createDuel(setup: MatchSetup): Mode {
       if (!s.local) continue;
       // Same jet on both sides, so the hunter needs something to catch up with.
       if (cat && p.id !== mouse()) s.boost = 100;
+      // With flares a match took a quarter of an hour: every step has to land a missile.
+      if (kind === 'ladder') s.flares = 0;
       if (kind === 'ladder' && !rung(p.id)) none(s);
       else if (cat && p.id === mouse()) none(s);
       else if (kind === 'guns') { none(s); s.flares = 0; }
@@ -216,9 +218,9 @@ export function createDuel(setup: MatchSetup): Mode {
     else if (e.t === 'hit') {
       if (e.by === e.target) return;
       if (e.weapon === 'gun' && tally[e.by]) tally[e.by].hits++;
-      // One clean hit wins a joust. The damage itself is taken off right after this.
+      // One clean hit wins a joust, and a step of the ladder. The damage itself is taken off right after this.
       const s = jet(e.target);
-      if (kind === 'joust' && live && s?.local && s.alive) s.hull = Math.min(s.hull, 0.01);
+      if ((kind === 'joust' || (kind === 'ladder' && e.weapon !== 'gun' && e.weapon !== 'crash')) && live && s?.local && s.alive && s.safe <= 0) s.hull = Math.min(s.hull, 0.01);
     }
     else if (e.t === 'cobra') { const t = tally[e.by]; if (t) { t.cobras++; cobraAt.set(e.by, g.time); } }
     else if (e.t === 'gone') {
