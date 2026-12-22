@@ -34,6 +34,8 @@ const LEAVE = 12;
 /** One life each: the first clean hit wins, unless both go down within this many seconds of each other.
  *  Longer than news takes to cross the network, so being the host is no help. TIES in a row, then the earlier hit counts. */
 const JUDGE = 0.25, TIES = 2;
+/** Longest a dead line goes unnoticed, seconds: QUIET in src/net/session.ts and a beat. */
+const SILENT = 5;
 /** Joust: seconds to turn round after a pass, and the longest a pass can take. */
 const TURN = 4.5, PASS = 40;
 
@@ -69,6 +71,9 @@ export function createDuel(setup: MatchSetup): Mode {
   /** Joust: who has used their shot, whether the two have been far apart this pass, and when they passed. */
   const spent = new Set<string>();
   let apart = false, crossed = -1;
+  /** Online: a player's line is down, and seconds since the friend's jet last did anything new. See hold(). */
+  let gap = false, still = 0;
+  const heard = new Vector3();
   const places: Record<string, Place> = {}, away: Record<string, number> = {}, told = new Map<string, string>();
   let run: ReturnType<typeof escape> | null = null;
   const jet = (id: string): JetState | undefined => g.jets.get(id);
@@ -139,6 +144,27 @@ export function createDuel(setup: MatchSetup): Mode {
     out.clear(); near.clear();
     for (const p of setup.players) { const s = jet(p.id), to = places[p.id]; if (s?.local) g.respawn(p.id, to.pos, to.quat, speedOf(s)); }
   }
+  /**
+   * The round's clock stops while either player's line is down: nobody can hurt the jet of someone who is gone.
+   * The game takes a few seconds to notice a dead line. Its last move is when it really went, so those seconds are given back.
+   * True while the round must wait.
+   */
+  function hold(dt: number): boolean {
+    const down = !link.together(g), late = down && !gap ? Math.min(still, SILENT) : 0;
+    if (down) {
+      if (live) t0 += Math.min(dt + late, elapsed());
+      if (crossed >= 0) crossed += dt;
+      still = 0;
+    } else {
+      const s = jet(other.id);
+      // A jet with no news flies on along its last course, to the bit. A real one never does for long.
+      still = s && !s.local && s.alive && s.vel.equals(heard) ? still + dt : 0;
+      if (s) heard.copy(s.vel);
+      // Back again: the host's clock is the one that counts.
+      if (gap && g.isHost && g.online) { if (live) g.bus.emit({ t: 'stage', name: `round ${round}`, at: t0 }); else tellScore(); }
+    }
+    return (gap = down);
+  }
   const stopRound = () => { if (live) { live = false; pause = BREAK; } };
   const tellScore = () => g.bus.emit({ t: 'score', blue: points[blue.id], red: points[red.id] });
   /** Host only: the run is over. */
@@ -164,7 +190,8 @@ export function createDuel(setup: MatchSetup): Mode {
     if (!live) { pause -= 1 / 60; if (pause <= 0) g.bus.emit({ t: 'stage', name: `round ${next}`, at: g.time }); return; }
     if (judge) return;
     const t = elapsed();
-    if (cat && (t >= RUN || (round % 2 === 1 && Math.floor(t * 10) > points[foe(mouse())]))) endRun();
+    // Never let the clock decide while the line may be dead.
+    if (cat && (still < 0.5 || still > SILENT) && (t >= RUN || (round % 2 === 1 && Math.floor(t * 10) > points[foe(mouse())]))) endRun();
     if (kind === 'joust') {
       const flying = [...g.shots.values()].some((s) => s.weapon !== 'gun'), since = crossed < 0 ? 0 : g.time - crossed;
       // Nobody hit: same again from the other ends.
@@ -203,13 +230,22 @@ export function createDuel(setup: MatchSetup): Mode {
     if (e.t === 'spawn') { out.delete(e.id); const s = jet(e.id); if (s) s.safe = cat && e.id === mouse() ? HEAD : rule.protect; return; }
     if (e.t === 'score') {
       // The host has the last word. Its own copy is already right.
-      if (remote) { points[blue.id] = e.blue; points[red.id] = e.red; if (cat) stopRound(); check(); }
+      if (remote) {
+        // After a dropped line the last score comes again. That is no news, and ends no run.
+        const fresh = points[blue.id] !== e.blue || points[red.id] !== e.red;
+        points[blue.id] = e.blue; points[red.id] = e.red;
+        if (cat && fresh) stopRound();
+        check();
+      }
       if (kind === 'ladder') climb();
       return;
     }
     if (e.t === 'stage') {
       const n = /^round (\d+)$/.exec(e.name);
-      if (n && rounds && !over) begin(Number(n[1]), e.at ?? g.time, began >= 0 && Number(n[1]) !== round);
+      if (!n || !rounds || over) return;
+      const k = Number(n[1]), at = e.at ?? g.time;
+      // The round we are in, told again after a dropped line: only its clock may have moved.
+      if (began >= 0 && next === k + 1) t0 = at; else begin(k, at, began >= 0 && k !== round);
       return;
     }
     if (e.t === 'down') { wentDown(e, remote); return; }
@@ -348,7 +384,7 @@ export function createDuel(setup: MatchSetup): Mode {
       }
       settle(dt);
       if (over) return;
-      if (rounds) { if (g.isHost) referee(); else if (!live) pause = Math.max(0, pause - dt); }
+      if (rounds && !hold(dt)) { if (g.isHost) referee(); else if (!live) pause = Math.max(0, pause - dt); }
       if (over) return;
       closeCalls();
       if (kind === 'joust' && live) watchPass();
