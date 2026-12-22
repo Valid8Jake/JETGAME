@@ -1,5 +1,4 @@
 import type { Action, Binding, Bindings, FootInput } from '@/contracts';
-import './foot';
 type Row = Partial<Record<Action, [Binding | null, Binding | null]>>;
 const b = (a: string, c?: string): [Binding | null, Binding | null] => {
   const one = (s?: string): Binding | null => (s ? (s.endsWith('+hold') ? { code: s.slice(0, -5), hold: true } : { code: s }) : null);

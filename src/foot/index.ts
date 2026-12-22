@@ -4,7 +4,7 @@
  *
  * Whoever fires decides what was hit and emits `hit`. Whoever owns the soldier takes the health off and emits `fell`.
  */
-import { type PerspectiveCamera, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import type { FootInput, Soldier } from '@/contracts';
 import { clamp, damp, smoothstep } from '@/core/math';
 import { hash2 } from '@/core/noise';
@@ -42,7 +42,7 @@ interface Me {
 const aimDir = (yaw: number, pitch: number, out: Vector3) => out.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
 export const createFoot: CreateFoot = (g, o) => {
-  const fx = createEffects(g), thrown = createThrown(g, fx), hands = createHands(g), hud = createFootHud();
+  const fx = createEffects(g), thrown = createThrown(g), hands = createHands(g), hud = createFootHud();
   const eye = new Vector3(), dir = new Vector3(), far = new Vector3(), v = new Vector3(), chips = new Map<string, number>(), seen = new Map<string, boolean>(), marks: Mark[] = [];
   let me: Me | null = null, since = 0, clock = 0, prompt: Prompt | null = null, onto = false;
   const tallOf = (s: Soldier) => (s.crouch ? HEIGHT.crouch : HEIGHT.stand);
@@ -107,11 +107,8 @@ export const createFoot: CreateFoot = (g, o) => {
     const u = me;
     if (e.t === 'fell' && u && e.by === u.s.id && e.target !== u.s.id) { hud.mark(e.head, true); buzz(0.4, 0.4, 120); return; }
     if (e.t === 'raid' && e.do === 'pickup') {
-      const s = g.soldiers.get(e.id);
-      if (!s?.local || s.alive) return;
-      s.alive = true; s.health = 50; s.down = 0;
-      if (s === u?.s) { u.calm = 0; u.low = false; }
-      say(g, 'foot.up', s === u?.s ? undefined : s.pos);
+      if (!u || e.id !== u.s.id || u.s.alive) return;
+      u.s.alive = true; u.s.health = 50; u.s.down = 0; u.calm = 0; u.low = false; say(g, 'foot.up');
       return;
     }
     if (e.t !== 'hit' || !u || e.target !== u.s.id || !u.s.alive || u.s.riding) return;
@@ -221,13 +218,13 @@ export const createFoot: CreateFoot = (g, o) => {
       s.viewPos.copy(s.pos); s.viewYaw = at.yaw;
       g.soldiers.set(id, s);
       me = { s, body, look: newLook(at.yaw), arms: newArms(), zoom: 0, run: false, low: false, runHeld: 0, lowHeld: 0, raise: 0, calm: 9, sprint: false, use: 0, spent: true, lifting: null, step: 0, eye: EYE.stand, was: { pos: s.pos.clone(), yaw: at.yaw, pitch: 0, eye: EYE.stand } };
-      share(me);
+      share(me); fx.muzzleOf(id, hands.muzzle);
       return s;
     },
     tick(dt, input) {
       clock++; since -= dt; prompt = null; onto = false;
       if (me && !me.s.riding) tick(me, foot.active ? input : IDLE, dt);
-      thrown.tick(dt, me?.s ?? null);
+      thrown.tick(dt);
     },
     frame(dt, camera) {
       since = clamp(since + dt, 0, TICK);

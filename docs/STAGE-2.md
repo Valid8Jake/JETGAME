@@ -1,0 +1,40 @@
+# Stage two
+
+Stage one is live at https://low-level-jet.vercel.app. This page says what comes next and who owns what. `docs/STAGE-1.md` still holds for everything it covers. Read `docs/BUILD-SPEC.md` for the numbers in the sections named here; where they differ, this page wins.
+
+## Who owns what
+
+| Work | Owns (only you edit these) | Spec | Done when |
+|---|---|---|---|
+| **Engine**, merging, deploys | as in `PLAN.md`, plus this page | | every release passes the checks below |
+| **Flight feel and PlayStation** | the stick path in `src/flight/index.ts`, `padFeel` and friends in `src/input/` | 5, 5b | Jake likes it on a real controller |
+| **Eight more jets** | `src/jets/`, the traits in `src/flight/specs.ts` | 5 | each is recognisable in outline, its trait works, the Black Hawk hovers and lands |
+| **Six more weapons** | `src/combat/` | 6 | a test for each; steering the cruise missile works by mouse, stick and touch |
+| **Five more 1v1 rules** | `src/modes/duel.ts`, `src/menus/screens/duel.ts` | 7 | each plays start to rematch, against a bot and online |
+| **Bot fights** | `src/ai/`, `src/modes/bots.ts`, its screen | 7 | full match with bots on both sides holds the tick rate |
+| **Raid: mode** | `src/raid/`, `src/modes/raid.ts`, its screens | 7, compound raid | six stages, alone and with a friend |
+| **Raid: map** | `src/world/compound/`, `src/world/maps/compound.ts` | same | same ids and shape as `RaidSite` |
+| **Raid: on foot** | `src/foot/` | same | walking, guns, breaching, picking a friend up |
+| **Raid: guards** | `src/ai/foot/` | same | fair to fight, no two machines disagree |
+| **Second strike mission** | its own file in `src/modes/`, its own folder | none | our own story, places and set pieces. Do **not** build the spec's "strike part 2", which follows a film |
+| **Controls and menus** | `src/input/` (except the stick feel), `src/menus/screens/{settings,keys,controller,dji,results,downed}.ts` | 5b | `readFoot()` finished for mouse, pad and touch |
+
+`src/raid/types.ts` says how the four raid pieces fit together and who sends what online.
+
+## What the engine now offers
+
+- `world.near(x, y, z, radius, each)`: whole blocks near a point, for walking and cover.
+- `mode.onFoot`, `mode.fly`, `mode.eye`, `game.footInput`, `game.wire`, `hud.hideFlight`: a mode can put the player on foot, move a jet itself, place the camera, and send its own state online.
+- `game.ride`: the player's aim while riding a missile full screen. `steer` event: where a steered missile is.
+- `Input.stick`: a stick controller rolls with `roll` and uses `aimX` as rudder. Never read `aimX` alone as "left and right".
+
+## Locked until it works
+
+`?all` in the address opens everything unfinished, for testing: `import { ALL } from '@/core/unlock'`. Jets do this already. Weapons and 1v1 rules: `stage1: stage1 || ALL` where the table is built. New modes: show the menu entry only when it is finished or `ALL` is set. Set `stage1` (or show the entry) in the same commit that finishes the thing.
+
+## Getting it live
+
+1. Branch from `next-deploy`, not `main`: it has the newest shared code. Merge it in again before you hand over.
+2. Hand over one tested branch at a time to the engine thread. Small finished pieces beat one big one.
+3. It goes to `next-deploy`. The testers play that build. Then one push to `main`, which is the live site.
+4. Test on your own machine only, never in Jake's browser. Run sound at 48 kHz, and online with two separate browsers.
