@@ -69,7 +69,7 @@ const def: ModeDef = {
     /** Pressing E both leaves a helicopter and opens doors, so it must be let go of in between. */
     let let_go = true;
     /** At the front door before the other one is. */
-    let waiting = false;
+    let waiting = false, owned = -1;
     /** Doors with a charge ticking on them, and until when. */
     const charged = new Map<string, number>();
 
@@ -93,11 +93,11 @@ const def: ModeDef = {
       g.sound.play(name === 'jets' || name === 'office' ? 'music.fight' : 'music.auto');
     }
     const alarm = () => { if (alarmed) return; alarmed = true; guards.alarm(); };
-    function close(how: Ending) {
+    function close(how: Ending, at: number) {
       if (over) return;
-      over = { how, at: g.time };
+      over = { how, at };
       if (how === 'won') radio.cut(SAY.clear, SAY.won);
-      g.bus.emit({ t: 'end', result: how === 'won' ? 'win' : 'lose', stats: { time: g.time, lost: me.downs } });
+      g.bus.emit({ t: 'end', result: how === 'won' ? 'win' : 'lose', stats: { time: at, lost: me.downs } });
     }
 
     /** Ground beside the helicopter's open door, on the side nearer the building when there is room. */
@@ -168,12 +168,12 @@ const def: ModeDef = {
       // The nearest bit of cabin, whichever side you come from.
       const p = me.j.pos, a = yawOf(me.j), dx = s.pos.x - p.x, dz = s.pos.z - p.z, ahead = clamp(-dx * Math.sin(a) - dz * Math.cos(a), -2, 4.5), over = dx * Math.cos(a) - dz * Math.sin(a) < 0 ? -1 : 1;
       const seat: [number, number, number] = [p.x + over * Math.cos(a) - ahead * Math.sin(a), p.y - standHeight('uh60') + 1.2, p.z - over * Math.sin(a) - ahead * Math.cos(a)];
-      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: seat, reach: 3.2, label: 'Get in', hold: 0, done: () => getIn(me) });
+      if ((stage === 'jets' || stage === 'yard' || stage === 'land') && me.j.alive && g.time - me.left > 1.5) list.push({ id: 'heli', pos: seat, reach: 3.8, label: 'Get in', hold: 0, done: () => getIn(me) });
       return list;
     }
 
     function listen(e: GameEvent, remote: boolean) {
-      if (e.t === 'stage') { if (e.name.startsWith('end-')) close(e.name.slice(4) as Ending); else enter(e.name as StageName, e.at ?? g.time); }
+      if (e.t === 'stage') { if (e.name.startsWith('end-')) close(e.name.slice(4) as Ending, e.at ?? g.time); else enter(e.name as StageName, e.at ?? g.time); }
       else if (e.t === 'raid') {
         const s = seatOf(e.id);
         if (e.do === 'alarm') { if (!alarmed) { alarm(); sayOnce('alarm', SAY.alarm); } }
@@ -413,6 +413,9 @@ const def: ModeDef = {
         if (glide) { glide.t += dt / GLIDE; if (glide.t >= 1) { foot.active = glide.out; glide = null; } }
         if (!me.s.riding) { if (!g.footInput.use) let_go = true; if (!let_go) g.footInput.use = false; foot.tick(dt, g.footInput); around(me.s.pos); }
         else if (!me.j.input.use) let_go = true;
+        // The other machine has gone: its people are this one's from here on.
+        const mine = seats.filter((s) => s.s.local).length + (g.isHost ? 4 : 0);
+        if (mine !== owned) { owned = mine; if (g.isHost) guards.adopt(); }
         if (g.isHost) guards.tick(dt);
         wire.tick(dt);
         if (strikeAt < Infinity) airstrike();
@@ -428,7 +431,6 @@ const def: ModeDef = {
       },
       eye(cam, dt) {
         const on = !me.s.riding;
-        if (foot.hud.style) foot.hud.style.display = on && !glide && !over ? '' : 'none';
         // Getting in and out glides from the same picture you fly with.
         if (glide) follow(cam, dt);
         if (glide) {
@@ -439,6 +441,7 @@ const def: ModeDef = {
           foot.frame(dt, null);
         } else if (on) foot.frame(dt, cam);
         else foot.frame(dt, null);
+        if (foot.hud.style && (!on || glide || over)) foot.hud.style.display = 'none';
         const chased = !on && !glide && follow(cam, dt);
         cam.updateMatrixWorld();
         panel?.draw(words(), cam);
@@ -478,11 +481,9 @@ const def: ModeDef = {
       }
       if (!on) return m;
       if (!me.s.alive) {
-        m.big = 'YOU ARE DOWN'; m.bigColour = RED;
-        m.bigSub = o.alive ? `${callOf(mate).toUpperCase()} IS COMING  0:${String(Math.max(0, Math.ceil(PICKUP - me.s.down))).padStart(2, '0')}` : 'NOBODY LEFT TO HELP';
+        // The count and who can help are in the foot read-outs.
         return m;
       }
-      if (down) tag(v.copy(o.pos).setY(o.pos.y + 1.3), `Pick up ${callOf(mate)}`, RED);
       // What you can use is written on it by the foot read-outs.
       const p = foot.prompt();
       if (p && !glide) m.prompt = undefined;
