@@ -21,7 +21,7 @@ export function createApp(canvas: HTMLCanvasElement, stage: HTMLElement): App & 
   let match: Match | null = null, last: MatchSetup | null = null, overlay: HTMLElement | null = null;
   let cleanup: void | (() => void), current: HTMLElement | null = null;
   const trail: { id: string; params: Record<string, unknown> }[] = [];
-  const menuCam = new PerspectiveCamera(), updates = createUpdates();
+  const menuCam = new PerspectiveCamera(), updates = createUpdates(() => app.session.role !== 'solo');
 
   const close = () => { cleanup?.(); cleanup = undefined; current?.remove(); current = null; };
   const open = (id: string, params: Record<string, unknown>) => {
