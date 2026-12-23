@@ -6,7 +6,7 @@ import { createLink } from './link';
 import { createReadouts } from './readouts';
 
 /** Goggles choices, kept on this device next to the profile. */
-export interface GogglesOptions { v: 1; steady: boolean; flipTurn: boolean; flipTilt: boolean }
+export interface GogglesOptions { v: 1; steady: boolean; flipTurn: boolean; flipTilt: boolean; /** The goggles have been opened on this device before. */ used: boolean }
 /** What the Goggles screen needs on top of the shared contract. */
 export interface GogglesKit extends Goggles {
   options: GogglesOptions; save(): void;
@@ -22,10 +22,12 @@ const KEY = 'low-level/goggles/1';
 /** A still menu this long is dimmed, because a still picture can wear the goggles' screens. */
 const DIM_AFTER = 60_000;
 const load = (): GogglesOptions => {
-  const o: GogglesOptions = { v: 1, steady: false, flipTurn: false, flipTilt: false };
-  try { const p = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (p?.v === 1) for (const k of ['steady', 'flipTurn', 'flipTilt'] as const) if (typeof p[k] === 'boolean') o[k] = p[k]; } catch { /* unreadable: defaults */ }
+  const o: GogglesOptions = { v: 1, steady: false, flipTurn: false, flipTilt: false, used: false };
+  try { const p = JSON.parse(localStorage.getItem(KEY) ?? 'null'); if (p?.v === 1) for (const k of ['steady', 'flipTurn', 'flipTilt', 'used'] as const) if (typeof p[k] === 'boolean') o[k] = p[k]; } catch { /* unreadable: defaults */ }
   return o;
 };
+/** The page the head look helper serves itself, so the helper is there for sure. */
+const served = () => location.port === '4243' && ['localhost', '127.0.0.1'].includes(location.hostname);
 type EscLock = { keyboard?: { lock?(keys: string[]): Promise<void>; unlock?(): void } };
 
 export function createGoggles(app: App): GogglesKit {
@@ -33,10 +35,17 @@ export function createGoggles(app: App): GogglesKit {
   let on = false, watching = 0, raf = 0, escLocked = false, wasFull = false, still = 0, pads = '', readouts: ReturnType<typeof createReadouts> | null = null, shade: HTMLElement | null = null;
   const awake = () => { still = performance.now(); if (shade) shade.style.display = 'none'; };
 
+  // Head look starts by itself on the helper's own page, and wherever the goggles were opened before. Closing the goggles view ends that until it is opened again.
+  let closed = false;
+  const ready = () => !closed && (options.used || served());
+  const wanted = () => on || watching > 0 || ready();
+
   const loop = () => {
-    raf = on || watching ? requestAnimationFrame(loop) : 0;
+    raf = wanted() ? requestAnimationFrame(loop) : 0;
     const now = performance.now();
     head.tick(now);
+    // A match with the goggles sending is a match flown in the goggles, also after a reload.
+    if (!on && ready() && app.game && head.pose.live) kit.on = true;
     if (!on) return;
     readouts?.show(app.game);
     const p = allPads().map((g) => g.buttons.map((b) => (b.pressed ? 1 : 0)).join('') + g.axes.map((a) => Math.round(a * 4))).join();
@@ -44,7 +53,7 @@ export function createGoggles(app: App): GogglesKit {
     if (!document.querySelector('#stage .screen')) still = now;
     if (shade) shade.style.display = now - still > DIM_AFTER ? '' : 'none';
   };
-  const run = () => { link.want(on || watching > 0); if (!raf) loop(); };
+  const run = () => { link.want(wanted()); if (!wanted()) head.stop(); if (!raf && wanted()) loop(); };
 
   const full = async () => {
     if (document.fullscreenElement) return;
@@ -85,13 +94,14 @@ export function createGoggles(app: App): GogglesKit {
     recentre() { head.recentre(); },
     save() { try { localStorage.setItem(KEY, JSON.stringify(options)); } catch { /* private window */ } },
     watch() { watching++; run(); let done = false; return () => { if (!done) { done = true; watching--; run(); } }; },
-    async open() { wasFull = false; kit.on = true; await full(); },
+    async open() { wasFull = closed = false; if (!options.used) { options.used = true; kit.save(); } kit.on = true; await full(); },
     close() {
-      kit.on = false; wasFull = false;
+      closed = true; kit.on = false; wasFull = false;
       if (escLocked) (navigator as EscLock).keyboard?.unlock?.();
       escLocked = false;
       if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
     },
   };
+  run();
   return kit;
 }

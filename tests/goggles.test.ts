@@ -14,6 +14,11 @@ const flips = () => ({ flipTurn: false, flipTilt: false });
 const settle = (h: Head, s: { yaw: number; pitch: number; roll: number }, from = 1000) => { for (let t = 0; t <= 400; t += 10) h.feed(s, from + t); return from + 400; };
 
 describe('head look', () => {
+  it('lets go of the view when nobody listens, then starts straight ahead again', () => {
+    const h = new Head(flips()), t = settle(h, { yaw: 0, pitch: 0, roll: 0 });
+    h.feed({ yaw: 50, pitch: 0, roll: 0 }, t + 10); h.stop(); expect(h.pose.live).toBe(false);
+    settle(h, { yaw: 50, pitch: 0, roll: 0 }, t + 1000); expect(h.pose.live).toBe(true); expect(h.pose.yaw).toBeCloseTo(0);
+  });
   it('starts straight ahead wherever the head is, then uses the game signs', () => {
     const h = new Head(flips()); const t = settle(h, { yaw: 40, pitch: 10, roll: 3 });
     expect(h.pose).toMatchObject({ live: true }); expect(h.pose.yaw).toBeCloseTo(0); expect(h.pose.pitch).toBeCloseTo(0);
@@ -62,7 +67,8 @@ describe('the bridge', () => {
   });
   it('lets in pages from this computer only', () => {
     expect(allowed('http://localhost:4243')).toBe(true); expect(allowed('http://127.0.0.1:5173')).toBe(true);
-    for (const o of ['https://example.com', 'http://localhost.example.com', 'null', undefined]) expect(allowed(o), String(o)).toBe(false);
+    expect(allowed('https://low-level-jet.vercel.app')).toBe(true);
+    for (const o of ['https://example.com', 'http://low-level-jet.vercel.app', 'https://low-level-jet.vercel.app.example.com', 'http://localhost.example.com', 'null', undefined]) expect(allowed(o), String(o)).toBe(false);
   });
   it('passes head movement from UDP to a WebSocket', async () => {
     b = await startBridge({ udpPort: 0, wsPort: 0 });

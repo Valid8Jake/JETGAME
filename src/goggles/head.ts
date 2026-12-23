@@ -23,6 +23,8 @@ export class Head {
   constructor(private flips: HeadFlips) {}
   /** The next sample becomes straight ahead. */
   recentre() { this.centre = null; }
+  /** Nobody listens any more: the view may ease back to the front. */
+  stop() { this.last = this.centre = null; this.pose.live = false; }
   feed(s: HeadSample, now: number) {
     if (![s.yaw, s.pitch, s.roll].every(Number.isFinite)) return;
     if (!this.pose.live) this.since = now;

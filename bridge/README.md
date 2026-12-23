@@ -18,7 +18,9 @@ The goggles show the laptop's screen, and turning your head looks around the coc
 | Hold fire | Ride the missile |
 | Goggles screen, Options | Steady horizon, and swaps if head look turns or tips the wrong way |
 
-Use this local copy for the goggles, not the online one: a web page elsewhere may not talk to the helper. A friend can still join: give them the 4-letter code, not the link.
+Head look starts by itself in every match on this page, also after a reload. Closing the goggles view turns it off until you press Open in goggles again.
+
+The online game can use the helper too. Leave the helper running, open <https://low-level-jet.vercel.app/?screen=goggles> in Chrome and press Open in goggles once. If Chrome asks to reach devices or apps on your computer, allow it. If the squares stay grey, use the local page. On the local page a friend can still join: give them the 4-letter code, not the link.
 
 ## Once: the goggles program
 
@@ -38,4 +40,4 @@ DJI goggles have no video input for a computer. A free program by volunteers, [S
 
 ## How it fits together
 
-The goggles program sends 48-byte packets (six little-endian doubles: x, y, z, yaw, pitch, roll, in degrees) to UDP 127.0.0.1:4242. `head.mjs` passes them to the game at `ws://127.0.0.1:4243`, only to pages opened from this computer. `src/goggles/` turns them into `app.goggles.pose`. If they stop, the view eases back to the front.
+The goggles program sends 48-byte packets (six little-endian doubles: x, y, z, yaw, pitch, roll, in degrees) to UDP 127.0.0.1:4242. `head.mjs` passes them to the game at `ws://127.0.0.1:4243`, only to pages opened from this computer or from the online game. `src/goggles/` turns them into `app.goggles.pose`. If they stop, the view eases back to the front.

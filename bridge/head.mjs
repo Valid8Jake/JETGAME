@@ -1,7 +1,7 @@
 // The head look helper. A web page cannot read UDP, so this passes the goggles' head movement on to the game.
 //   in:  UDP 127.0.0.1:4242, 48 bytes, six little-endian doubles x y z yaw pitch roll, in degrees (opentrack's format)
 //   out: WebSocket ws://127.0.0.1:4243, text frames {"yaw":..,"pitch":..,"roll":..}
-// It talks only to this computer, and only to a game opened from this computer. No packages needed.
+// It talks only to this computer, and only to a game opened from this computer or from the game's own site. No packages needed.
 import { createHash } from 'node:crypto';
 import { createSocket } from 'node:dgram';
 import { createServer } from 'node:http';
@@ -19,8 +19,11 @@ export function writePacket({ yaw, pitch, roll }) {
   b.writeDoubleLE(yaw, 24); b.writeDoubleLE(pitch, 32); b.writeDoubleLE(roll, 40);
   return b;
 }
-/** Only pages served from this computer may listen. */
+/** The game online. */
+export const LIVE = 'https://low-level-jet.vercel.app';
+/** Only the game online and pages served from this computer may listen. */
 export function allowed(origin) {
+  if (origin === LIVE) return true;
   try { const u = new URL(origin); return u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname); } catch { return false; }
 }
 /** A short text message, server to page. */
