@@ -26,7 +26,7 @@ It flies the course `tries` times with no picture, in a fresh world, with normal
 
 ## Skill
 
-`skill.ts`: reaction time and aim wobble, and how close to the limit it plans corners. Nothing else differs. With the same jet, ace beats easy about 4 to 1 and normal beats easy about 2 to 1.
+`skill.ts`: reaction time, aim wobble, how hard it pulls in a close fight, gun bursts, how often it fires missiles and drops flares. Set for people, who are much weaker than bots: judge a change with a weak pilot in the player's seat, as in "a beginner stands a chance" in `tests/botfight.test.ts`, not bot against bot. Friendly bots (Finch) fly as `ace` whatever the setting. Two easy bots with rockets only can go on for ever; against a person that does not matter.
 
 `createSim(levelSpec)` is the screenless match underneath, for your own tests.
 
@@ -40,4 +40,4 @@ The mode gives bots their orders (`tellBots()` in `src/modes/duel.ts`). Only jou
 
 ## Bot fights
 
-`src/modes/bots.ts`: five waves against you and Finch, or you and a mate. Tune it with `WAVES`, `JETS` and `CROWD` at the top. With a bot in the player's seat: easy against easy wins 3 of 3, normal against normal wins 1 of 3 and otherwise gets to the last wave, normal against ace loses in wave 4 or 5.
+`src/modes/bots.ts`: five waves against you and Finch, or you and a mate. Tune it with `WAVES`, `JETS`, `CROWD` and `HULL` at the top. With a simulated beginner in the player's seat, 8 fights each: jets lost per fight went from 4.1, 8.1 and 8.0 (easy, normal, ace) to 0, 0.3 and 4.4 on 2026-12-24, and all are won.

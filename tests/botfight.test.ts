@@ -3,6 +3,7 @@ import { createPilot, createSim, plainLoadout } from '@/ai';
 import { createCombat } from '@/combat';
 import type { GameEvent, MapId, MatchSetup, Settings } from '@/contracts';
 import { arrive, begin, convoy, createBotFight, JETS, LEADER, WAVES, WINGMAN } from '@/modes/bots';
+import { SKILLS } from '@/ai/skill';
 import { createWorld } from '@/world';
 import { Vector3 } from 'three';
 
@@ -121,6 +122,19 @@ describe('bot fights', () => {
       w.dispose();
     }
   });
+  it('a beginner stands a chance on normal', () => {
+    // Slow, a poor shot, and forgets the flares: far weaker than any bot used to be.
+    const all = SKILLS as Record<string, typeof SKILLS.easy>;
+    all.beginner = { react: 0.9, wobble: 0.11, nerve: 0.5, patience: 6, settle: 0, gang: true, flares: 0.2, pull: 1, burst: 99, rest: 0, reach: 846, cobra: false };
+    let lost = 0, kills = 0;
+    for (const seed of [7, 8, 9]) {
+      const r = rig({ seed, map: (['islands', 'canyon', 'snow'] as const)[seed % 3], fly: 'beginner' as 'easy' }); r.g.settings.aimHelp = 1; r.run(600);
+      expect(r.done).toMatchObject({ won: true });
+      for (const e of r.log) if (e.t === 'down') { if (e.target === 'p1') lost++; else if (e.by === 'p1' && e.target.startsWith('red')) kills++; }
+    }
+    delete all.beginner;
+    expect(lost).toBeLessThan(6); expect(kills).toBeGreaterThan(9);
+  }, 120000);
   it('runs start to finish with real weapons, the same way twice', () => {
     const go = () => { const r = rig({ fly: 'ace', difficulty: 'easy' }); r.run(900); return { done: r.done, stages: r.stages(), end: r.g.time, lead: r.g.jets.has(LEADER) }; };
     const a = go();

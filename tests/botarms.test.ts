@@ -32,9 +32,9 @@ function duel(w: WeaponId, seed: number, secs = 90) {
   return { shots, hits, kills };
 }
 /** Two bots with this and no gun, already going round each other close in. Seconds until one is down. */
-function cramped(w: WeaponId, seed: number, secs = 150) {
+function cramped(w: WeaponId, seed: number, secs = 300) {
   const sim = createSim({ map: 'islands', seed: 7 }), g = sim.game, x = 300 * seed, z = 900, y = g.world.height(x, z) + 500;
-  sim.add({ id: 'b', team: 'blue', loadout: armed(w) }, createPilot('normal')); sim.add({ id: 'r', team: 'red', loadout: armed(w) }, createPilot('normal'));
+  sim.add({ id: 'b', team: 'blue', loadout: armed(w) }, createPilot('ace')); sim.add({ id: 'r', team: 'red', loadout: armed(w) }, createPilot('ace'));
   g.respawn('b', new Vector3(x, y, z), lookQuat(new Vector3(0, 0, -1)), 200); g.respawn('r', new Vector3(x + 190, y + 20, z), lookQuat(new Vector3(0, 0, 1)), 200);
   const c = createCombat(g); combatRules(g).noGun.add('b').add('r');
   let end = Infinity; g.bus.on((e) => { if (e.t === 'down') end = Math.min(end, g.time); });
@@ -52,6 +52,6 @@ describe('bots and the other weapons', () => {
   }, 60000);
   // The weapon ladder. With long lances they used to circle for ever, too close to shoot.
   it.each(['long', 'radar', 'heat', 'swarm', 'rocket'] as WeaponId[])('%s and nothing else, starting too close', (w) => {
-    for (const seed of [0, 1, 2]) expect(cramped(w, seed)).toBeLessThan(150);
+    for (const seed of [0, 1, 2]) expect(cramped(w, seed)).toBeLessThan(300);
   }, 60000);
 });

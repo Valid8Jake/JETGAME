@@ -8,7 +8,7 @@ import { AMBER, at, button, CREAM, h, INK, MINT, mono, PANEL, picture, RED, titl
 
 const MAPS: [MapId, string][] = [['islands', 'Islands'], ['canyon', 'Canyon'], ['snow', 'Snow']];
 const SKILLS: [Settings['difficulty'], string, string][] = [
-  ['easy', 'Easy', 'Slow to react, and they come at you one at a time.'], ['normal', 'Normal', 'Sharp enough. Two at a time.'], ['ace', 'Ace', 'They rarely miss, and they all come at once.'],
+  ['easy', 'Easy', 'Slow to react, and they come at you one at a time.'], ['normal', 'Normal', 'Quicker, but still one at a time.'], ['ace', 'Ace', 'Good shots, and two come at you at once.'],
 ];
 const SEED = 7;
 /** Kept while you visit the hangar and between fights. */

@@ -25,7 +25,9 @@ export const JETS = 5;
 export const LEADER = 'red-lead';
 const GAP = 6, BACK = 3, WING_BACK = 12, PROTECT = 3, FAR = 4200, EDGE = 7600, CEILING = 6000, LEAVE = 12, OUTRO = 4.6;
 /** How many bots go for one player at a time. The rest hang back behind them. */
-const CROWD: Record<Settings['difficulty'], number> = { easy: 1, normal: 2, ace: 4 };
+const CROWD: Record<Settings['difficulty'], number> = { easy: 1, normal: 1, ace: 2 };
+/** Hull the bots start with. On the easier two, one good missile is enough. */
+const HULL: Record<Settings['difficulty'], number> = { easy: 40, normal: 50, ace: 85 };
 const SOFTER: Record<Settings['difficulty'], Settings['difficulty']> = { easy: 'easy', normal: 'easy', ace: 'normal' };
 const HARDER: Record<Settings['difficulty'], Settings['difficulty']> = { easy: 'normal', normal: 'ace', ace: 'ace' };
 const RUST: Skin = { pattern: 'splinter', main: '#8d3b3b', second: '#3a2f4a', tips: '#ffb23e' };
@@ -185,7 +187,7 @@ export function createBotFight(setup: MatchSetup): Mode {
     if (!sent && g.time - since >= GAP) {
       sent = true; orders.clear();
       const at = (flying().find((s) => !s.bot) ?? flying()[0] ?? me).j.pos;
-      inWave(wave).forEach((j, i) => { const p = arrive(g.world, at, setup.seed * 31 + wave * 7, i); g.respawn(j.id, p.pos, lookQuat(p.dir), SPECS[j.loadout.jet].cruise); });
+      inWave(wave).forEach((j, i) => { const p = arrive(g.world, at, setup.seed * 31 + wave * 7, i); g.respawn(j.id, p.pos, lookQuat(p.dir), SPECS[j.loadout.jet].cruise); j.hull = HULL[g.settings.difficulty]; });
     }
     if (seats.filter((s) => !s.bot).every((s) => s.jets <= 0)) { call('lost'); return; }
     if (sent && !enemies().length) {
@@ -255,7 +257,7 @@ export function createBotFight(setup: MatchSetup): Mode {
     start(game) {
       g = game;
       crew.forEach((p, n) => {
-        const bot = p.bot, j = g.addJet({ id: p.id, team: 'blue', loadout: p.loadout, bot, local: bot ? g.isHost : undefined, skill: bot ? 'normal' : undefined });
+        const bot = p.bot, j = g.addJet({ id: p.id, team: 'blue', loadout: p.loadout, bot, local: bot ? g.isHost : undefined, skill: bot ? 'ace' : undefined });
         seats.push({ id: p.id, j, bot, jets: JETS, down: 0, away: 0, kills: 0, sites: 0, lost: 0, shots: 0, hits: 0, longest: 0, cobras: 0 });
         const at = begin(g.world, n);
         g.respawn(p.id, at.pos, at.quat, SPECS[p.loadout.jet].cruise);

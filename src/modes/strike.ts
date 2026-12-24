@@ -273,7 +273,7 @@ const def: ModeDef = {
           j.onDeck = true;
           const s: Seat = { j, n, flying: false, down: 0, finch, trap: null, aside: false, wire: 0, step: 0, trail: [], kills: 0, sites: 0, holes: 0, lost: 0, bolters: 0 };
           seats.push(s); byId.set(p.id, s);
-          if (finch && g.isHost) wing = createWingman(g.settings.difficulty);
+          if (finch && g.isHost) wing = createWingman('ace');
         });
         me = byId.get(setup.me)!; mate = seats.find((s) => s !== me)!;
         radio = new Radio(solo, () => g.sound.play('radio'));

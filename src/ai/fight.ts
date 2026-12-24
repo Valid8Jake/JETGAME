@@ -29,7 +29,7 @@ const STANDOFF = new Set(['tank', 'antirad', 'cruise']);
 export function createFighter(id: string, skill: SkillSpec) {
   const seed = seedOf(id), dodge = newDodge(), noticed = new Map<string, number>();
   const f = new Vector3(), d = new Vector3(), los = new Vector3(), rel = new Vector3(), a = new Vector3();
-  let state: State = 'patrol', shotAt = -99, stationAt = -99, flareAt = -99, circling = 0, extendTo = -1, jink = 0, jinkAt = -99, cobraAt = -99, cobraUntil = -1, passing = 0, cramped = 0, leaving = 0;
+  let state: State = 'patrol', shotAt = -99, stationAt = -99, flareAt = -99, circling = 0, extendTo = -1, jink = 0, jinkAt = -99, cobraAt = -99, cobraUntil = -1, passing = 0, cramped = 0, leaving = 0, lockedAt = -1, burstAt = -99;
   const roll = (n: number) => hash2(n, Math.floor(jinkAt * 7), seed);
 
   /** Fly along `d`, round whatever is in the way. */
@@ -41,6 +41,12 @@ export function createFighter(id: string, skill: SkillSpec) {
     steer(me, dir, out);
     holdSpeed(g, me, speed, out, boost && !danger);
     return !danger;
+  };
+  /** The same in a fight, with no more stick than this pilot dares to use. Never when the ground is in the way. */
+  const turn: typeof go = (g, me, dir, speed, out, boost, ahead) => {
+    const clear = go(g, me, dir, speed, out, boost, ahead);
+    if (clear) { out.aimX = clamp(out.aimX, -skill.pull, skill.pull); out.aimY = clamp(out.aimY, -skill.pull, skill.pull); }
+    return clear;
   };
   /** The missile that matters most, once the pilot has had time to notice it. */
   const incoming = (g: Game, me: JetState): { shot: Shot; dist: number; eta: number } | null => {
@@ -67,11 +73,15 @@ export function createFighter(id: string, skill: SkillSpec) {
     return false;
   };
   const launch = (g: Game, me: JetState, target: string, out: Input) => {
-    if (me.lock.targetId !== target || me.lock.progress < 1 || g.time - shotAt < skill.patience) return;
-    for (const s of g.shots.values()) if (s.by === me.id && s.target === target) return;
+    if (me.lock.targetId !== target || me.lock.progress < 1) { lockedAt = -1; return; }
+    if (lockedAt < 0) lockedAt = g.time;
+    // Nothing on the ground dodges, and a joust is over in one pass: no need to hold back there.
+    const jet = g.jets.has(target) && duelState(g)?.rule !== 'joust';
+    if (g.time - shotAt < skill.patience || (jet && g.time - lockedAt < skill.settle)) return;
+    for (const s of g.shots.values()) if (s.target === target && (s.by === me.id || (jet && !skill.gang && g.jets.get(s.by)?.team === me.team))) return;
     shotAt = g.time; out.fire = true;
   };
-  const wander = (g: Game, dir: Vector3) => swing(dir, (noise2(g.time * 0.8, 1, seed) - 0.5) * 2 * skill.wobble, (noise2(g.time * 0.8, 2, seed) - 0.5) * 2 * skill.wobble);
+  const wander = (g: Game, dir: Vector3, wide = skill.wobble) => swing(dir, (noise2(g.time * 0.8, 1, seed) - 0.5) * 2 * wide, (noise2(g.time * 0.8, 2, seed) - 0.5) * 2 * wide);
 
   const self = {
     get state() { return state; },
@@ -85,7 +95,7 @@ export function createFighter(id: string, skill: SkillSpec) {
       if (me.flares > 0 && m.dist < 640 && m.eta > 0.45 && g.time - flareAt > 1.2) {
         flareAt = g.time;
         // Even good pilots miss one now and then. Rookies often do.
-        if (hash2(Math.round(g.time * 60), 5, seed) > skill.react * 0.9) out.flare = true;
+        if (hash2(Math.round(g.time * 60), 5, seed) < skill.flares) out.flare = true;
       }
       if (m.eta > 3.2) return false;
       state = 'evade';
@@ -97,7 +107,7 @@ export function createFighter(id: string, skill: SkillSpec) {
       d.normalize();
       if (m.eta < 1.3) d.addScaledVector(los, 1.6);
       d.y += m.shot.pos.y > me.pos.y ? -0.15 : 0.15;
-      go(g, me, d, m.eta < 1.3 ? cruise * 0.9 : cruise * 1.4, out);
+      turn(g, me, d, m.eta < 1.3 ? cruise * 0.9 : cruise * 1.4, out);
       return true;
     },
     /** Fight one jet. */
@@ -116,10 +126,10 @@ export function createFighter(id: string, skill: SkillSpec) {
         state = 'evade';
         if (now - jinkAt > 1.1 + roll(1) * 0.8) { jinkAt = now; jink = roll(2) < 0.5 ? -1 : 1; }
         // Aces let a close pursuer fly past.
-        if (skill.react < 0.2 && spec.cobra && me.boost >= 40 && dist > 90 && dist < 330 && closing > 20 && me.speed < 238 && now - cobraAt > 12 && me.pos.y - g.world.height(me.pos.x, me.pos.z) > 90) { cobraAt = now; cobraUntil = now + 0.15; }
+        if (skill.cobra && spec.cobra && me.boost >= 40 && dist > 90 && dist < 330 && closing > 20 && me.speed < 238 && now - cobraAt > 12 && me.pos.y - g.world.height(me.pos.x, me.pos.z) > 90) { cobraAt = now; cobraUntil = now + 0.15; }
         // Break toward it, out of plane, and slow down so that it slides past.
         d.copy(los).addScaledVector(UP, jink * 0.7).addScaledVector(a.crossVectors(f, UP), 0.25 * jink);
-        go(g, me, d, dist < 350 ? spec.cruise * 0.5 : spec.cruise * 0.8, out, false);
+        turn(g, me, d, dist < 350 ? spec.cruise * 0.5 : spec.cruise * 0.8, out, false);
         return;
       }
       const duel = duelState(g), joust = duel?.rule === 'joust' ? duel : null;
@@ -172,7 +182,8 @@ export function createFighter(id: string, skill: SkillSpec) {
       if (dist > 1600) want = me.boost > 30 || out.boost ? spec.boost : spec.cruise;
       else if (off > 50 * DEG) want = spec.cruise * 0.62;
       else want = clamp(t.vel.length() + (dist - (only === 'rocket' ? 150 : 280)) * 0.35, spec.cruise * 0.45, me.boost > 25 && dist > 500 ? spec.boost : spec.cruise);
-      const clear = go(g, me, d, want, out);
+      // Gentle only in a close fight with a gun. Far off it has to be able to turn back before the edge, and with no gun it would never get a shot.
+      const clear = (room || dist > 1300 ? go : turn)(g, me, d, want, out);
       if (!t.seen || t.jet.safe > 0) return;
 
       const free = g.rule !== 'guns';
@@ -185,7 +196,10 @@ export function createFighter(id: string, skill: SkillSpec) {
         else if (dist > 260 && dist < w.range * (closing > 0 ? 0.92 : 0.62)) launch(g, me, t.id, out);
       }
       const real = a.subVectors(t.pos, me.pos).normalize().dot(f), width = Math.atan(SPECS[t.jet.loadout.jet].halfSpan / dist);
-      out.gun = clear && dist < GUN_RANGE * 0.94 && Math.acos(clamp(real, -1, 1)) < 2.2 * DEG + width + skill.wobble * 0.6;
+      const on = clear && dist < skill.reach && Math.acos(clamp(real, -1, 1)) < 2.2 * DEG + width + skill.wobble * 0.6;
+      // In bursts, with a rest between them long enough to get away.
+      if (on && now - burstAt > skill.burst + skill.rest) burstAt = now;
+      out.gun = on && now - burstAt < skill.burst;
     },
     /** Attack something on the ground: missiles or gun from a dive, or a level bomb run for anything built of blocks. */
     strike(g: Game, me: JetState, t: Target, out: Input) {
@@ -221,7 +235,8 @@ export function createFighter(id: string, skill: SkillSpec) {
       // Missile or gun: come down at it.
       d.copy(los).normalize();
       if (flat > 1700) d.y = clamp((t.pos.y + high - me.pos.y) / 400, -0.4, 0.4);
-      wander(g, d);
+      // Something that stands still is easier to aim at.
+      wander(g, d, skill.wobble * 0.6);
       const clear = go(g, me, d, cruise * 0.85, out, false, 1.9);
       if (dist < 420 || (!clear && dist < 900)) extendTo = g.time + 5;
       if (armed && w.id === 'rocket') out.fire = out.fireHeld = clear && dist < 1150 && Math.acos(clamp(los.dot(f) / dist, -1, 1)) < 2 * DEG + Math.atan(t.radius / dist);
